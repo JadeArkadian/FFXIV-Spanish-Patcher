@@ -63,8 +63,8 @@ traducibles exactas.
 
 | Métrica | Valor | Avance |
 | --- | ---: | --- |
-| Avance total por líneas | 667.463/827.004 (80,7%) | ![80,7%](https://geps.dev/progress/80.7?barColor=7ee787) |
-| Hojas OK | 5.724/7.024 (81,5%) | ![81,5%](https://geps.dev/progress/81.5?barColor=7ee787) |
+| Avance total por líneas | 671.683/827.004 (81,2%) | ![81,2%](https://geps.dev/progress/81.2?barColor=7ee787) |
+| Hojas OK | 5.826/7.024 (82,9%) | ![82,9%](https://geps.dev/progress/82.9?barColor=7ee787) |
 
 El desglose por expansión agrupa misiones, cinemáticas y conversaciones con NPC. La interfaz, los
 objetos, el combate, los sistemas y el contenido narrativo que abarca varias expansiones se reúnen
@@ -76,7 +76,7 @@ en **Elementos comunes**, sin contarlos de nuevo en cada expansión.
 | <img src="docs/assets/hw-icon.png" alt="Heavensward" width="40"> | **Heavensward** | 25.268/25.268 (100,0%) | ![100,0%](https://geps.dev/progress/100?barColor=2ea043) |
 | <img src="docs/assets/stb-icon.png" alt="Stormblood" width="40"> | **Stormblood** | 31.661/31.661 (100,0%) | ![100,0%](https://geps.dev/progress/100?barColor=2ea043) |
 | <img src="docs/assets/shb-icon.png" alt="Shadowbringers" width="40"> | **Shadowbringers** | 44.094/44.094 (100,0%) | ![100,0%](https://geps.dev/progress/100?barColor=2ea043) |
-| <img src="docs/assets/ew-icon.png" alt="Endwalker" width="40"> | **Endwalker** | 8.451/46.998 (18,0%) | ![18,0%](https://geps.dev/progress/18?barColor=da3633) |
+| <img src="docs/assets/ew-icon.png" alt="Endwalker" width="40"> | **Endwalker** | 12.671/46.998 (27,0%) | ![27,0%](https://geps.dev/progress/27?barColor=da3633) |
 | <img src="docs/assets/dt-icon.png" alt="Dawntrail" width="40"> | **Dawntrail** | 2.654/42.945 (6,2%) | ![6,2%](https://geps.dev/progress/6.2?barColor=da3633) |
 | <img src="docs/assets/ec-icon.png" alt="Evercold" width="40"> | **Evercold** | — (progreso desconocido) | ![0,0%](https://geps.dev/progress/0?barColor=da3633) |
 | — | **Elementos comunes** | 516.438/597.141 (86,5%) | ![86,5%](https://geps.dev/progress/86.5?barColor=7ee787) |
