@@ -29,8 +29,8 @@
       },
       "Lumina": {
         "type": "Transitive",
-        "resolved": "7.7.2",
-        "contentHash": "tIjvhV2yyk8kHJa4Wxd0AH+y7P1tgmzvOU9uOUwdy/dUcBocWzEAWJlUnuHXOFnsEBaAE3iA+vHWYfkqVcc7TA==",
+        "resolved": "8.0.1",
+        "contentHash": "mAcVM8nfy/zuWwfiGgo866yd4WcjNiOSPMNLQ/y91omqeIvM3P07BM7EyHfhohtRjO42FM92iXxdLmDbejyzOw==",
         "dependencies": {
           "BCnEncoder.Net": "2.2.1",
           "Microsoft.Extensions.ObjectPool": "10.0.0"
@@ -55,7 +55,7 @@
       "xivspanish.gamedata": {
         "type": "Project",
         "dependencies": {
-          "Lumina": "[7.7.2, )",
+          "Lumina": "[8.0.1, )",
           "Lumina.Excel": "[7.5.0, )",
           "XivSpanish.Core": "[0.0.0, )"
         }
