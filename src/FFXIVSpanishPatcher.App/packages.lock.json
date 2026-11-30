@@ -266,7 +266,7 @@
       "ffxivspanishpatcher.pipeline": {
         "type": "Project",
         "dependencies": {
-          "Markdig": "[1.3.2, )",
+          "Markdig": "[1.6.0, )",
           "XivSpanish.Core": "[0.0.0, )",
           "XivSpanish.GameData": "[0.0.0, )",
           "XivSpanish.Packaging": "[0.0.0, )",
