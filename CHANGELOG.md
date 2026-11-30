@@ -2,6 +2,12 @@
 
 Resumen de todos los cambios relevantes del proyecto.
 
+## v0.6.2
+
+### Traducción
+
+- Avance de la traducción de las quests, misiones y guión principal de Endwalker.
+
 ## v0.6.1
 
 ### Traducción
