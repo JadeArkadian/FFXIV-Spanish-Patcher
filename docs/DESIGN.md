@@ -392,9 +392,9 @@ CI no reconstruye el corpus. Consume exactamente el blob versionado.
 
 ## Build y dependencias
 
-El SDK está fijado por `global.json`. Todos los proyectos generan y versionan `packages.lock.json`;
-CI y release restauran con `--locked-mode`. El grafo común declara `win-x64`, `linux-x64` y
-`osx-arm64`, de modo que el mismo lock soporta toda la matriz y no depende del último RID restaurado.
+El SDK está fijado por `global.json`. No se versionan `packages.lock.json`; CI y release usan restore
+normal, que resuelve las dependencias transitivas según las versiones declaradas en los proyectos.
+El grafo común declara `win-x64`, `linux-x64` y `osx-arm64` para toda la matriz de publicación.
 
 La publicación usa trimming completo y rootea `Lumina`/`Lumina.Excel`, porque se consulta metadata
 generada mediante reflexión. Cambiar dependencias o roots exige ejecutar los binarios publicados.

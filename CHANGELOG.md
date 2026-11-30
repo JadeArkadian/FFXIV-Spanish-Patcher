@@ -16,6 +16,8 @@ Resumen de todos los cambios relevantes del proyecto.
   (0.8.8 → 0.9.1) y Markdig (1.3.2 → 1.6.0).
 - Actualizada la pila de pruebas: Microsoft.NET.Test.Sdk (18.9.0 → 18.12.0) y
   xunit.runner.visualstudio (4.0.0 → 4.0.1).
+- Dejamos de versionar los lockfiles de NuGet y CI usa restore normal, evitando fallos por lockfiles
+  de proyectos consumidores desactualizados tras actualizar dependencias (Dependabot).
 
 ## v0.6.2
 

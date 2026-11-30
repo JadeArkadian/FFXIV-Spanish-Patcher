@@ -247,7 +247,7 @@ ensamblados de Dalamud: hace falta tener XIVLauncher con Dalamud instalado o def
 con una copia de su distribución.
 
 ```bash
-dotnet restore --locked-mode
+dotnet restore
 dotnet build -c Release --no-restore
 dotnet test -c Release --no-build
 ```
