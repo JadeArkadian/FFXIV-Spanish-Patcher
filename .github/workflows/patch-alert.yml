@@ -4,7 +4,7 @@ on:
     - cron: '7,37 * * * *'
   workflow_dispatch:
 permissions:
-  issues: write
+  actions: read
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -12,19 +12,26 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          MAIL_USER: ${{ secrets.MAIL_USER }}
+          MAIL_PASS: ${{ secrets.MAIL_PASS }}
         run: |
           set -euo pipefail
           # 4e9a232b = ffxivneo/win32/release/game (Global/JP, base game)
-          v=$(curl -sf -m 30 https://thaliak.xiv.dev/graphql/2022-08-14 \
+          r=$(curl -sf -m 30 https://thaliak.xiv.dev/graphql/2022-08-14 \
             -H 'Content-Type: application/json' \
-            -d '{"query":"{ repository(slug:\"4e9a232b\") { latestVersion { versionString } } }"}' \
-            | jq -r '.data.repository.latestVersion.versionString')
-          [[ $v =~ ^[0-9.]+$ ]] || { echo "Respuesta inesperada de Thaliak: $v"; exit 1; }
-          # Los issues con etiqueta patch-alert son el estado: uno por versión ya avisada.
-          # GitHub envía el correo al asignado.
-          gh label create patch-alert --force --description "Nueva versión de FFXIV detectada"
-          titles=$(gh issue list --state all --label patch-alert --limit 20 --json title --jq '.[].title')
-          if grep -qF "$v" <<<"$titles"; then echo "Sin cambios: $v"; exit 0; fi
-          gh issue create --title "FFXIV parche $v" \
-            --body "Nueva versión del juego detectada: \`$v\`" \
-            --label patch-alert --assignee "$GITHUB_REPOSITORY_OWNER"
+            -d '{"query":"{ repository(slug:\"4e9a232b\") { latestVersion { versionString firstOffered } } }"}')
+          v=$(jq -r '.data.repository.latestVersion.versionString' <<<"$r")
+          offered=$(jq -r '.data.repository.latestVersion.firstOffered' <<<"$r")
+          [[ $v =~ ^[0-9.]+$ ]] || { echo "Respuesta inesperada de Thaliak: $r"; exit 1; }
+          # Sin estado propio: avisa si el parche salió después de la última ejecución con éxito.
+          # Si el envío falla, la ejecución falla y la siguiente lo reintenta.
+          last=$(gh run list --workflow patch-alert.yml --status success --limit 1 \
+            --json createdAt --jq '.[0].createdAt // "1970-01-01T00:00:00Z"')
+          if (( $(date -d "$offered" +%s) <= $(date -d "$last" +%s) )); then
+            echo "Sin cambios: $v"; exit 0
+          fi
+          printf 'From: %s\nTo: %s\nSubject: FFXIV parche %s\n\nNueva version del juego detectada: %s (%s)\n' \
+            "$MAIL_USER" "$MAIL_USER" "$v" "$v" "$offered" \
+            | curl -sS --fail --crlf --ssl-reqd smtps://smtp.gmail.com:465 \
+                --mail-from "$MAIL_USER" --mail-rcpt "$MAIL_USER" \
+                --user "$MAIL_USER:$MAIL_PASS" -T -
