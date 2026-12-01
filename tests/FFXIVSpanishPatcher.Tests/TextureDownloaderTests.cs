@@ -215,6 +215,42 @@ public sealed class TextureDownloaderTests : IDisposable
         Assert.Equal([a], cache.Entries());
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    public async Task Update_NeverRunsMoreDownloadsAtOnceThanAsked(int parallelism)
+    {
+        var entries = Enumerable.Range(0, 12).Select(i => server.Publish($"ui/{i}.tex", $"texture {i}")).ToArray();
+        server.PublishManifest(entries);
+        int inFlight = 0, peak = 0;
+        var gate = new Lock();
+        server.OnRequest = path =>
+        {
+            if (!path.StartsWith("tex/", StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            lock (gate)
+            {
+                peak = Math.Max(peak, ++inFlight);
+            }
+
+            Thread.Sleep(20);       // long enough for the other workers to pile up
+            lock (gate)
+            {
+                inFlight--;
+            }
+        };
+        var cache = new TextureCache(directory);
+        var downloader = new TextureDownloader(new HttpClient(server), Base, cache, _ => TimeSpan.Zero, parallelism);
+
+        var result = await downloader.UpdateAsync(cancellation: TestContext.Current.CancellationToken);
+
+        Assert.Equal(TextureUpdateStatus.Complete, result.Status);
+        Assert.Equal(parallelism, peak);
+    }
+
     /// <summary>Progress&lt;T&gt; posts to the thread pool; tests need the reports in order, right away.</summary>
     private sealed class SynchronousProgress(Action<TextureDownloadProgress> report) : IProgress<TextureDownloadProgress>
     {

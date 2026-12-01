@@ -28,9 +28,19 @@ public sealed record TextureDownloadProgress(int Done, int Total, long BytesDone
 /// </summary>
 /// <param name="baseAddress">Root of the published tree, e.g. the raw URL of the repository's main branch.</param>
 /// <param name="retryDelay">Wait before the n-th retry of a failed request; defaults to 1 s, 2 s, 4 s.</param>
-public sealed class TextureDownloader(HttpClient http, Uri baseAddress, TextureCache cache, Func<int, TimeSpan>? retryDelay = null)
+/// <param name="parallelism">
+/// Downloads in flight at once. The files are small, so on a high-latency link the wait per request
+/// dominates and more of them at once is what helps; a host that shares the network with the game
+/// asks for fewer.
+/// </param>
+public sealed class TextureDownloader(
+    HttpClient http,
+    Uri baseAddress,
+    TextureCache cache,
+    Func<int, TimeSpan>? retryDelay = null,
+    int parallelism = TextureDownloader.DefaultParallelism)
 {
-    private const int Parallelism = 4;
+    public const int DefaultParallelism = 8;
     private const int Attempts = 4;
     private readonly Func<int, TimeSpan> retryDelay = retryDelay ?? (attempt => TimeSpan.FromSeconds(1 << (attempt - 1)));
     private readonly Lock storeGate = new();
@@ -90,7 +100,7 @@ public sealed class TextureDownloader(HttpClient http, Uri baseAddress, TextureC
         {
             await Parallel.ForEachAsync(
             delta.ToDownload,
-            new ParallelOptions { MaxDegreeOfParallelism = Parallelism, CancellationToken = cancellation },
+            new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, parallelism), CancellationToken = cancellation },
             async (entry, token) =>
             {
                 var bytes = await GetAsync("tex/" + entry.Path + ".zst", token).ConfigureAwait(false);
@@ -133,6 +143,7 @@ public sealed class TextureDownloader(HttpClient http, Uri baseAddress, TextureC
         {
             try
             {
+                // Plain HTTP/1.1 on purpose: against GitHub's raw host HTTP/2 measured 10-20 % slower.
                 using var response = await http.GetAsync(new Uri(baseAddress, relativePath), cancellation).ConfigureAwait(false);
                 if (response.IsSuccessStatusCode)
                 {

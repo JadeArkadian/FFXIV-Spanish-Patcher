@@ -177,7 +177,7 @@ T-P2..P4; luego T-P5..P7; luego T-P8 y T-P9; T-S4 en cuanto exista T-P2; cierre 
 | Id | Riesgo | Cómo se cierra |
 | --- | --- | --- |
 | R1 | ~~Composite mezclado con blanco~~ | **Cerrado en T-P1.** Confirmado (Photocraft y Photoshop) y resuelto deshaciendo la mezcla. Queda por medir si el ruido de color en alfa casi cero afecta a BC7 |
-| R2 | ~~Límite de tráfico de raw de GitHub~~ | **Medido** con el lote publicado (516 ficheros, 41,9 MiB): 1,0–1,6 s con el descargador real, ~660 peticiones/s a cuatro en paralelo, 0 fallos. Las peticiones no cuestan; solo cuentan los bytes. Sin medir el límite con miles de ficheros ni desde conexiones lentas |
+| R2 | ~~Límite de tráfico de raw de GitHub~~ | **Medido** con el lote publicado (516 ficheros, 41,9 MiB): 1,0–1,6 s con el descargador real, ~660 peticiones/s a cuatro en paralelo, 0 fallos. Las peticiones no cuestan; solo cuentan los bytes. Sin medir el límite con miles de ficheros ni desde conexiones lentas. Paralelismo medido: sin latencia, de 4 a 8 baja de 0,76 a 0,44 s y 16 ya no aporta; con 100 ms de latencia simulada el tiempo es inversamente proporcional (14,5 s a 4, 8,0 s a 8, 4,4 s a 16). Queda en 8 por defecto, configurable. HTTP/2 descartado: 10–20 % más lento contra raw de GitHub |
 | R3 | Peso de los `.psd` en LFS: ~4 MB cada uno (Photocraft no comprime las capas); 256 rótulos = 1,1 GB | Vigilar; para lotes generados en masa cabe versionar solo la receta (plantilla + lista de textos + fuente + script) |
 | R4 | El historial del repo de datos crece con cada revisión | Aislado; se puede reescribir sin tocar código |
 | R5 | Ratios de compresión medidos sobre originales en inglés, no sobre texturas traducidas | Medir con T-S4 |
