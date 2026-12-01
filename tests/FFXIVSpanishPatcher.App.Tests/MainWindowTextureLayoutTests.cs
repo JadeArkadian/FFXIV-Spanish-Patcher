@@ -105,4 +105,29 @@ public sealed class MainWindowTextureLayoutTests
         Assert.False(purge.IsVisible);
         window.Close();
     }
+
+    [AvaloniaFact]
+    public void ModContent_IsLockedWhileGenerating()
+    {
+        var (window, viewModel) = Show();
+        viewModel.IsAdvancedOpen = true;
+        Dispatcher.UIThread.RunJobs();
+        var categories = window.FindControl<StackPanel>("AdvancedPanel")!;
+        var textures = window.FindControl<CheckBox>("IncludeTextures")!;
+        Assert.True(categories.IsEffectivelyEnabled);
+        Assert.True(textures.IsEffectivelyEnabled);
+
+        viewModel.IsBusy = true;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(categories.IsEffectivelyEnabled);
+        Assert.False(textures.IsEffectivelyEnabled);
+
+        viewModel.IsBusy = false;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(categories.IsEffectivelyEnabled);
+        Assert.True(textures.IsEffectivelyEnabled);
+        window.Close();
+    }
 }

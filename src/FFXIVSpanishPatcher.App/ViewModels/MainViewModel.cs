@@ -222,7 +222,11 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(GenerateModCommand))]
     [NotifyCanExecuteChangedFor(nameof(PurgeTextureCacheCommand))]
+    [NotifyPropertyChangedFor(nameof(CanEditModContent))]
     private bool isBusy;
+
+    /// <summary>What goes into the mod is fixed while one is being generated.</summary>
+    public bool CanEditModContent => !IsBusy;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(GenerateModCommand))]

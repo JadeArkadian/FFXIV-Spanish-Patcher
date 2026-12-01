@@ -628,6 +628,7 @@
                   </Button>
                   <StackPanel x:Name="AdvancedPanel"
                               IsVisible="{Binding IsAdvancedOpen}"
+                              IsEnabled="{Binding CanEditModContent}"
                               Spacing="5">
                       <Grid ColumnDefinitions="*,Auto,Auto">
                         <StackPanel Spacing="1">
@@ -677,7 +678,7 @@
                   <Grid x:Name="TexturePanel" ColumnDefinitions="*,Auto">
                     <CheckBox x:Name="IncludeTextures"
                               IsChecked="{Binding IncludeTextures}"
-                              IsEnabled="{Binding IsBeforeGenerating}"
+                              IsEnabled="{Binding CanEditModContent}"
                               FontSize="12">
                       <StackPanel Spacing="2">
                         <StackPanel Orientation="Horizontal" Spacing="8">
