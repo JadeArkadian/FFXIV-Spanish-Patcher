@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using BCnEncoder.Decoder;
 using BCnEncoder.Shared;
+using FFXIVSpanishPatcher.Pipeline;
 using XivSpanish.TextureBuilder;
 using Xunit;
 using ZstdSharp;
@@ -206,5 +207,149 @@ public class TextureBuilderTests
 
         using var decompressor = new Decompressor();
         Assert.Equal(tex, decompressor.Unwrap(TexFile.Compress(tex)).ToArray());
+    }
+
+    /// <summary>A sources tree with one _hr1 .psd, an output dir, and a fake game holding both sizes.</summary>
+    private sealed class ExportFixture : IDisposable
+    {
+        public const string Hr = "ui/icon/124000/en/124308_hr1.tex";
+        public const string Lo = "ui/icon/124000/en/124308.tex";
+        private readonly string root = Directory.CreateTempSubdirectory("texture-export-").FullName;
+        public Dictionary<string, byte[]> Game { get; } = new()
+        {
+            [Hr] = VanillaHeader(Width, Height),
+            [Lo] = VanillaHeader(Width / 2, Height / 2),
+        };
+
+        public string Sources => Path.Combine(root, "psd");
+        public string Out => Path.Combine(root, "out");
+        public string HrPsd => Path.Combine(Sources, "ui/icon/124000/en/124308_hr1.psd");
+        public List<string> Log { get; } = [];
+
+        public ExportFixture()
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(HrPsd)!);
+            File.WriteAllBytes(HrPsd, SyntheticPsd(StraightBgra(), packBits: true));
+        }
+
+        public ExportSummary Run() => TextureExporter.Run(Sources, Out, path => Game.GetValueOrDefault(path), Log.Add);
+        public TextureManifest Manifest() => TextureManifest.Parse(File.ReadAllText(Path.Combine(Out, "manifest.json")));
+        public string Published(string gamePath) => Path.Combine(Out, "tex", gamePath + ".zst");
+        public void Dispose() => Directory.Delete(root, recursive: true);
+    }
+
+    [Fact]
+    public void Export_PublishesTheSourceItsTwinAndAManifest()
+    {
+        using var fixture = new ExportFixture();
+
+        var summary = fixture.Run();
+
+        Assert.Equal(new ExportSummary(Exported: 2, Unchanged: 0, Removed: 0, Failed: 0), summary);
+        var manifest = fixture.Manifest();
+        Assert.Equal([ExportFixture.Lo, ExportFixture.Hr], manifest.Textures.Select(t => t.Path));
+        foreach (var entry in manifest.Textures)
+        {
+            var published = File.ReadAllBytes(fixture.Published(entry.Path));
+            Assert.Equal(published.Length, entry.Size);
+            Assert.Equal(Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(published)), entry.Sha256);
+            Assert.Equal(Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(fixture.Game[entry.Path])), entry.VanillaSha256);
+        }
+    }
+
+    [Fact]
+    public void Export_SecondRunWritesNothing()
+    {
+        using var fixture = new ExportFixture();
+        fixture.Run();
+        var stamps = Directory.EnumerateFiles(fixture.Out, "*", SearchOption.AllDirectories).ToDictionary(f => f, File.GetLastWriteTimeUtc);
+
+        var summary = fixture.Run();
+
+        Assert.Equal(new ExportSummary(Exported: 0, Unchanged: 2, Removed: 0, Failed: 0), summary);
+        Assert.Equal(stamps, Directory.EnumerateFiles(fixture.Out, "*", SearchOption.AllDirectories).ToDictionary(f => f, File.GetLastWriteTimeUtc));
+    }
+
+    [Fact]
+    public void Export_ReexportsWhenTheSourceOrTheGameTextureChanges()
+    {
+        using var fixture = new ExportFixture();
+        fixture.Run();
+
+        var edited = StraightBgra();
+        edited[0] = 99;
+        File.WriteAllBytes(fixture.HrPsd, SyntheticPsd(edited, packBits: true));
+        Assert.Equal(2, fixture.Run().Exported);
+
+        fixture.Game[ExportFixture.Lo][0] ^= 1;     // a game patch touched only the low-res texture
+        Assert.Equal(new ExportSummary(Exported: 1, Unchanged: 1, Removed: 0, Failed: 0), fixture.Run());
+    }
+
+    [Fact]
+    public void Export_AHandDrawnTwinReplacesTheHalvedOne()
+    {
+        using var fixture = new ExportFixture();
+        var small = new PsdImage(Width, Height, StraightBgra()).Halve();
+        File.WriteAllBytes(Path.ChangeExtension(fixture.HrPsd.Replace("_hr1", string.Empty), ".psd"), SmallPsd(small));
+
+        fixture.Run();
+
+        var entries = fixture.Manifest().Textures.ToDictionary(t => t.Path);
+        Assert.NotEqual(entries[ExportFixture.Hr].SourceSha256, entries[ExportFixture.Lo].SourceSha256);
+    }
+
+    [Fact]
+    public void Export_RemovesTexturesWhoseSourceIsGone()
+    {
+        using var fixture = new ExportFixture();
+        fixture.Run();
+        File.Delete(fixture.HrPsd);
+
+        var summary = fixture.Run();
+
+        Assert.Equal(new ExportSummary(Exported: 0, Unchanged: 0, Removed: 2, Failed: 0), summary);
+        Assert.Empty(fixture.Manifest().Textures);
+        Assert.False(File.Exists(fixture.Published(ExportFixture.Hr)));
+    }
+
+    [Fact]
+    public void Export_AFailingSourceKeepsWhatWasPublished()
+    {
+        using var fixture = new ExportFixture();
+        fixture.Run();
+        File.WriteAllBytes(fixture.HrPsd, "not a psd"u8.ToArray());
+
+        var summary = fixture.Run();
+
+        Assert.Equal(new ExportSummary(Exported: 0, Unchanged: 0, Removed: 0, Failed: 1), summary);
+        Assert.Equal(2, fixture.Manifest().Textures.Count);
+        Assert.True(File.Exists(fixture.Published(ExportFixture.Hr)));
+        Assert.Single(fixture.Log);
+    }
+
+    [Fact]
+    public void Manifest_UnknownSchemaIsNotSupported() =>
+        Assert.False(TextureManifest.Parse("""{"schema": 2, "textures": []}""").IsSupported);
+
+    private static byte[] SmallPsd(PsdImage image)
+    {
+        // Same writer as SyntheticPsd, for an image of another size.
+        var psd = SyntheticPsd(StraightBgra(), packBits: false)[..(26 + 12 + 2)];
+        BinaryPrimitives.WriteUInt32BigEndian(psd.AsSpan(14), (uint)image.Height);
+        BinaryPrimitives.WriteUInt32BigEndian(psd.AsSpan(18), (uint)image.Width);
+        var pixels = image.Width * image.Height;
+        var planes = new byte[4 * pixels];
+        for (var i = 0; i < pixels; i++)
+        {
+            int a = image.Bgra[(i * 4) + 3];
+            for (var c = 0; c < 3; c++)
+            {
+                planes[(c * pixels) + i] = (byte)(((image.Bgra[(i * 4) + (2 - c)] * a) + (255 * (255 - a))) / 255);
+            }
+
+            planes[(3 * pixels) + i] = (byte)a;
+        }
+
+        return [.. psd, .. planes];
     }
 }

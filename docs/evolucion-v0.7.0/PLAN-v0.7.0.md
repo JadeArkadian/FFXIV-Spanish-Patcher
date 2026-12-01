@@ -151,7 +151,7 @@ Una tarea = un commit, con su id en el asunto.
 
 | Id | Tarea | Hecho cuando |
 | --- | --- | --- |
-| T-D1 | Crear repo público, `README`, licencia y aviso legal | `manifest.json` vacío válido en `main` |
+| T-D1 | Crear repo público, `README`, licencia y aviso legal | **Hecho en local** (`../FFXIV-Spanish-Textures`, rama `main`). Falta elegir licencia y publicarlo |
 
 ### FFXIV-Spanish-Patcher
 
@@ -160,7 +160,7 @@ Una tarea = un commit, con su id en el asunto.
 | T-P1 | PoC del composite con un `.psd` real: transparencia y bordes correctos (ver R1) | **Hecho.** Lector propio (cabecera, tres bloques, PackBits) + deshacer la mezcla con blanco; error visible ≤ 1,7/255. Sin Magick.NET |
 | T-P2 | `XivSpanish.TextureBuilder`: lectura de composite, validación de dimensiones, BC7, `.tex`, zstd | **Hecho.** Comando `export`; 258 texturas del lote de prueba exportadas (131,5 MiB → 32,0 MiB), 0 fallos. Falta verlas en juego (T-P11) |
 | T-P3 | TextureBuilder: reescalado a la pareja pequeña + `.psd` propio opcional | **Hecho.** Media 2×2 ponderada por alfa; un `.psd` propio de la pequeña gana al reescalado |
-| T-P4 | TextureBuilder: manifiesto, exportación incremental, borrado de huérfanos | Segunda ejecución sin cambios no escribe nada |
+| T-P4 | TextureBuilder: manifiesto, exportación incremental, borrado de huérfanos | **Hecho.** Modelo `TextureManifest` en `Pipeline` (lo compartirán los clientes); una fuente que falla conserva lo ya publicado |
 | T-P5 | `Pipeline`: modelo de manifiesto, `TextureCache`, cálculo de delta, purga | Tests de delta: añadida, cambiada, borrada, esquema desconocido |
 | T-P6 | `Pipeline`: `TextureDownloader` reanudable con verificación | Tests con servidor falso: corte, huella mala, reintento |
 | T-P7 | `Pipeline`: inclusión en el árbol, grupo de opción, omisión por `vanillaSha256` | Test de árbol y de textura omitida |
@@ -183,7 +183,7 @@ T-P2..P4; luego T-P5..P7; luego T-P8 y T-P9; T-S4 en cuanto exista T-P2; cierre 
 | R5 | Ratios de compresión medidos sobre originales en inglés, no sobre texturas traducidas | Medir con T-S4 |
 | R6 | ~3,5 GiB instalados a alcance total | Mostrar tamaño antes de marcar la casilla |
 | R7 | Nitidez del reescalado automático en texto pequeño | Revisar con T-S4; `.psd` propio donde falle |
-| R8 | Nombre del repo de datos sin confirmar | Confirmar antes de T-D1 |
+| R8 | Nombre del repo de datos: `FFXIV-Spanish-Textures` (creado en local con ese nombre) | Confirmar al publicarlo; cambiarlo luego obliga a cambiar la URL en los clientes |
 
 ## 7. Fuera de alcance
 
