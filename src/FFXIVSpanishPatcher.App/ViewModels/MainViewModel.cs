@@ -40,6 +40,8 @@ public partial class MainViewModel : ObservableObject
     private readonly IUpdateCheckService _updateCheckService;
     private readonly DalamudPenumbraService _dalamudService;
     private readonly IPluginPackageSource _pluginPackages;
+    private readonly ITextureService _textures;
+    private CancellationTokenSource? _textureDownload;
     private readonly bool _debugLogging;
     private IReadOnlyList<TranslationEntry>? _entries;
     private DalamudPenumbraCheck _dalamudCheck = new(DalamudPenumbraState.NotDetected);
@@ -80,7 +82,8 @@ public partial class MainViewModel : ObservableObject
         bool debugLogging = false,
         DalamudPenumbraService? dalamudService = null,
         string? outputFolder = null,
-        IPluginPackageSource? pluginPackages = null)
+        IPluginPackageSource? pluginPackages = null,
+        ITextureService? textureService = null)
     {
         _shell = shell;
         _translations = translations;
@@ -91,6 +94,7 @@ public partial class MainViewModel : ObservableObject
         _updateCheckService = updateCheckService ?? new GitHubReleaseUpdateCheckService(_buildInfo);
         _dalamudService = dalamudService ?? new DalamudPenumbraService();
         _pluginPackages = pluginPackages ?? new GitHubPluginPackageSource(_buildInfo);
+        _textures = textureService ?? new GitHubTextureService(_buildInfo);
         _debugLogging = debugLogging;
         OutputFolder = outputFolder ?? Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
@@ -223,6 +227,26 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(GenerateModCommand))]
     private bool translationsReady;
+
+    /// <summary>Whether the generated mod carries the translated textures. Off until the user asks.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(GenerateModCommand))]
+    private bool includeTextures;
+
+    /// <summary>True once the cache holds everything that is published.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(GenerateModCommand))]
+    private bool texturesReady;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(PurgeTextureCacheCommand))]
+    private bool isTextureDownloadRunning;
+
+    [ObservableProperty]
+    private double textureProgressPercent;
+
+    [ObservableProperty]
+    private string textureStatusText = TextureIdleText;
 
     [ObservableProperty]
     private string? installedGameVersion;
@@ -397,8 +421,97 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
+    private const string TextureIdleText = "Márcala para descargar los rótulos y logos traducidos.";
+
+    // With textures asked for, the mod waits until every one of them is in the cache.
     private bool CanGenerate =>
-        !IsBusy && TranslationsReady && IsGamePathValid && HasSelectedCategories;
+        !IsBusy && TranslationsReady && IsGamePathValid && HasSelectedCategories && (!IncludeTextures || TexturesReady);
+
+    partial void OnIncludeTexturesChanged(bool value)
+    {
+        _textureDownload?.Cancel();
+        _textureDownload = null;
+        TexturesReady = false;
+        if (!value)
+        {
+            TextureStatusText = TextureIdleText;
+            return;
+        }
+
+        _textureDownload = new CancellationTokenSource();
+        _ = DownloadTexturesAsync(_textureDownload.Token);
+    }
+
+    private async Task DownloadTexturesAsync(CancellationToken cancellation)
+    {
+        IsTextureDownloadRunning = true;
+        TextureProgressPercent = 0;
+        TextureStatusText = "Comprobando texturas…";
+        var progress = new Progress<TextureDownloadProgress>(report =>
+        {
+            if (cancellation.IsCancellationRequested || report.Total == 0)
+            {
+                return;
+            }
+
+            TextureProgressPercent = report.BytesTotal == 0 ? 0 : 100.0 * report.BytesDone / report.BytesTotal;
+            TextureStatusText = $"Descargando texturas: {report.Done:N0} de {report.Total:N0} ({Megabytes(report.BytesDone)} de {Megabytes(report.BytesTotal)})";
+        });
+        try
+        {
+            var result = await _textures.UpdateAsync(progress, cancellation);
+            if (cancellation.IsCancellationRequested)
+            {
+                return;
+            }
+
+            TexturesReady = result.Status == TextureUpdateStatus.Complete;
+            TextureProgressPercent = TexturesReady ? 100 : TextureProgressPercent;
+            TextureStatusText = result.Status switch
+            {
+                TextureUpdateStatus.Complete =>
+                    $"Texturas listas: {result.Manifest!.Textures.Count:N0} ({Megabytes(_textures.CacheBytes())}).",
+                TextureUpdateStatus.UnsupportedManifest =>
+                    "Las texturas publicadas necesitan una versión más nueva del patcher. Actualízalo o desmarca la casilla.",
+                _ when result.Manifest is null =>
+                    "No se pudo consultar el repositorio de texturas. Desmarca y vuelve a marcar la casilla para reintentar.",
+                _ => $"Faltan {result.Missing:N0} texturas por descargar. Desmarca y vuelve a marcar la casilla para reanudar.",
+            };
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception exception)
+        {
+            TextureStatusText = $"La descarga de texturas falló: {exception.Message}";
+        }
+        finally
+        {
+            if (!cancellation.IsCancellationRequested)
+            {
+                IsTextureDownloadRunning = false;
+            }
+        }
+    }
+
+    private bool CanPurgeTextureCache => !IsTextureDownloadRunning;
+
+    [RelayCommand(CanExecute = nameof(CanPurgeTextureCache))]
+    private void PurgeTextureCache()
+    {
+        IncludeTextures = false;
+        try
+        {
+            _textures.Purge();
+            TextureStatusText = "Caché de texturas vaciada.";
+        }
+        catch (IOException exception)
+        {
+            TextureStatusText = $"No se pudo vaciar la caché: {exception.Message}";
+        }
+    }
+
+    private static string Megabytes(long bytes) => $"{bytes / 1048576.0:N1} MB";
 
     [RelayCommand(CanExecute = nameof(CanGenerate))]
     private async Task GenerateModAsync()
@@ -462,6 +575,7 @@ public partial class MainViewModel : ObservableObject
             OutputPath = Path.Combine(OutputFolder, outputName),
             StagingPath = Path.Combine(Path.GetTempPath(), "ffxivsp-patcher-staging"),
             DebugLogging = _debugLogging,
+            TextureCachePath = IncludeTextures && TexturesReady ? _textures.CachePath : null,
             Meta = PackageMetadataFactory.Create(_buildInfo.PackageVersion, InstalledGameVersion, DateTimeOffset.Now),
         };
 

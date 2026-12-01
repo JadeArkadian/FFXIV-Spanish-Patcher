@@ -21,6 +21,10 @@ public sealed record AppBuildInfo(
         $"https://raw.githubusercontent.com/{RepositorySlug}/main/dalamud/pluginmaster.json";
 
     /// <summary>The only place a plugin package may be downloaded from: this repository's releases.</summary>
+    /// <summary>Raw root of the texture repository's main branch, which sits next to this one under the same owner.</summary>
+    public string TextureRepositoryUrl =>
+        $"https://raw.githubusercontent.com/{RepositorySlug.Split('/')[0]}/FFXIV-Spanish-Textures/main/";
+
     public string PluginDownloadPrefix => $"https://github.com/{RepositorySlug}/releases/download/";
 
     public static AppBuildInfo FromAssembly(Assembly assembly)

@@ -670,6 +670,35 @@
                                  Foreground="#FFD09A"
                                  FontSize="12"/>
                     </StackPanel>
+
+                  <Border Height="1" Background="#253954"/>
+
+                  <!-- Textures: opt-in, because they are a separate download. -->
+                  <StackPanel x:Name="TexturePanel" Spacing="5">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <CheckBox x:Name="IncludeTextures"
+                                IsChecked="{Binding IncludeTextures}"
+                                IsEnabled="{Binding IsBeforeGenerating}"
+                                FontSize="12">
+                        <StackPanel Spacing="1">
+                          <TextBlock Text="Incluir texturas traducidas" Foreground="#C3D2E4"/>
+                          <TextBlock Text="Rótulos y logos que el juego dibuja como imagen. Se descargan aparte y se guardan en caché."
+                                     Foreground="#8CA3C0" FontSize="11" TextWrapping="Wrap"/>
+                        </StackPanel>
+                      </CheckBox>
+                      <Button Grid.Column="1" Classes="text" Content="Vaciar caché"
+                              VerticalAlignment="Top"
+                              Command="{Binding PurgeTextureCacheCommand}"/>
+                    </Grid>
+                    <ProgressBar Minimum="0" Maximum="100" Height="4"
+                                 Value="{Binding TextureProgressPercent}"
+                                 IsVisible="{Binding IsTextureDownloadRunning}"/>
+                    <TextBlock x:Name="TextureStatus"
+                               Text="{Binding TextureStatusText}"
+                               Foreground="{StaticResource Muted}"
+                               FontSize="11.5"
+                               TextWrapping="Wrap"/>
+                  </StackPanel>
                   </StackPanel>
                 </ScrollViewer>
               </Border>

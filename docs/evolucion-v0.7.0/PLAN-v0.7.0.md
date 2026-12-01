@@ -164,7 +164,7 @@ Una tarea = un commit, con su id en el asunto.
 | T-P5 | `Pipeline`: modelo de manifiesto, `TextureCache`, cálculo de delta, purga | **Hecho.** Tests de delta (añadida, cambiada, borrada), huella mala rechazada, índice corrupto, purga |
 | T-P6 | `Pipeline`: `TextureDownloader` reanudable con verificación | **Hecho.** Tests con servidor falso: reintento, reanudación, huella mala, manifiesto desfasado, cancelación, esquema desconocido. Sin medir contra GitHub real (R2): el repo de datos aún no está publicado |
 | T-P7 | `Pipeline`: inclusión en el árbol, grupo de opción, omisión por `vanillaSha256` | **Hecho.** `PatchRequest.TextureCachePath`; grupo «Texturas» (solo si hay texturas) en `files/textures/`; verificadores de árbol y de `.pmp` lo aceptan. El plugin aún no lo conoce (T-P9) |
-| T-P8 | Patcher: sección «Texturas» (casilla, progreso, tamaño, purga, bloqueo de «Generar») | Tests headless de viewmodel |
+| T-P8 | Patcher: sección «Texturas» (casilla, progreso, tamaño, purga, bloqueo de «Generar») | **Hecho.** Casilla apagada por defecto y sin persistir entre arranques; URL del repo de datos derivada del propietario de `RepositorySlug`. Falta probar contra el repo publicado |
 | T-P9 | Plugin: sección equivalente, huella separada, sincronía con Penumbra, descarga y regeneración automáticas | Tests de estado y de sincronía con fakes |
 | T-P10 | Docs: `DESIGN.md`, `AGENTS.md`, ambos FAQ, `PLUGIN.md`, `NOTICE.md`, `CHANGELOG.md` | Docs coherentes con lo implementado |
 | T-P11 | Prueba de extremo a extremo en juego con el lote T-S4, en ambas resoluciones de interfaz | Lista de comprobación pasada |
