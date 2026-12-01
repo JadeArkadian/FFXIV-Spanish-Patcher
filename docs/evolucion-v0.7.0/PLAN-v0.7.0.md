@@ -1,0 +1,190 @@
+# Plan de implementación v0.7.0 — texturas localizadas
+
+> Sale de la entrevista de diseño y del PoC del 2026-11-20. Las decisiones de la sección 2 están
+> cerradas; no reabrirlas sin motivo nuevo. Borrar este documento al publicar v0.7.0.
+
+## 1. Objetivo de producto
+
+Traducir las texturas del juego que llevan texto (rótulos, logos, mensajes estilizados) y
+entregarlas dentro del mismo mod de Penumbra que el texto:
+
+- los `.psd` fuente se versionan en **FFXIV-Spanish**;
+- un tool de mantenedor los exporta a `.tex` y los publica en un **repo de datos dedicado**;
+- patcher y plugin ganan una sección «Texturas» con una casilla que las incluye o excluye del mod;
+- las texturas no van embebidas: se descargan en segundo plano a una caché local, solo el delta;
+- v0.7.0 entrega la infraestructura completa y un primer lote pequeño de texturas. El diseño debe
+  aguantar el alcance total (~4800 texturas en `ui/icon/12xxxx/en/`).
+
+## 2. Decisiones cerradas
+
+| Área | Decisión |
+| --- | --- |
+| Fuente | `.psd` en FFXIV-Spanish con Git LFS, en carpeta que replica la ruta del juego |
+| Quién exporta | El mantenedor, con un tool; el usuario final nunca ve `.psd` ni tipografías |
+| Píxel final | Composite aplanado del `.psd` (guardado con «Maximizar compatibilidad») |
+| Alta/baja resolución | Un `.psd` (el grande, `_hr1`); la pequeña sale por reescalado; `.psd` propio opcional |
+| Mapeo | Sin manifiesto manual: dimensiones y mipmaps se leen de la textura original del juego local |
+| Formato `.tex` | BC7 (`0x6432`) para todas; validado en juego |
+| Transporte | Un fichero `.tex.zst` (Zstandard nivel 19) por textura |
+| Almacén | Rama `main` de un repo de datos dedicado; descarga directa por raw, textura a textura |
+| Versionado | Canal vivo, independiente de las releases del patcher/plugin |
+| Casilla | Apagada por defecto; la descarga arranca al marcarla y es reanudable |
+| Bloqueo | Con la casilla marcada no se genera el mod hasta completar la descarga; apagada, sí |
+| Actualizaciones | Plugin: descarga el delta y regenera solo. Patcher: avisa, descarga y espera a «Generar» |
+| Penumbra | Mismo mod; las texturas son una opción aparte, sincronizada con la casilla |
+| Parche del juego | Textura cuya original cambió: se omite del mod y se avisa |
+| Caché | Local, con opción de purga |
+| Tipografías | Al repo solo las de licencia libre; el resto, documentadas por nombre |
+| Legal | Las texturas son recreaciones propias y se redistribuyen completas |
+
+Cifras del PoC (33-41 texturas reales): BC7 equilibrado ~46 dB; BC7 + zstd-19 ~10x. Extrapolado al
+alcance total: ~350 MiB de descarga, ~3,5 GiB instalados.
+
+## 3. Límites no negociables
+
+- No embeber texturas en el ejecutable ni en el ZIP del plugin.
+- No descargar nada con la casilla apagada.
+- No dejar en la caché ficheros a medias ni sin verificar su huella.
+- No hacer IO, descarga ni descompresión en el hilo de framework/render del plugin.
+- No reescribir las texturas del mod instalado si su huella de conjunto no cambió.
+- No añadir dependencias al cliente: Zstandard y `HttpClient` ya están.
+- No tocar los `.psd` desde el tool: solo lectura.
+- No versionar `.tex` ni `.tex.zst` en FFXIV-Spanish ni en este repo.
+
+## 4. Arquitectura
+
+### 4.1 Tres repositorios
+
+```text
+FFXIV-Spanish                      fuente editable
+  data/textures/psd/ui/icon/120000/en/120001_hr1.psd
+  data/textures/psd/ui/icon/120000/en/120001.psd      (opcional: sustituye al reescalado)
+  data/textures/fonts/                                 (solo licencia libre, con su licencia)
+
+FFXIV-Spanish-Textures (nuevo)     canal de distribución
+  manifest.json
+  tex/ui/icon/120000/en/120001_hr1.tex.zst
+  tex/ui/icon/120000/en/120001.tex.zst
+
+FFXIV-Spanish-Patcher              tool de exportación + clientes
+  tools/XivSpanish.TextureBuilder/
+  src/FFXIVSpanishPatcher.Pipeline/   (caché, descarga, inclusión en el árbol del mod)
+```
+
+### 4.2 Manifiesto
+
+```json
+{
+  "schema": 1,
+  "textures": [
+    {
+      "path": "ui/icon/120000/en/120001_hr1.tex",
+      "sha256": "<huella del .tex.zst>",
+      "size": 123456,
+      "vanillaSha256": "<huella del .tex original del juego al exportar>",
+      "sourceSha256": "<huella del .psd; solo la usa el tool para exportar incremental>"
+    }
+  ]
+}
+```
+
+- `schema` desconocido: el cliente desactiva las texturas y pide actualizar.
+- Delta: el cliente compara `path` + `sha256` con la caché; baja lo que falta, borra lo que sobra.
+- Detección barata de cambios: GET condicional del manifiesto (`ETag`).
+- Carrera con un push a mitad de descarga: una huella que no coincide provoca una sola relectura
+  del manifiesto y reintento; si vuelve a fallar, error visible.
+
+### 4.3 Exportación (`XivSpanish.TextureBuilder`)
+
+`sync --upstream <FFXIV-Spanish> --game <ruta del juego> --out <FFXIV-Spanish-Textures>`:
+
+1. Recorre `data/textures/psd/`; la ruta relativa es la ruta del juego.
+2. Salta los `.psd` cuya huella ya figura en el manifiesto (exportación incremental).
+3. Lee el composite aplanado. Sin composite: error claro, no se exporta.
+4. Lee la textura original con Lumina: dimensiones, mipmaps y huella. Si el `.psd` no mide
+   exactamente lo que la original, error.
+5. Si existe la pareja pequeña en el juego y no hay `.psd` propio, reescala a la mitad (media 2×2
+   en alfa premultiplicado). Si la pequeña no mide exactamente la mitad, error: exige `.psd` propio.
+6. Codifica BC7 calidad equilibrada (BCnEncoder.Net, ya transitivo de Lumina), reutiliza la
+   cabecera `.tex` original cambiando el formato, comprime con zstd-19.
+7. Escribe `tex/…​.tex.zst`, elimina los huérfanos y regenera `manifest.json` ordenado por ruta.
+
+El mantenedor revisa el diff y hace commit/push en el repo de datos a mano.
+
+### 4.4 Cliente (compartido en `Pipeline`)
+
+- `TextureCache`: directorio de `.tex.zst` verificados + copia del manifiesto aplicado. Descarga a
+  fichero temporal, verifica huella, renombra. Reanudar = saltar lo que ya está y coincide.
+- `TextureDownloader`: concurrencia baja (4), reintentos con espera creciente, cancelable,
+  progreso por `IProgress<PipelineEvent>`.
+- Inclusión en el mod: por cada entrada, se compara `vanillaSha256` con la textura del juego local;
+  si coincide se descomprime al árbol, si no se omite y se registra.
+- `PenumbraModTreeWriter`: grupo de opción «Texturas» en el mismo mod.
+- Ubicación de la caché: datos de aplicación del usuario (patcher) y directorio de configuración
+  del plugin (plugin). No se comparte entre ambos.
+
+### 4.5 Plugin
+
+- Huella de texturas separada en `BuildFingerprint`: cambio de texto no reescribe texturas y
+  viceversa.
+- Casilla ↔ opción de Penumbra sincronizadas en ambos sentidos, como las categorías.
+- Aviso de reinicio solo cuando cambia texto; las texturas no lo exigen.
+- Comprobación del manifiesto al cargar, sin temporizador periódico.
+
+## 5. Tareas
+
+Una tarea = un commit, con su id en el asunto.
+
+### FFXIV-Spanish
+
+| Id | Tarea | Hecho cuando |
+| --- | --- | --- |
+| T-S1 | Git LFS para `*.psd`; carpeta `data/textures/psd/`; `.gitattributes` | Un `.psd` de prueba queda como puntero LFS |
+| T-S2 | `AGENTS.md`: excepción explícita para texturas recreadas; prohibido versionar `.tex` | Regla escrita |
+| T-S3 | `data/translations/docs/TEXTURAS.md`: flujo de trabajo, «Maximizar compatibilidad», tamaños, lista de tipografías y sus licencias; el texto de las texturas sigue el canon del glosario | Documento enlazado desde `AGENTS.md` |
+| T-S4 | Primer lote de `.psd` (rótulos de misión y similares) | Lote exportable sin errores |
+
+### FFXIV-Spanish-Textures (nuevo)
+
+| Id | Tarea | Hecho cuando |
+| --- | --- | --- |
+| T-D1 | Crear repo público, `README`, licencia y aviso legal | `manifest.json` vacío válido en `main` |
+
+### FFXIV-Spanish-Patcher
+
+| Id | Tarea | Hecho cuando |
+| --- | --- | --- |
+| T-P1 | PoC del composite con un `.psd` real: transparencia y bordes correctos (ver R1) | Decidido lector de composite; imagen idéntica a la exportación de Photoshop |
+| T-P2 | `XivSpanish.TextureBuilder`: lectura de composite, validación de dimensiones, BC7, `.tex`, zstd | Test con `.psd` sintético; salida cargable en juego |
+| T-P3 | TextureBuilder: reescalado a la pareja pequeña + `.psd` propio opcional | Test de ambas rutas |
+| T-P4 | TextureBuilder: manifiesto, exportación incremental, borrado de huérfanos | Segunda ejecución sin cambios no escribe nada |
+| T-P5 | `Pipeline`: modelo de manifiesto, `TextureCache`, cálculo de delta, purga | Tests de delta: añadida, cambiada, borrada, esquema desconocido |
+| T-P6 | `Pipeline`: `TextureDownloader` reanudable con verificación | Tests con servidor falso: corte, huella mala, reintento |
+| T-P7 | `Pipeline`: inclusión en el árbol, grupo de opción, omisión por `vanillaSha256` | Test de árbol y de textura omitida |
+| T-P8 | Patcher: sección «Texturas» (casilla, progreso, tamaño, purga, bloqueo de «Generar») | Tests headless de viewmodel |
+| T-P9 | Plugin: sección equivalente, huella separada, sincronía con Penumbra, descarga y regeneración automáticas | Tests de estado y de sincronía con fakes |
+| T-P10 | Docs: `DESIGN.md`, `AGENTS.md`, ambos FAQ, `PLUGIN.md`, `NOTICE.md`, `CHANGELOG.md` | Docs coherentes con lo implementado |
+| T-P11 | Prueba de extremo a extremo en juego con el lote T-S4, en ambas resoluciones de interfaz | Lista de comprobación pasada |
+
+Orden: T-P1 primero (puede cambiar T-S3 y T-P2). Después T-S1..S3 y T-D1 en paralelo con
+T-P2..P4; luego T-P5..P7; luego T-P8 y T-P9; T-S4 en cuanto exista T-P2; cierre con T-P10 y T-P11.
+
+## 6. Riesgos abiertos
+
+| Id | Riesgo | Cómo se cierra |
+| --- | --- | --- |
+| R1 | El composite de un `.psd` con fondo transparente puede venir mezclado con blanco; deshacer la mezcla pierde precisión en bordes semitransparentes | T-P1. Alternativa: versionar un PNG exportado junto al `.psd` |
+| R2 | Límite de tráfico de raw de GitHub con miles de ficheros por usuario | Medir en T-P6 con el alcance real; alternativa: agrupar por carpeta |
+| R3 | Cuota de Git LFS de GitHub al crecer los `.psd` | Vigilar; solo la consumen quienes clonan los `.psd` |
+| R4 | El historial del repo de datos crece con cada revisión | Aislado; se puede reescribir sin tocar código |
+| R5 | Ratios de compresión medidos sobre originales en inglés, no sobre texturas traducidas | Medir con T-S4 |
+| R6 | ~3,5 GiB instalados a alcance total | Mostrar tamaño antes de marcar la casilla |
+| R7 | Nitidez del reescalado automático en texto pequeño | Revisar con T-S4; `.psd` propio donde falle |
+| R8 | Nombre del repo de datos sin confirmar | Confirmar antes de T-D1 |
+
+## 7. Fuera de alcance
+
+- Texturas fuera de `ui/` (escenarios, modelos).
+- Selección de texturas por categoría o expansión: una sola casilla.
+- Conversión de `.psd` en la máquina del usuario.
+- Caché compartida entre patcher y plugin.
