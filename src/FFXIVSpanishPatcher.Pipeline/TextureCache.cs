@@ -19,29 +19,15 @@ public sealed record TextureDelta(IReadOnlyList<TextureManifestEntry> ToDownload
 /// </summary>
 public sealed class TextureCache(string directory)
 {
+    private Dictionary<string, TextureManifestEntry>? index;
+
     private string ManifestPath => Path.Combine(directory, "manifest.json");
 
     /// <summary>Where a texture's compressed file lives in the cache.</summary>
     public string FilePath(string gamePath) => Path.Combine(directory, "tex", gamePath + ".zst");
 
     /// <summary>Entries whose files are in the cache.</summary>
-    public IReadOnlyList<TextureManifestEntry> Entries()
-    {
-        if (!File.Exists(ManifestPath))
-        {
-            return [];
-        }
-
-        try
-        {
-            var manifest = TextureManifest.Parse(File.ReadAllText(ManifestPath));
-            return manifest.IsSupported ? [.. manifest.Textures.Where(t => File.Exists(FilePath(t.Path)))] : [];
-        }
-        catch (System.Text.Json.JsonException)
-        {
-            return [];      // an unreadable index means an empty cache: everything is fetched again
-        }
-    }
+    public IReadOnlyList<TextureManifestEntry> Entries() => [.. Index().Values.Where(t => File.Exists(FilePath(t.Path)))];
 
     /// <summary>Compares the cache with what is published now.</summary>
     public TextureDelta Diff(TextureManifest published)
@@ -55,7 +41,8 @@ public sealed class TextureCache(string directory)
 
     /// <summary>
     /// Adds a downloaded texture. Returns false, leaving the cache untouched, when the bytes are not
-    /// the published ones.
+    /// the published ones. The index on disk is written by <see cref="Flush"/>: a batch of stores
+    /// costs one write, and a texture stored but not yet flushed is simply fetched again after a crash.
     /// </summary>
     public bool Store(TextureManifestEntry entry, byte[] compressed)
     {
@@ -69,27 +56,40 @@ public sealed class TextureCache(string directory)
         var temporary = target + ".part";
         File.WriteAllBytes(temporary, compressed);
         File.Move(temporary, target, overwrite: true);
-        // shortcut: the index is re-read and rewritten per texture (fine for hundreds), batch it if a first download of thousands gets slow
-        Save([.. Entries().Where(t => t.Path != entry.Path), entry]);
+        Index()[entry.Path] = entry;
         return true;
     }
 
     /// <summary>Drops textures that are no longer published.</summary>
     public void Remove(IEnumerable<string> gamePaths)
     {
-        var gone = gamePaths.ToHashSet(StringComparer.Ordinal);
-        var kept = Entries().Where(t => !gone.Contains(t.Path)).ToList();
-        foreach (var path in gone)
+        foreach (var path in gamePaths)
         {
             File.Delete(FilePath(path));
+            Index().Remove(path);
         }
 
-        Save(kept);
+        Flush();
+    }
+
+    /// <summary>Writes the index of stored textures to disk.</summary>
+    public void Flush()
+    {
+        if (index is null)
+        {
+            return;
+        }
+
+        Directory.CreateDirectory(directory);
+        var temporary = ManifestPath + ".part";
+        File.WriteAllText(temporary, new TextureManifest(TextureManifest.CurrentSchema, [.. index.Values]).ToJson());
+        File.Move(temporary, ManifestPath, overwrite: true);
     }
 
     /// <summary>Empties the cache.</summary>
     public void Purge()
     {
+        index = [];
         if (Directory.Exists(directory))
         {
             Directory.Delete(directory, recursive: true);
@@ -99,11 +99,33 @@ public sealed class TextureCache(string directory)
     /// <summary>Bytes the cached textures take on disk.</summary>
     public long SizeBytes() => Entries().Sum(t => t.Size);
 
-    private void Save(IReadOnlyList<TextureManifestEntry> entries)
+    private Dictionary<string, TextureManifestEntry> Index()
     {
-        Directory.CreateDirectory(directory);
-        var temporary = ManifestPath + ".part";
-        File.WriteAllText(temporary, new TextureManifest(TextureManifest.CurrentSchema, entries).ToJson());
-        File.Move(temporary, ManifestPath, overwrite: true);
+        if (index is not null)
+        {
+            return index;
+        }
+
+        index = new Dictionary<string, TextureManifestEntry>(StringComparer.Ordinal);
+        if (File.Exists(ManifestPath))
+        {
+            try
+            {
+                var manifest = TextureManifest.Parse(File.ReadAllText(ManifestPath));
+                if (manifest.IsSupported)
+                {
+                    foreach (var entry in manifest.Textures)
+                    {
+                        index[entry.Path] = entry;
+                    }
+                }
+            }
+            catch (System.Text.Json.JsonException)
+            {
+                // an unreadable index means an empty cache: everything is fetched again
+            }
+        }
+
+        return index;
     }
 }

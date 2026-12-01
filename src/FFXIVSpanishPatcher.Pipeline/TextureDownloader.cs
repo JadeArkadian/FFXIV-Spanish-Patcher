@@ -85,7 +85,10 @@ public sealed class TextureDownloader(HttpClient http, Uri baseAddress, TextureC
         int done = 0, failed = 0;
         long bytesDone = 0;
         progress?.Report(new TextureDownloadProgress(0, delta.ToDownload.Count, 0, delta.DownloadBytes));
-        await Parallel.ForEachAsync(
+        const int FlushEvery = 128;
+        try
+        {
+            await Parallel.ForEachAsync(
             delta.ToDownload,
             new ParallelOptions { MaxDegreeOfParallelism = Parallelism, CancellationToken = cancellation },
             async (entry, token) =>
@@ -97,6 +100,11 @@ public sealed class TextureDownloader(HttpClient http, Uri baseAddress, TextureC
                     {
                         done++;
                         bytesDone += entry.Size;
+                        if (done % FlushEvery == 0)
+                        {
+                            cache.Flush();
+                        }
+
                         progress?.Report(new TextureDownloadProgress(done, delta.ToDownload.Count, bytesDone, delta.DownloadBytes));
                     }
                     else
@@ -105,6 +113,16 @@ public sealed class TextureDownloader(HttpClient http, Uri baseAddress, TextureC
                     }
                 }
             }).ConfigureAwait(false);
+        }
+        finally
+        {
+            // Also on cancellation: what was stored stays stored.
+            lock (storeGate)
+            {
+                cache.Flush();
+            }
+        }
+
         return failed;
     }
 

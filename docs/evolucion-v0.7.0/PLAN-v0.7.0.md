@@ -151,7 +151,7 @@ Una tarea = un commit, con su id en el asunto.
 
 | Id | Tarea | Hecho cuando |
 | --- | --- | --- |
-| T-D1 | Crear repo público, `README`, licencia y aviso legal | **Hecho en local** (`../FFXIV-Spanish-Textures`, rama `main`). Falta elegir licencia y publicarlo |
+| T-D1 | Crear repo público, `README`, licencia y aviso legal | **Hecho y publicado**: `JadeArkadian/FFXIV-Spanish-Textures`, rama `main`. Falta elegir licencia |
 
 ### FFXIV-Spanish-Patcher
 
@@ -177,13 +177,13 @@ T-P2..P4; luego T-P5..P7; luego T-P8 y T-P9; T-S4 en cuanto exista T-P2; cierre 
 | Id | Riesgo | Cómo se cierra |
 | --- | --- | --- |
 | R1 | ~~Composite mezclado con blanco~~ | **Cerrado en T-P1.** Confirmado (Photocraft y Photoshop) y resuelto deshaciendo la mezcla. Queda por medir si el ruido de color en alfa casi cero afecta a BC7 |
-| R2 | Límite de tráfico de raw de GitHub con miles de ficheros por usuario | Medir en T-P6 con el alcance real; alternativa: agrupar por carpeta |
+| R2 | ~~Límite de tráfico de raw de GitHub~~ | **Medido** con el lote publicado (516 ficheros, 41,9 MiB): 1,0–1,6 s con el descargador real, ~660 peticiones/s a cuatro en paralelo, 0 fallos. Las peticiones no cuestan; solo cuentan los bytes. Sin medir el límite con miles de ficheros ni desde conexiones lentas |
 | R3 | Peso de los `.psd` en LFS: ~4 MB cada uno (Photocraft no comprime las capas); 256 rótulos = 1,1 GB | Vigilar; para lotes generados en masa cabe versionar solo la receta (plantilla + lista de textos + fuente + script) |
 | R4 | El historial del repo de datos crece con cada revisión | Aislado; se puede reescribir sin tocar código |
 | R5 | Ratios de compresión medidos sobre originales en inglés, no sobre texturas traducidas | Medir con T-S4 |
 | R6 | ~3,5 GiB instalados a alcance total | Mostrar tamaño antes de marcar la casilla |
 | R7 | Nitidez del reescalado automático en texto pequeño | Revisar con T-S4; `.psd` propio donde falle |
-| R8 | Nombre del repo de datos: `FFXIV-Spanish-Textures` (creado en local con ese nombre) | Confirmar al publicarlo; cambiarlo luego obliga a cambiar la URL en los clientes |
+| R8 | ~~Nombre del repo de datos~~ | **Cerrado**: `FFXIV-Spanish-Textures`, mismo propietario que el Patcher; la URL de los clientes ya apunta ahí |
 
 ## 7. Fuera de alcance
 

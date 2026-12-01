@@ -110,6 +110,19 @@ public sealed class TextureCacheTests : IDisposable
     }
 
     [Fact]
+    public void Flush_MakesStoredTexturesVisibleToANewInstance()
+    {
+        var cache = new TextureCache(directory);
+        var (a, aBytes) = Texture("ui/a.tex", "a");
+        cache.Store(a, aBytes);
+        Assert.Empty(new TextureCache(directory).Entries());      // stored, not yet flushed
+
+        cache.Flush();
+
+        Assert.Equal([a], new TextureCache(directory).Entries());
+    }
+
+    [Fact]
     public void Entries_ACorruptIndexMeansAnEmptyCache()
     {
         Directory.CreateDirectory(directory);

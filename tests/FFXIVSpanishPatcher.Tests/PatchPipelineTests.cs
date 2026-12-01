@@ -818,7 +818,9 @@ public sealed class PatchPipelineTests : IDisposable
             packed.Length,
             Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(vanilla)),
             "source");
-        Assert.True(new TextureCache(directory).Store(entry, packed));
+        var cache = new TextureCache(directory);
+        Assert.True(cache.Store(entry, packed));
+        cache.Flush();
         return directory;
     }
 
