@@ -19,7 +19,7 @@ entregarlas dentro del mismo mod de Penumbra que el texto:
 
 | Área | Decisión |
 | --- | --- |
-| Fuente | `.psd` en FFXIV-Spanish con Git LFS, en carpeta que replica la ruta del juego |
+| Fuente | `.psd` en FFXIV-Spanish con Git LFS (servidor en el NAS, por SSH), en carpeta que replica la ruta del juego |
 | Quién exporta | El mantenedor, con un tool; el usuario final nunca ve `.psd` ni tipografías |
 | Píxel final | Composite aplanado del `.psd` (guardado con «Maximizar compatibilidad») |
 | Alta/baja resolución | Un `.psd` (el grande, `_hr1`); la pequeña sale por reescalado; `.psd` propio opcional |
@@ -34,8 +34,11 @@ entregarlas dentro del mismo mod de Penumbra que el texto:
 | Penumbra | Mismo mod; las texturas son una opción aparte, sincronizada con la casilla |
 | Parche del juego | Textura cuya original cambió: se omite del mod y se avisa |
 | Caché | Local, con opción de purga |
-| Tipografías | Al repo solo las de licencia libre; el resto, documentadas por nombre |
+| Tipografías | Toda fuente personalizada (derivada) se versiona en `data/textures/fonts/` con su script; la fuente base comercial, no |
 | Legal | Las texturas son recreaciones propias y se redistribuyen completas |
+| Texto de rótulos | Zonas, regiones y duties copian el `target` del corpus letra por letra; artículo inicial como el francés. Lo no traducido espera en un lote final |
+| Alcance de v0.7.0 | Infraestructura completa + un solo lote de prueba (256 rótulos de zona y duty ya hechos). El resto de lotes, después |
+| Edición de `.psd` | Automática con `photocraft-cli`; inventario, normas y avance en `data/translations/status/TEXTURAS.md` de FFXIV-Spanish |
 
 Cifras del PoC (33-41 texturas reales): BC7 equilibrado ~46 dB; BC7 + zstd-19 ~10x. Extrapolado al
 alcance total: ~350 MiB de descarga, ~3,5 GiB instalados.
@@ -139,7 +142,7 @@ Una tarea = un commit, con su id en el asunto.
 
 | Id | Tarea | Hecho cuando |
 | --- | --- | --- |
-| T-S1 | Git LFS para `*.psd`; carpeta `data/textures/psd/`; `.gitattributes` | Un `.psd` de prueba queda como puntero LFS |
+| T-S1 | Git LFS para `*.psd`; carpeta `data/textures/psd/`; `.gitattributes` | **Hecho** |
 | T-S2 | `AGENTS.md`: excepción explícita para texturas recreadas; prohibido versionar `.tex` | Regla escrita |
 | T-S3 | `data/translations/docs/TEXTURAS.md`: flujo de trabajo, «Maximizar compatibilidad», tamaños, lista de tipografías y sus licencias; el texto de las texturas sigue el canon del glosario | Documento enlazado desde `AGENTS.md` |
 | T-S4 | Primer lote de `.psd` (rótulos de misión y similares) | Lote exportable sin errores |
@@ -154,7 +157,7 @@ Una tarea = un commit, con su id en el asunto.
 
 | Id | Tarea | Hecho cuando |
 | --- | --- | --- |
-| T-P1 | PoC del composite con un `.psd` real: transparencia y bordes correctos (ver R1) | Decidido lector de composite; imagen idéntica a la exportación de Photoshop |
+| T-P1 | PoC del composite con un `.psd` real: transparencia y bordes correctos (ver R1) | **Hecho.** Lector propio (cabecera, tres bloques, PackBits) + deshacer la mezcla con blanco; error visible ≤ 1,7/255. Sin Magick.NET |
 | T-P2 | `XivSpanish.TextureBuilder`: lectura de composite, validación de dimensiones, BC7, `.tex`, zstd | Test con `.psd` sintético; salida cargable en juego |
 | T-P3 | TextureBuilder: reescalado a la pareja pequeña + `.psd` propio opcional | Test de ambas rutas |
 | T-P4 | TextureBuilder: manifiesto, exportación incremental, borrado de huérfanos | Segunda ejecución sin cambios no escribe nada |
@@ -173,9 +176,9 @@ T-P2..P4; luego T-P5..P7; luego T-P8 y T-P9; T-S4 en cuanto exista T-P2; cierre 
 
 | Id | Riesgo | Cómo se cierra |
 | --- | --- | --- |
-| R1 | El composite de un `.psd` con fondo transparente puede venir mezclado con blanco; deshacer la mezcla pierde precisión en bordes semitransparentes | T-P1. Alternativa: versionar un PNG exportado junto al `.psd` |
+| R1 | ~~Composite mezclado con blanco~~ | **Cerrado en T-P1.** Confirmado (Photocraft y Photoshop) y resuelto deshaciendo la mezcla. Queda por medir si el ruido de color en alfa casi cero afecta a BC7 |
 | R2 | Límite de tráfico de raw de GitHub con miles de ficheros por usuario | Medir en T-P6 con el alcance real; alternativa: agrupar por carpeta |
-| R3 | Cuota de Git LFS de GitHub al crecer los `.psd` | Vigilar; solo la consumen quienes clonan los `.psd` |
+| R3 | Peso de los `.psd` en LFS: ~4 MB cada uno (Photocraft no comprime las capas); 256 rótulos = 1,1 GB | Vigilar; para lotes generados en masa cabe versionar solo la receta (plantilla + lista de textos + fuente + script) |
 | R4 | El historial del repo de datos crece con cada revisión | Aislado; se puede reescribir sin tocar código |
 | R5 | Ratios de compresión medidos sobre originales en inglés, no sobre texturas traducidas | Medir con T-S4 |
 | R6 | ~3,5 GiB instalados a alcance total | Mostrar tamaño antes de marcar la casilla |
