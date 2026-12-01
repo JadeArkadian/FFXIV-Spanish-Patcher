@@ -9,6 +9,7 @@ Resumen de todos los cambios relevantes del proyecto.
 - Recalculado el seguimiento del corpus tras avanzar las quests de Endwalker: **688.783/827.004 líneas
   traducibles (83,3 %)** y **6.021/7.024 hojas OK (85,7 %)**. Endwalker alcanza
   **29.771/46.998 líneas (63,3 %)**.
+- Corpus al día con la versión de juego **2026.11.25.0000.0000**.
 
 ### Dependencias
 
