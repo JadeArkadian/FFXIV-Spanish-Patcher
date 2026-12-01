@@ -8,7 +8,8 @@ namespace XivSpanish.TextureBuilder;
 /// <c>export --upstream DIR --game DIR --out DIR</c>. A source at
 /// <c>data/textures/psd/ui/icon/124000/en/124308_hr1.psd</c> becomes
 /// <c>&lt;out&gt;/tex/ui/icon/124000/en/124308_hr1.tex.zst</c>; its size and header come from the game
-/// texture at that path in the local install.
+/// texture at that path in the local install. An <c>_hr1</c> source also yields the game's
+/// low-resolution twin at half size, unless that twin has a .psd of its own.
 /// </summary>
 internal static class Program
 {
@@ -33,6 +34,18 @@ internal static class Program
         var game = new Lumina.GameData(Directory.Exists(sqpack) ? sqpack : gamePath, new LuminaOptions { PanicOnSheetChecksumMismatch = false });
         int built = 0, failed = 0;
         long rawBytes = 0, packedBytes = 0;
+        void Export(PsdImage image, string gameFile)
+        {
+            var tex = TexFile.Build(image, game.GetFile<FileResource>(gameFile)!.Data, gameFile);
+            var packed = TexFile.Compress(tex);
+            var target = Path.Combine(outDir, "tex", gameFile + ".zst");
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.WriteAllBytes(target, packed);
+            built++;
+            rawBytes += tex.Length;
+            packedBytes += packed.Length;
+        }
+
         foreach (var psd in sources.EnumerateFiles("*.psd", SearchOption.AllDirectories).OrderBy(f => f.FullName, StringComparer.Ordinal))
         {
             var gameFile = Path.ChangeExtension(Path.GetRelativePath(sources.FullName, psd.FullName), ".tex").Replace('\\', '/');
@@ -43,15 +56,15 @@ internal static class Program
                     throw new InvalidDataException($"{gameFile}: no such texture in the game.");
                 }
 
-                var vanilla = game.GetFile<FileResource>(gameFile)!.Data;
-                var tex = TexFile.Build(PsdComposite.Read(File.ReadAllBytes(psd.FullName)), vanilla, gameFile);
-                var packed = TexFile.Compress(tex);
-                var target = Path.Combine(outDir, "tex", gameFile + ".zst");
-                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                File.WriteAllBytes(target, packed);
-                built++;
-                rawBytes += tex.Length;
-                packedBytes += packed.Length;
+                var image = PsdComposite.Read(File.ReadAllBytes(psd.FullName));
+                Export(image, gameFile);
+
+                // The low-resolution twin of an _hr1 texture is the same picture at half size, unless
+                // someone drew it by hand: a .psd of its own next to this one wins.
+                if (TexFile.LowResTwin(gameFile) is { } twin && game.FileExists(twin) && !File.Exists(Path.Combine(sources.FullName, Path.ChangeExtension(twin, ".psd"))))
+                {
+                    Export(image.Halve(), twin);
+                }
             }
             catch (Exception error) when (error is InvalidDataException or IOException)
             {

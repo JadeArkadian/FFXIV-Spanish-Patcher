@@ -3,7 +3,52 @@ using System.Buffers.Binary;
 namespace XivSpanish.TextureBuilder;
 
 /// <summary>Straight-alpha BGRA pixels read from a .psd.</summary>
-public sealed record PsdImage(int Width, int Height, byte[] Bgra);
+public sealed record PsdImage(int Width, int Height, byte[] Bgra)
+{
+    /// <summary>
+    /// Half-size copy for the game's low-resolution twin of an <c>_hr1</c> texture: each pixel is the
+    /// mean of a 2x2 block, weighted by alpha so transparent pixels do not darken the edges.
+    /// </summary>
+    public PsdImage Halve()
+    {
+        if (Width % 2 != 0 || Height % 2 != 0)
+        {
+            throw new InvalidDataException($"A {Width}x{Height} image cannot be halved exactly.");
+        }
+
+        int w = Width / 2, h = Height / 2;
+        var half = new byte[w * h * 4];
+        for (var y = 0; y < h; y++)
+        {
+            for (var x = 0; x < w; x++)
+            {
+                int alpha = 0, b = 0, g = 0, r = 0;
+                for (var k = 0; k < 4; k++)
+                {
+                    var i = ((((y * 2) + (k >> 1)) * Width) + (x * 2) + (k & 1)) * 4;
+                    int a = Bgra[i + 3];
+                    alpha += a;
+                    b += Bgra[i] * a;
+                    g += Bgra[i + 1] * a;
+                    r += Bgra[i + 2] * a;
+                }
+
+                if (alpha == 0)
+                {
+                    continue;
+                }
+
+                var o = ((y * w) + x) * 4;
+                half[o] = (byte)((b + (alpha / 2)) / alpha);
+                half[o + 1] = (byte)((g + (alpha / 2)) / alpha);
+                half[o + 2] = (byte)((r + (alpha / 2)) / alpha);
+                half[o + 3] = (byte)((alpha + 2) / 4);
+            }
+        }
+
+        return new PsdImage(w, h, half);
+    }
+}
 
 /// <summary>
 /// Reads the flattened composite a .psd carries after its layers (present when the file is saved

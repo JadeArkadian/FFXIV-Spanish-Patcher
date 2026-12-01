@@ -167,6 +167,39 @@ public class TextureBuilderTests
             TexFile.Build(new PsdImage(Width, Height, StraightBgra()), VanillaHeader(Width, Height, mips: 3), "ui/x.tex"));
 
     [Fact]
+    public void Halve_AveragesByAlphaSoTransparencyDoesNotDarkenEdges()
+    {
+        // 2x2 block: one opaque gold pixel, three fully transparent (colour 0).
+        var bgra = new byte[2 * 2 * 4];
+        (bgra[0], bgra[1], bgra[2], bgra[3]) = (30, 170, 220, 255);
+
+        var half = new PsdImage(2, 2, bgra).Halve();
+
+        Assert.Equal((1, 1), (half.Width, half.Height));
+        Assert.Equal(new byte[] { 30, 170, 220, 64 }, half.Bgra);
+    }
+
+    [Fact]
+    public void Halve_KeepsAFlatAreaUnchanged()
+    {
+        var half = new PsdImage(Width, Height, StraightBgra()).Halve();
+
+        Assert.Equal(new byte[] { 30, 170, 220, 255 }, half.Bgra[..4]);
+        Assert.Equal(0, half.Bgra[^1]);
+    }
+
+    [Fact]
+    public void Halve_RejectsOddSizes() =>
+        Assert.Throws<InvalidDataException>(() => new PsdImage(3, 2, new byte[3 * 2 * 4]).Halve());
+
+    [Theory]
+    [InlineData("ui/icon/124000/en/124308_hr1.tex", "ui/icon/124000/en/124308.tex")]
+    [InlineData("ui/icon/124000/en/124308.tex", null)]
+    [InlineData("ui/uld/moviesubtitle_opening_125002_en_hr1.tex", "ui/uld/moviesubtitle_opening_125002_en.tex")]
+    public void LowResTwin_DropsTheHighResSuffix(string gameFile, string? expected) =>
+        Assert.Equal(expected, TexFile.LowResTwin(gameFile));
+
+    [Fact]
     public void Compress_RoundTrips()
     {
         var tex = TexFile.Build(new PsdImage(Width, Height, StraightBgra()), VanillaHeader(Width, Height), "test.tex");

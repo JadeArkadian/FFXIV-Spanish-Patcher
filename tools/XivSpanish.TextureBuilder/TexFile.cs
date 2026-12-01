@@ -11,6 +11,10 @@ public static class TexFile
     public const int HeaderSize = 80;
     public const uint Bc7Format = 0x6432;
 
+    /// <summary><c>ui/icon/124000/en/124308_hr1.tex</c> -> <c>ui/icon/124000/en/124308.tex</c>; null when not an _hr1 path.</summary>
+    public static string? LowResTwin(string gameFile) =>
+        gameFile.EndsWith("_hr1.tex", StringComparison.Ordinal) ? gameFile[..^"_hr1.tex".Length] + ".tex" : null;
+
     /// <summary>Width, height and mip count of a game .tex, read from its header.</summary>
     public static (int Width, int Height, int Mips) ReadShape(ReadOnlySpan<byte> tex) =>
         (BinaryPrimitives.ReadUInt16LittleEndian(tex[8..]),
