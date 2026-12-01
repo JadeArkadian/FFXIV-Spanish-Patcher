@@ -205,6 +205,48 @@ public sealed class CategorySyncServiceTests
     }
 
     [Fact]
+    public async Task Textures_ModWithoutTextures_HasNothingToSwitch()
+    {
+        var transport = new FakeTransport();
+        await using var service = CreateService(transport);
+
+        Assert.Null(service.Refresh("FFXIVSpanish").TexturesEnabled);
+        Assert.Null(service.SetTexturesEnabled("FFXIVSpanish", true, confirmBreakInheritance: false).TexturesEnabled);
+        Assert.Empty(transport.Writes);
+    }
+
+    [Fact]
+    public async Task Textures_ModWithTextures_SwitchesOnlyTheTextureGroup()
+    {
+        var transport = new FakeTransport();
+        transport.Available[TranslationCategoryCatalog.TextureGroupName] = [TranslationCategoryCatalog.TextureOptionName];
+        await using var service = CreateService(transport);
+        Assert.False(service.Refresh("FFXIVSpanish").TexturesEnabled);
+
+        var on = service.SetTexturesEnabled("FFXIVSpanish", true, confirmBreakInheritance: false);
+
+        Assert.True(on.TexturesEnabled);
+        Assert.Equal(["interfaz"], on.EnabledDomains);     // categories untouched
+        var write = Assert.Single(transport.Writes);
+        Assert.Equal(TranslationCategoryCatalog.TextureGroupName, write.Group);
+        Assert.Equal([TranslationCategoryCatalog.TextureOptionName], write.Options);
+        Assert.False(service.SetTexturesEnabled("FFXIVSpanish", false, confirmBreakInheritance: false).TexturesEnabled);
+    }
+
+    [Fact]
+    public async Task Textures_InheritedSettings_NeedConfirmation()
+    {
+        var transport = new FakeTransport { Inherited = true };
+        transport.Available[TranslationCategoryCatalog.TextureGroupName] = [TranslationCategoryCatalog.TextureOptionName];
+        await using var service = CreateService(transport);
+
+        service.SetTexturesEnabled("FFXIVSpanish", true, confirmBreakInheritance: false);
+        Assert.Empty(transport.Writes);
+
+        Assert.True(service.SetTexturesEnabled("FFXIVSpanish", true, confirmBreakInheritance: true).TexturesEnabled);
+    }
+
+    [Fact]
     public async Task ExternalPenumbraChange_ReconcilesWithoutWritingBack()
     {
         var transport = new FakeTransport();
@@ -338,7 +380,7 @@ public sealed class CategorySyncServiceTests
                 return SetResult;
             }
 
-            Current = new Dictionary<string, IReadOnlyList<string>> { [groupName] = enabledOptions };
+            Current = new Dictionary<string, IReadOnlyList<string>>(Current) { [groupName] = enabledOptions };
             Inherited = false;
             ModSettingChanged?.Invoke(collectionId, modDirectory, false);
             return 0;

@@ -74,7 +74,8 @@ public sealed class TextureDownloader(
         return new TextureUpdateResult(TextureUpdateStatus.Incomplete, manifest, missing);
     }
 
-    private async Task<TextureManifest?> FetchManifestAsync(CancellationToken cancellation)
+    /// <summary>Reads the published manifest alone; null when it cannot be had or parsed.</summary>
+    public async Task<TextureManifest?> FetchManifestAsync(CancellationToken cancellation)
     {
         var bytes = await GetAsync("manifest.json", cancellation).ConfigureAwait(false);
         try

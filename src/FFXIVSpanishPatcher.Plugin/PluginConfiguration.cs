@@ -26,6 +26,9 @@ public sealed class PluginConfiguration : IPluginConfiguration
     /// </summary>
     public bool ActivationPending { get; set; }
 
+    /// <summary>Whether the managed mod carries the translated textures. Off until the user asks.</summary>
+    public bool IncludeTextures { get; set; }
+
     public BuildFingerprint? LastSuccessfulFingerprint { get; set; }
 
     public static PluginConfiguration Migrate(PluginConfiguration? savedConfiguration)

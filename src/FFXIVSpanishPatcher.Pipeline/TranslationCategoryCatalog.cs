@@ -13,6 +13,11 @@ public static class TranslationCategoryCatalog
 {
     public const string GroupName = "Categorías de traducción";
 
+    /// <summary>Name of the option group that holds translated textures; present only when the mod has any.</summary>
+    public const string TextureGroupName = "Texturas";
+
+    public const string TextureOptionName = "Texturas traducidas";
+
     public static IReadOnlyList<TranslationCategoryDefinition> All { get; } =
     [
         new("misiones", "Misiones", "Texto de misiones, objetivos, diálogos y contenido.", 0),

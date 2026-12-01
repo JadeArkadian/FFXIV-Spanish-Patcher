@@ -27,6 +27,12 @@ public sealed record BuildFingerprint(
     string SuccessfulPayloadId,
     DateTimeOffset CompletedAtUtc)
 {
+    /// <summary>
+    /// Which cached textures went into the tree (<see cref="PluginTextureService.SetId"/>); empty
+    /// when textures are left out. Absent from fingerprints saved before textures existed.
+    /// </summary>
+    public string TextureSetId { get; init; } = string.Empty;
+
     /// <summary>Only deterministic build inputs decide whether regeneration is required.</summary>
     public bool RequiresRegenerationComparedTo(BuildFingerprint? previous)
         => previous is null
@@ -37,5 +43,11 @@ public sealed record BuildFingerprint(
             || !StringComparer.Ordinal.Equals(InstalledGameVersion, previous.InstalledGameVersion)
             || CategorySchemaVersion != previous.CategorySchemaVersion
             || PackageFormatVersion != previous.PackageFormatVersion
-            || !StringComparer.Ordinal.Equals(ModIdentity, previous.ModIdentity);
+            || !StringComparer.Ordinal.Equals(ModIdentity, previous.ModIdentity)
+            || !StringComparer.Ordinal.Equals(TextureSetId, previous.TextureSetId ?? string.Empty);
+
+    /// <summary>True when the texture set is the only build input that differs from <paramref name="previous"/>.</summary>
+    public bool DiffersOnlyInTexturesFrom(BuildFingerprint previous)
+        => RequiresRegenerationComparedTo(previous)
+            && !(this with { TextureSetId = previous.TextureSetId ?? string.Empty }).RequiresRegenerationComparedTo(previous);
 }

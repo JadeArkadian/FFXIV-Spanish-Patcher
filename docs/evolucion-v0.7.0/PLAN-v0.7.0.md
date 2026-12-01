@@ -28,8 +28,8 @@ entregarlas dentro del mismo mod de Penumbra que el texto:
 | Transporte | Un fichero `.tex.zst` (Zstandard nivel 19) por textura |
 | Almacén | Rama `main` de un repo de datos dedicado; descarga directa por raw, textura a textura |
 | Versionado | Canal vivo, independiente de las releases del patcher/plugin |
-| Casilla | Apagada por defecto; la descarga arranca al marcarla y es reanudable |
-| Bloqueo | Con la casilla marcada no se genera el mod hasta completar la descarga; apagada, sí |
+| Casilla | Apagada por defecto; marcarla no descarga nada: las texturas se bajan al generar el mod (patcher) o al regenerarlo (plugin), de forma reanudable |
+| Bloqueo | Patcher: si las texturas pedidas no se consiguen todas, la generación falla en vez de salir sin ellas. Plugin: regenera con las que tenga y lo avisa |
 | Actualizaciones | Plugin: descarga el delta y regenera solo. Patcher: avisa, descarga y espera a «Generar» |
 | Penumbra | Mismo mod; las texturas son una opción aparte, sincronizada con la casilla |
 | Parche del juego | Textura cuya original cambió: se omite del mod y se avisa |
@@ -165,7 +165,7 @@ Una tarea = un commit, con su id en el asunto.
 | T-P6 | `Pipeline`: `TextureDownloader` reanudable con verificación | **Hecho.** Tests con servidor falso: reintento, reanudación, huella mala, manifiesto desfasado, cancelación, esquema desconocido. Sin medir contra GitHub real (R2): el repo de datos aún no está publicado |
 | T-P7 | `Pipeline`: inclusión en el árbol, grupo de opción, omisión por `vanillaSha256` | **Hecho.** `PatchRequest.TextureCachePath`; grupo «Texturas» (solo si hay texturas) en `files/textures/`; verificadores de árbol y de `.pmp` lo aceptan. El plugin aún no lo conoce (T-P9) |
 | T-P8 | Patcher: sección «Texturas» (casilla, progreso, tamaño, purga, bloqueo de «Generar») | **Hecho.** Casilla apagada por defecto y sin persistir entre arranques; URL del repo de datos derivada del propietario de `RepositorySlug`. Falta probar contra el repo publicado |
-| T-P9 | Plugin: sección equivalente, huella separada, sincronía con Penumbra, descarga y regeneración automáticas | Tests de estado y de sincronía con fakes |
+| T-P9 | Plugin: sección equivalente, huella separada, sincronía con Penumbra, descarga al regenerar | **Hecho, probado en el juego.** Marcar la casilla solo consulta el manifiesto y muestra el tamaño pendiente; un cambio solo de texturas nunca arranca una regeneración automática (`TexturesPending`). Las texturas se descargan como primer paso de la regeneración (nunca en la carga temprana, que retiene el juego). `TextureSetId` en la huella. Tarjeta propia «Descarga de texturas»; casilla «Texturas» entre las categorías, visible solo si el mod instalado las lleva, sincronizada con la opción de Penumbra. Sin hacer: no reescribir texturas cuando solo cambia el texto |
 | T-P10 | Docs: `DESIGN.md`, `AGENTS.md`, ambos FAQ, `PLUGIN.md`, `NOTICE.md`, `CHANGELOG.md` | Docs coherentes con lo implementado |
 | T-P11 | Prueba de extremo a extremo en juego con el lote T-S4, en ambas resoluciones de interfaz | Lista de comprobación pasada |
 

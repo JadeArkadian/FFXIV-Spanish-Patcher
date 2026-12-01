@@ -35,6 +35,85 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
             new DalamudPluginDiagnosticLogger(dalamud.Log));
         _identity = new CachedModIdentityResolver(_penumbra);
         _buildInputs = new DalamudBuildInputProvider(typeof(Plugin).Assembly, dalamud.DataManager);
+        _textures = new PluginTextureService(
+            Path.Combine(dalamud.PluginInterface.ConfigDirectory.FullName, "TextureCache"),
+            _textureHttp,
+            PluginTextureService.PublishedRepository);
+    }
+
+    private readonly HttpClient _textureHttp = new() { Timeout = TimeSpan.FromSeconds(60) };
+    private readonly PluginTextureService _textures;
+
+    /// <summary>What is known about the textures, for the window.</summary>
+    public TextureStatus TextureStatus => _textures.Status;
+
+    public bool HasTextureCache => _textures.HasCache;
+
+    public long TextureCacheBytes => _textures.CacheBytes;
+
+    private bool _texturesAttempted;
+    private int _textureRecheckPending;
+
+    private string DesiredTextureSetId => TextureSetPlan.Desired(
+        _configuration?.IncludeTextures == true, _texturesAttempted, _textures.SetId, _textures.PublishedSetId);
+
+    /// <summary>
+    /// Ticking the option downloads nothing and starts no build. It only changes what the installed
+    /// mod should carry; the planner then waits for the user to regenerate, and that downloads.
+    /// </summary>
+    public void SetIncludeTextures(bool include)
+    {
+        if (_configuration is not { } configuration || _configurationStore is not { } store)
+        {
+            return;
+        }
+
+        configuration.IncludeTextures = include;
+        store.Save(configuration);
+        _texturesAttempted = false;
+        if (include)
+        {
+            _textures.StartCheck();
+        }
+        else
+        {
+            _textures.Stop();
+        }
+
+        ApplyTextureSetChange();
+    }
+
+    public void PurgeTextureCache()
+    {
+        if (_configuration is { } configuration && _configurationStore is { } store)
+        {
+            configuration.IncludeTextures = false;
+            store.Save(configuration);
+        }
+
+        try
+        {
+            _textures.Purge();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Log.Warning(exception, "No se pudo vaciar la caché de texturas.");
+        }
+
+        _texturesAttempted = false;
+        ApplyTextureSetChange();
+    }
+
+    /// <summary>Folds the desired texture set into the desired fingerprint and lets the usual planner react.</summary>
+    private void ApplyTextureSetChange()
+    {
+        if (_currentFingerprint is { } fingerprint)
+        {
+            _currentFingerprint = fingerprint with { TextureSetId = DesiredTextureSetId };
+        }
+
+        RefreshRegenerationDecision();
+        TryStartAutomaticRegeneration();
     }
 
     private IDalamudPluginInterface PluginInterface => _dalamud.PluginInterface;
@@ -273,11 +352,20 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
         }
 
         var buildInput = await _buildInputs.GetBuildInputAsync(cancellationToken).ConfigureAwait(false);
+        _textures.Initialize();
         var fingerprint = BuildFingerprintFactory.Create(
             typeof(Plugin).Assembly,
             buildInput,
             BuildFingerprintFactory.ReadRecommendedGameVersion(typeof(Plugin).Assembly),
-            DateTimeOffset.UtcNow);
+            DateTimeOffset.UtcNow,
+            DesiredTextureSetId);
+        if (_configuration.IncludeTextures)
+        {
+            // Reads the manifest only, beside the load and never awaited by it: a slow network
+            // must not hold the game. The textures themselves arrive when a regeneration runs.
+            _textures.StartCheck();
+        }
+
         _buildInput = buildInput;
         _currentFingerprint = fingerprint;
         var milestoneMarkdown = ReadEmbeddedText(
@@ -383,6 +471,9 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
         }
 
         _pluginUpdateCheckCancellation.Dispose();
+        _textures.Dispose();
+        await _textures.Running.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        _textureHttp.Dispose();
         PluginInterface.ActivePluginsChanged -= OnActivePluginsChanged;
         Framework.Update -= OnFrameworkUpdate;
         _penumbra.AvailabilityChanged -= OnPenumbraAvailabilityChanged;
@@ -670,6 +761,13 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
     private void OnFrameworkUpdate(IFramework _)
     {
         var now = DateTime.UtcNow;
+        if (_textures.ConsumeChanged()
+            || (_regenerationTask is not { IsCompleted: false } && Interlocked.Exchange(ref _textureRecheckPending, 0) != 0))
+        {
+            // Newer textures are published, or a regeneration ended: re-plan against what the mod should carry.
+            ApplyTextureSetChange();
+        }
+
         if (Interlocked.Exchange(ref _pluginUpdateToastPending, 0) != 0
             && _availablePluginUpdate is { } newer
             && PluginVersion is { } installed)
@@ -820,6 +918,34 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
         catch (Exception exception)
         {
             Log.Warning(exception, "No se pudieron actualizar las categorías de traducción.");
+        }
+    }
+
+    /// <summary>Switches the texture option of the installed mod; shares the category queue so writes never overlap.</summary>
+    public void StartTextureOptionUpdate(bool enabled, bool confirmBreakInheritance)
+    {
+        if (!_startupWait.IsReady
+            || _categoryUpdateTask is { IsCompleted: false }
+            || String.IsNullOrWhiteSpace(_managedModDirectory))
+        {
+            return;
+        }
+
+        var directory = _managedModDirectory;
+        _categoryUpdateTask = UpdateTextureOptionAsync(directory, enabled, confirmBreakInheritance);
+    }
+
+    private async Task UpdateTextureOptionAsync(string directory, bool enabled, bool confirmBreakInheritance)
+    {
+        try
+        {
+            await Framework.Run(
+                    () => _categories.SetTexturesEnabled(directory, enabled, confirmBreakInheritance))
+                .ConfigureAwait(false);
+        }
+        catch (Exception exception)
+        {
+            Log.Warning(exception, "No se pudo actualizar la opción de texturas.");
         }
     }
 
@@ -979,11 +1105,22 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
             }
 
             var buildInput = await _buildInputs.GetBuildInputAsync(cancellationToken).ConfigureAwait(false);
+            // Textures are downloaded here, as the first step of a regeneration, except during the
+            // early load: Dalamud holds the game until that one returns, so it builds with what the
+            // cache has and a later regeneration brings the rest.
+            if (configuration.IncludeTextures && marshalPenumbraToFrameworkThread)
+            {
+                await _textures.DownloadAsync(message => _generationProgress = message, cancellationToken).ConfigureAwait(false);
+                _texturesAttempted = true;
+            }
+
             var fingerprint = BuildFingerprintFactory.Create(
                 typeof(Plugin).Assembly,
                 buildInput,
                 BuildFingerprintFactory.ReadRecommendedGameVersion(typeof(Plugin).Assembly),
-                DateTimeOffset.UtcNow);
+                DateTimeOffset.UtcNow,
+                configuration.IncludeTextures ? _textures.SetId : string.Empty);
+            var textureCachePath = configuration.IncludeTextures && _textures.HasCache ? _textures.CachePath : null;
             _controller.TryTransition(PluginPhase.Checking, "Preparando una generación verificable.");
 
             var pipeline = new PatchPipeline(
@@ -996,7 +1133,7 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
                 DateTimeOffset.Now);
             var treeBuilder = new PipelineTreeBuilder(
                 pipeline,
-                request => BuildPatchRequest(request, availability.ModDirectory!, metadata),
+                request => BuildPatchRequest(request, availability.ModDirectory!, metadata, textureCachePath),
                 new LatestPipelineMessage(message => _generationProgress = message));
             // During a guaranteed Boot load Dalamud is deliberately holding the framework thread
             // until this method returns. Penumbra is already Ready, so its synchronous IPC must run
@@ -1105,6 +1242,9 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
         }
         finally
         {
+            // What the mod should carry may differ from what was just built (early load, failed
+            // download): the framework tick re-plans once this task has ended.
+            Interlocked.Exchange(ref _textureRecheckPending, 1);
             _generationProgress = null;
             if (attempted)
             {
@@ -1166,7 +1306,7 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
         }
     }
 
-    private static PatchRequest BuildPatchRequest(TreeBuildRequest request, string modDirectory, PackageMeta metadata)
+    private static PatchRequest BuildPatchRequest(TreeBuildRequest request, string modDirectory, PackageMeta metadata, string? textureCachePath)
         => new()
         {
             TreeOutputPath = request.CandidateTreePath,
@@ -1175,6 +1315,7 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
             StagingPath = Path.Combine(modDirectory, TranslationRegenerationService.PipelineStagingDirectory),
             CompatibilityMode = PatchCompatibilityMode.BestEffortVersionMismatch,
             Meta = metadata,
+            TextureCachePath = textureCachePath,
             // The plugin shares the process with the game: leave it one core.
             MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount - 1),
         };

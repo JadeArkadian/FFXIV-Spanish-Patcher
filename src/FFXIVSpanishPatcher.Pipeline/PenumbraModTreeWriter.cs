@@ -178,9 +178,9 @@ internal sealed class PackageModMetaV4
     [JsonPropertyName("Groups")] public IReadOnlyList<PenumbraModGroup> Groups { get; init; } = [];
 
     /// <summary>Name of the option group that holds translated textures; present only when there are any.</summary>
-    public const string TextureGroupName = "Texturas";
+    public const string TextureGroupName = TranslationCategoryCatalog.TextureGroupName;
 
-    public const string TextureOptionName = "Texturas traducidas";
+    public const string TextureOptionName = TranslationCategoryCatalog.TextureOptionName;
 
     public static PackageModMetaV4 From(
         PackageMeta meta, IReadOnlyList<PenumbraModOption> options, int defaultSettings, SortedDictionary<string, string> textures)
