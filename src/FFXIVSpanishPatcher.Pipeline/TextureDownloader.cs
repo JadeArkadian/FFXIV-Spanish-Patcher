@@ -1,0 +1,146 @@
+namespace FFXIVSpanishPatcher.Pipeline;
+
+/// <summary>How a texture update ended.</summary>
+public enum TextureUpdateStatus
+{
+    /// <summary>The cache holds exactly what is published.</summary>
+    Complete,
+
+    /// <summary>The manifest could not be fetched, or some textures could not be downloaded.</summary>
+    Incomplete,
+
+    /// <summary>The published manifest is newer than this client understands.</summary>
+    UnsupportedManifest,
+}
+
+/// <param name="Manifest">What is published; null when it could not be read.</param>
+/// <param name="Missing">Textures still not in the cache.</param>
+public sealed record TextureUpdateResult(TextureUpdateStatus Status, TextureManifest? Manifest, int Missing);
+
+/// <param name="Done">Textures downloaded so far in this run.</param>
+/// <param name="Total">Textures this run has to download.</param>
+public sealed record TextureDownloadProgress(int Done, int Total, long BytesDone, long BytesTotal);
+
+/// <summary>
+/// Brings a <see cref="TextureCache"/> up to date with the distribution repository: fetches the
+/// manifest, downloads only what the cache lacks and drops what is no longer published. Stopping
+/// at any point is safe; the next run picks up where this one left off.
+/// </summary>
+/// <param name="baseAddress">Root of the published tree, e.g. the raw URL of the repository's main branch.</param>
+/// <param name="retryDelay">Wait before the n-th retry of a failed request; defaults to 1 s, 2 s, 4 s.</param>
+public sealed class TextureDownloader(HttpClient http, Uri baseAddress, TextureCache cache, Func<int, TimeSpan>? retryDelay = null)
+{
+    private const int Parallelism = 4;
+    private const int Attempts = 4;
+    private readonly Func<int, TimeSpan> retryDelay = retryDelay ?? (attempt => TimeSpan.FromSeconds(1 << (attempt - 1)));
+    private readonly Lock storeGate = new();
+
+    public async Task<TextureUpdateResult> UpdateAsync(IProgress<TextureDownloadProgress>? progress = null, CancellationToken cancellation = default)
+    {
+        // A push can land between reading the manifest and fetching a file, so a hash that does not
+        // match is retried once against a fresh manifest before giving up.
+        TextureManifest? manifest = null;
+        var missing = 0;
+        for (var round = 0; round < 2; round++)
+        {
+            manifest = await FetchManifestAsync(cancellation).ConfigureAwait(false);
+            if (manifest is null)
+            {
+                return new TextureUpdateResult(TextureUpdateStatus.Incomplete, null, 0);
+            }
+
+            if (!manifest.IsSupported)
+            {
+                return new TextureUpdateResult(TextureUpdateStatus.UnsupportedManifest, manifest, 0);
+            }
+
+            missing = await SyncAsync(manifest, progress, cancellation).ConfigureAwait(false);
+            if (missing == 0)
+            {
+                return new TextureUpdateResult(TextureUpdateStatus.Complete, manifest, 0);
+            }
+        }
+
+        return new TextureUpdateResult(TextureUpdateStatus.Incomplete, manifest, missing);
+    }
+
+    private async Task<TextureManifest?> FetchManifestAsync(CancellationToken cancellation)
+    {
+        var bytes = await GetAsync("manifest.json", cancellation).ConfigureAwait(false);
+        try
+        {
+            return bytes is null ? null : TextureManifest.Parse(System.Text.Encoding.UTF8.GetString(bytes));
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Returns how many textures are still missing afterwards.</summary>
+    private async Task<int> SyncAsync(TextureManifest manifest, IProgress<TextureDownloadProgress>? progress, CancellationToken cancellation)
+    {
+        var delta = cache.Diff(manifest);
+        cache.Remove(delta.ToDelete);
+        int done = 0, failed = 0;
+        long bytesDone = 0;
+        progress?.Report(new TextureDownloadProgress(0, delta.ToDownload.Count, 0, delta.DownloadBytes));
+        await Parallel.ForEachAsync(
+            delta.ToDownload,
+            new ParallelOptions { MaxDegreeOfParallelism = Parallelism, CancellationToken = cancellation },
+            async (entry, token) =>
+            {
+                var bytes = await GetAsync("tex/" + entry.Path + ".zst", token).ConfigureAwait(false);
+                lock (storeGate)
+                {
+                    if (bytes is not null && cache.Store(entry, bytes))
+                    {
+                        done++;
+                        bytesDone += entry.Size;
+                        progress?.Report(new TextureDownloadProgress(done, delta.ToDownload.Count, bytesDone, delta.DownloadBytes));
+                    }
+                    else
+                    {
+                        failed++;
+                    }
+                }
+            }).ConfigureAwait(false);
+        return failed;
+    }
+
+    /// <summary>GET with retries; null when the file cannot be had.</summary>
+    private async Task<byte[]?> GetAsync(string relativePath, CancellationToken cancellation)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                using var response = await http.GetAsync(new Uri(baseAddress, relativePath), cancellation).ConfigureAwait(false);
+                if (response.IsSuccessStatusCode)
+                {
+                    return await response.Content.ReadAsByteArrayAsync(cancellation).ConfigureAwait(false);
+                }
+
+                // 4xx other than throttling will not get better by asking again.
+                if ((int)response.StatusCode is >= 400 and < 500 and not 408 and not 429)
+                {
+                    return null;
+                }
+            }
+            catch (HttpRequestException)
+            {
+            }
+            catch (TaskCanceledException) when (!cancellation.IsCancellationRequested)
+            {
+                // a request timeout, not the caller cancelling
+            }
+
+            if (attempt == Attempts)
+            {
+                return null;
+            }
+
+            await Task.Delay(retryDelay(attempt), cancellation).ConfigureAwait(false);
+        }
+    }
+}

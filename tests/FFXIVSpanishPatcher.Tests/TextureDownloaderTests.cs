@@ -1,0 +1,223 @@
+using System.Collections.Concurrent;
+using System.Net;
+using System.Security.Cryptography;
+using FFXIVSpanishPatcher.Pipeline;
+using Xunit;
+
+namespace FFXIVSpanishPatcher.Tests;
+
+public sealed class TextureDownloaderTests : IDisposable
+{
+    private static readonly Uri Base = new("https://textures.test/main/");
+    private readonly string directory = Path.Combine(Path.GetTempPath(), "texture-download-" + Guid.NewGuid().ToString("N"));
+    private readonly FakeServer server = new();
+
+    public void Dispose()
+    {
+        if (Directory.Exists(directory))
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>Serves files by relative path; a path can be made to fail a number of times first.</summary>
+    private sealed class FakeServer : HttpMessageHandler
+    {
+        public ConcurrentDictionary<string, byte[]> Files { get; } = new();
+        public ConcurrentDictionary<string, int> FailuresLeft { get; } = new();
+        public ConcurrentBag<string> Requests { get; } = [];
+        public Action<string>? OnRequest { get; set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var path = Base.MakeRelativeUri(request.RequestUri!).ToString();
+            Requests.Add(path);
+            OnRequest?.Invoke(path);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (FailuresLeft.TryGetValue(path, out var left) && left > 0)
+            {
+                FailuresLeft[path] = left - 1;
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+            }
+
+            return Task.FromResult(Files.TryGetValue(path, out var bytes)
+                ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) }
+                : new HttpResponseMessage(HttpStatusCode.NotFound));
+        }
+
+        public TextureManifestEntry Publish(string gamePath, string content)
+        {
+            var bytes = System.Text.Encoding.UTF8.GetBytes(content);
+            Files["tex/" + gamePath + ".zst"] = bytes;
+            return new TextureManifestEntry(gamePath, Convert.ToHexStringLower(SHA256.HashData(bytes)), bytes.Length, "vanilla", "source");
+        }
+
+        public void PublishManifest(params TextureManifestEntry[] entries) =>
+            Files["manifest.json"] = System.Text.Encoding.UTF8.GetBytes(new TextureManifest(TextureManifest.CurrentSchema, entries).ToJson());
+    }
+
+    private (TextureDownloader Downloader, TextureCache Cache) Create()
+    {
+        var cache = new TextureCache(directory);
+        return (new TextureDownloader(new HttpClient(server), Base, cache, _ => TimeSpan.Zero), cache);
+    }
+
+    [Fact]
+    public async Task Update_DownloadsEverythingThenNothing()
+    {
+        server.PublishManifest(server.Publish("ui/a.tex", "a"), server.Publish("ui/b.tex", "bb"));
+        var (downloader, cache) = Create();
+        var reports = new List<TextureDownloadProgress>();
+
+        var first = await downloader.UpdateAsync(new SynchronousProgress(reports.Add), TestContext.Current.CancellationToken);
+
+        Assert.Equal(TextureUpdateStatus.Complete, first.Status);
+        Assert.Equal(2, cache.Entries().Count);
+        Assert.Equal(new TextureDownloadProgress(2, 2, 3, 3), reports[^1]);
+
+        server.Requests.Clear();
+        var second = await downloader.UpdateAsync(cancellation: TestContext.Current.CancellationToken);
+
+        Assert.Equal(TextureUpdateStatus.Complete, second.Status);
+        Assert.Equal(["manifest.json"], server.Requests);
+    }
+
+    [Fact]
+    public async Task Update_FetchesOnlyTheDeltaAndDropsWhatIsGone()
+    {
+        var kept = server.Publish("ui/kept.tex", "kept");
+        server.PublishManifest(kept, server.Publish("ui/gone.tex", "gone"));
+        var (downloader, cache) = Create();
+        await downloader.UpdateAsync(cancellation: TestContext.Current.CancellationToken);
+
+        server.PublishManifest(kept, server.Publish("ui/added.tex", "added"));
+        server.Requests.Clear();
+        var result = await downloader.UpdateAsync(cancellation: TestContext.Current.CancellationToken);
+
+        Assert.Equal(TextureUpdateStatus.Complete, result.Status);
+        Assert.Equal(["manifest.json", "tex/ui/added.tex.zst"], server.Requests.Order());
+        Assert.Equal(["ui/added.tex", "ui/kept.tex"], cache.Entries().Select(t => t.Path).Order());
+        Assert.False(File.Exists(cache.FilePath("ui/gone.tex")));
+    }
+
+    [Fact]
+    public async Task Update_RetriesATransientFailure()
+    {
+        server.PublishManifest(server.Publish("ui/a.tex", "a"));
+        server.FailuresLeft["tex/ui/a.tex.zst"] = 2;
+        var (downloader, cache) = Create();
+
+        var result = await downloader.UpdateAsync(cancellation: TestContext.Current.CancellationToken);
+
+        Assert.Equal(TextureUpdateStatus.Complete, result.Status);
+        Assert.Single(cache.Entries());
+    }
+
+    [Fact]
+    public async Task Update_ResumesAfterAnInterruptedRun()
+    {
+        var a = server.Publish("ui/a.tex", "a");
+        var b = server.Publish("ui/b.tex", "b");
+        server.PublishManifest(a, b);
+        server.Files.TryRemove("tex/ui/b.tex.zst", out var bBytes);     // b is unreachable for now
+        var (downloader, cache) = Create();
+
+        var interrupted = await downloader.UpdateAsync(cancellation: TestContext.Current.CancellationToken);
+
+        Assert.Equal((TextureUpdateStatus.Incomplete, 1), (interrupted.Status, interrupted.Missing));
+        Assert.Equal([a], cache.Entries());
+
+        server.Files["tex/ui/b.tex.zst"] = bBytes!;
+        server.Requests.Clear();
+        var resumed = await downloader.UpdateAsync(cancellation: TestContext.Current.CancellationToken);
+
+        Assert.Equal(TextureUpdateStatus.Complete, resumed.Status);
+        Assert.DoesNotContain("tex/ui/a.tex.zst", server.Requests);
+    }
+
+    [Fact]
+    public async Task Update_AHashMismatchIsRetriedAgainstAFreshManifest()
+    {
+        // The manifest read first is stale: the file on the server already has newer content.
+        var stale = server.Publish("ui/a.tex", "old");
+        server.PublishManifest(stale);
+        var fresh = server.Publish("ui/a.tex", "new");
+        var manifestReads = 0;
+        server.OnRequest = path =>
+        {
+            if (path == "manifest.json" && ++manifestReads == 2)
+            {
+                server.PublishManifest(fresh);
+            }
+        };
+        var (downloader, cache) = Create();
+
+        var result = await downloader.UpdateAsync(cancellation: TestContext.Current.CancellationToken);
+
+        Assert.Equal(TextureUpdateStatus.Complete, result.Status);
+        Assert.Equal([fresh], cache.Entries());
+    }
+
+    [Fact]
+    public async Task Update_NeverStoresCorruptBytes()
+    {
+        var entry = server.Publish("ui/a.tex", "right");
+        server.PublishManifest(entry);
+        server.Files["tex/ui/a.tex.zst"] = "wrong"u8.ToArray();
+        var (downloader, cache) = Create();
+
+        var result = await downloader.UpdateAsync(cancellation: TestContext.Current.CancellationToken);
+
+        Assert.Equal((TextureUpdateStatus.Incomplete, 1), (result.Status, result.Missing));
+        Assert.Empty(cache.Entries());
+    }
+
+    [Fact]
+    public async Task Update_AnUnknownSchemaDownloadsNothing()
+    {
+        server.Files["manifest.json"] = """{"schema": 2, "textures": []}"""u8.ToArray();
+        var (downloader, _) = Create();
+
+        var result = await downloader.UpdateAsync(cancellation: TestContext.Current.CancellationToken);
+
+        Assert.Equal(TextureUpdateStatus.UnsupportedManifest, result.Status);
+        Assert.Equal(["manifest.json"], server.Requests);
+    }
+
+    [Fact]
+    public async Task Update_NoManifestIsIncomplete()
+    {
+        var (downloader, _) = Create();
+
+        Assert.Equal(TextureUpdateStatus.Incomplete, (await downloader.UpdateAsync(cancellation: TestContext.Current.CancellationToken)).Status);
+    }
+
+    [Fact]
+    public async Task Update_CancellingKeepsWhatWasAlreadyStored()
+    {
+        var a = server.Publish("ui/a.tex", "a");
+        server.PublishManifest(a);
+        var (downloader, cache) = Create();
+        await downloader.UpdateAsync(cancellation: TestContext.Current.CancellationToken);
+
+        server.PublishManifest(a, server.Publish("ui/b.tex", "b"));
+        using var cancel = new CancellationTokenSource();
+        server.OnRequest = path =>
+        {
+            if (path.StartsWith("tex/", StringComparison.Ordinal))
+            {
+                cancel.Cancel();
+            }
+        };
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => downloader.UpdateAsync(cancellation: cancel.Token));
+
+        Assert.Equal([a], cache.Entries());
+    }
+
+    /// <summary>Progress&lt;T&gt; posts to the thread pool; tests need the reports in order, right away.</summary>
+    private sealed class SynchronousProgress(Action<TextureDownloadProgress> report) : IProgress<TextureDownloadProgress>
+    {
+        public void Report(TextureDownloadProgress value) => report(value);
+    }
+}
