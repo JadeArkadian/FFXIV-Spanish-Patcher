@@ -60,6 +60,13 @@ public interface IPatchBackend : IDisposable
     /// falling back to a live resolve. Returns null when the path cannot be determined.
     /// </summary>
     ExdResolution ResolveExd(TranslationSourceKey key);
+
+    /// <summary>
+    /// Raw bytes of any game file, or null when the game has none at that path. Used to check that
+    /// a translated texture still replaces the vanilla texture it was made for. A backend that
+    /// cannot read arbitrary files returns null, which leaves every texture out.
+    /// </summary>
+    byte[]? ReadGameFile(string gamePath) => null;
 }
 
 /// <summary>Opens an <see cref="IPatchBackend"/> for a request. The pipeline owns the lifetime

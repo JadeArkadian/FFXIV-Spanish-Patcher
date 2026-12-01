@@ -399,6 +399,8 @@ public sealed class PatchPipeline
                         PipelineLevel.Warning);
                 }
 
+                AddTextures(request, backend, writer, (component, message, level, count) => Report(component, message, level, count));
+
                 // 8. Write and verify the v4 tree, archive it, verify the ZIP, then promote atomically.
                 writer.WriteTree(request.Meta, request.Categories);
                 var treeProblems = new ModTreeVerifier().Verify(writer.StagingPath, writer.DeclaredFiles);
@@ -955,5 +957,52 @@ public sealed class PatchPipeline
                 UnsupportedPageEntries,
                 PatchedPages,
                 SkippedPages);
+    }
+
+    /// <summary>
+    /// Copies the cached translated textures into the tree. A texture goes in only while the game
+    /// still ships the vanilla texture it was made for; after a patch changes that one, ours would
+    /// show stale art, so it is left out and the game's own texture stays visible.
+    /// </summary>
+    private static void AddTextures(
+        PatchRequest request,
+        IPatchBackend backend,
+        PenumbraModTreeWriter writer,
+        Action<PipelineComponent, string, PipelineLevel, int?> report)
+    {
+        if (string.IsNullOrWhiteSpace(request.TextureCachePath))
+        {
+            return;
+        }
+
+        var cache = new TextureCache(request.TextureCachePath);
+        var omitted = 0;
+        using var decompressor = new ZstdSharp.Decompressor();
+        foreach (var entry in cache.Entries().OrderBy(entry => entry.Path, StringComparer.Ordinal))
+        {
+            var vanilla = backend.ReadGameFile(entry.Path);
+            if (vanilla is null || Convert.ToHexStringLower(SHA256.HashData(vanilla)) != entry.VanillaSha256)
+            {
+                omitted++;
+                report(PipelineComponent.Patcher, $"Textura omitida: el juego ya no trae la original esperada ({entry.Path})", PipelineLevel.Warning, null);
+                continue;
+            }
+
+            try
+            {
+                writer.AddTexture(entry.Path, decompressor.Unwrap(File.ReadAllBytes(cache.FilePath(entry.Path))).ToArray());
+            }
+            catch (Exception error) when (error is ZstdSharp.ZstdException or IOException)
+            {
+                omitted++;
+                report(PipelineComponent.Patcher, $"Textura omitida: no se pudo leer de la caché ({entry.Path})", PipelineLevel.Warning, null);
+            }
+        }
+
+        report(
+            PipelineComponent.Packager,
+            omitted == 0 ? "Texturas traducidas incluidas" : $"Texturas traducidas incluidas ({omitted} omitidas)",
+            omitted == 0 ? PipelineLevel.Ok : PipelineLevel.Warning,
+            writer.TextureCount);
     }
 }

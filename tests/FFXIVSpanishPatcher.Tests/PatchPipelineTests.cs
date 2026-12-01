@@ -803,6 +803,91 @@ public sealed class PatchPipelineTests : IDisposable
             IReadOnlyDictionary<string, string> declaredFiles)
             => throw new InvalidOperationException("verifier exception injected by test");
     }
+
+    private const string TexturePath = "ui/icon/124000/en/124308_hr1.tex";
+
+    /// <summary>A texture cache holding one translated texture made for <paramref name="vanilla"/>.</summary>
+    private string CacheWithOneTexture(byte[] translated, byte[] vanilla)
+    {
+        var directory = Path.Combine(_temp, "texture-cache");
+        using var compressor = new ZstdSharp.Compressor();
+        var packed = compressor.Wrap(translated).ToArray();
+        var entry = new TextureManifestEntry(
+            TexturePath,
+            Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(packed)),
+            packed.Length,
+            Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(vanilla)),
+            "source");
+        Assert.True(new TextureCache(directory).Store(entry, packed));
+        return directory;
+    }
+
+    [Fact]
+    public void Run_WithATextureCache_AddsTheTextureGroup()
+    {
+        byte[] vanilla = [1, 2, 3];
+        byte[] translated = [9, 8, 7, 6];
+        var backend = new FakePatchBackendFactory(BuildSource(), new Dictionary<string, byte[]> { [TexturePath] = vanilla });
+        var pipeline = new PatchPipeline(new ListTranslationSource(ApprovedManifest()), backend);
+        var events = new List<PipelineEvent>();
+
+        var result = pipeline.Run(
+            Request() with { TextureCachePath = CacheWithOneTexture(translated, vanilla) },
+            new SyncProgress<PipelineEvent>(events.Add),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(PatchOutcome.Ok, result.Outcome);
+        Assert.Equal(1, result.Pages);      // textures are not counted as patched pages
+        using var archive = ZipFile.OpenRead(result.OutputPath!);
+        Assert.Equal(translated, ReadEntryBytes(archive, "files/textures/" + TexturePath));
+        using var metadata = JsonDocument.Parse(ReadEntryBytes(archive, "meta.json"));
+        var groups = metadata.RootElement.GetProperty("Groups").EnumerateArray().ToArray();
+        Assert.Equal(["Categorías de traducción", "Texturas"], groups.Select(g => g.GetProperty("Name").GetString()));
+        var option = Assert.Single(groups[1].GetProperty("Options").EnumerateArray());
+        Assert.Equal("files/textures/" + TexturePath, option.GetProperty("Files").GetProperty(TexturePath).GetString());
+        Assert.Equal(1, groups[1].GetProperty("DefaultSettings").GetInt32());
+        Assert.Contains(events, e => e.Component == PipelineComponent.Packager && e.Level == PipelineLevel.Ok && e.Count == 1);
+    }
+
+    [Fact]
+    public void Run_OmitsATextureWhoseVanillaOriginalChanged()
+    {
+        byte[] vanillaAtExport = [1, 2, 3];
+        byte[] vanillaNow = [1, 2, 4];      // a game patch replaced the original
+        var backend = new FakePatchBackendFactory(BuildSource(), new Dictionary<string, byte[]> { [TexturePath] = vanillaNow });
+        var pipeline = new PatchPipeline(new ListTranslationSource(ApprovedManifest()), backend);
+        var events = new List<PipelineEvent>();
+
+        var result = pipeline.Run(
+            Request() with { TextureCachePath = CacheWithOneTexture([9, 8, 7, 6], vanillaAtExport) },
+            new SyncProgress<PipelineEvent>(events.Add),
+            TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success);
+        using var archive = ZipFile.OpenRead(result.OutputPath!);
+        Assert.DoesNotContain(archive.Entries, e => e.FullName.StartsWith("files/textures/", StringComparison.Ordinal));
+        using var metadata = JsonDocument.Parse(ReadEntryBytes(archive, "meta.json"));
+        Assert.Single(metadata.RootElement.GetProperty("Groups").EnumerateArray());
+        Assert.Contains(events, e => e.Level == PipelineLevel.Warning && e.Message.Contains(TexturePath, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Run_WithTreeOutputAndTextures_VerifiesAndPromotesTheTree()
+    {
+        byte[] vanilla = [1, 2, 3];
+        var backend = new FakePatchBackendFactory(BuildSource(), new Dictionary<string, byte[]> { [TexturePath] = vanilla });
+        var pipeline = new PatchPipeline(new ListTranslationSource(ApprovedManifest()), backend);
+        var tree = Path.Combine(_temp, "tree");
+
+        var result = pipeline.Run(
+            Request() with { TextureCachePath = CacheWithOneTexture([9, 8, 7, 6], vanilla), TreeOutputPath = tree },
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success);
+        Assert.True(File.Exists(Path.Combine(tree, "files", "textures", TexturePath)));
+        Assert.Empty(new ModTreeVerifier().Verify(tree));
+    }
+
 }
 
 /// <summary>Synchronous <see cref="IProgress{T}"/> so tests observe every event inline (the BCL

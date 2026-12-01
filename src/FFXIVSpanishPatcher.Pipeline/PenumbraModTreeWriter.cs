@@ -12,6 +12,7 @@ internal sealed class PenumbraModTreeWriter
 {
     private readonly SortedDictionary<string, string> _declared = new(StringComparer.Ordinal);
     private readonly IReadOnlyDictionary<string, SortedDictionary<string, string>> _filesByDomain;
+    private readonly SortedDictionary<string, string> _textures = new(StringComparer.Ordinal);
     private readonly string _stagingPath;
 
     public PenumbraModTreeWriter(string stagingPath)
@@ -31,7 +32,10 @@ internal sealed class PenumbraModTreeWriter
 
     public string StagingPath => _stagingPath;
 
-    public int FileCount => _declared.Count;
+    /// <summary>Patched EXD pages written so far.</summary>
+    public int FileCount => _declared.Count - _textures.Count;
+
+    public int TextureCount => _textures.Count;
 
     public IReadOnlyDictionary<string, string> DeclaredFiles => _declared;
 
@@ -57,6 +61,23 @@ internal sealed class PenumbraModTreeWriter
         _filesByDomain[category.Domain].Add(exdGamePath, modRelative);
     }
 
+    /// <summary>Writes a translated texture and records its redirect in the texture group.</summary>
+    public void AddTexture(string gamePath, byte[] tex)
+    {
+        ValidateGamePath(gamePath);
+        var modRelative = $"files/textures/{gamePath}";
+        var destination = ResolveInsideTree(modRelative);
+        Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+        File.WriteAllBytes(destination, tex);
+
+        if (!_declared.TryAdd(gamePath, modRelative))
+        {
+            throw new InvalidDataException($"game path declared more than once: {gamePath}");
+        }
+
+        _textures.Add(gamePath, modRelative);
+    }
+
     /// <summary>Writes only v4 metadata; callers can verify this tree or archive it afterwards.</summary>
     public void WriteTree(PackageMeta meta, IReadOnlyCollection<string>? selectedDomains)
     {
@@ -66,7 +87,7 @@ internal sealed class PenumbraModTreeWriter
                 category.Description,
                 _filesByDomain[category.Domain]))
             .ToArray();
-        var root = PackageModMetaV4.From(meta, options, TranslationCategoryCatalog.BuildDefaultSettings(selectedDomains));
+        var root = PackageModMetaV4.From(meta, options, TranslationCategoryCatalog.BuildDefaultSettings(selectedDomains), _textures);
         WriteJsonAtomically(Path.Combine(_stagingPath, "meta.json"), root);
         TranslationModIdentity.Write(_stagingPath);
     }
@@ -156,7 +177,13 @@ internal sealed class PackageModMetaV4
     [JsonPropertyName("DefaultData")] public PenumbraModContainer DefaultData => new();
     [JsonPropertyName("Groups")] public IReadOnlyList<PenumbraModGroup> Groups { get; init; } = [];
 
-    public static PackageModMetaV4 From(PackageMeta meta, IReadOnlyList<PenumbraModOption> options, int defaultSettings)
+    /// <summary>Name of the option group that holds translated textures; present only when there are any.</summary>
+    public const string TextureGroupName = "Texturas";
+
+    public const string TextureOptionName = "Texturas traducidas";
+
+    public static PackageModMetaV4 From(
+        PackageMeta meta, IReadOnlyList<PenumbraModOption> options, int defaultSettings, SortedDictionary<string, string> textures)
         => new()
         {
             Name = meta.Name,
@@ -171,6 +198,16 @@ internal sealed class PackageModMetaV4
                     "Activa las categorías de traducción que quieras aplicar.",
                     defaultSettings,
                     options),
+                .. textures.Count == 0
+                    ? []
+                    : new[]
+                    {
+                        new PenumbraModGroup(
+                            TextureGroupName,
+                            "Rótulos y logos del juego traducidos al castellano.",
+                            1,
+                            [new PenumbraModOption(TextureOptionName, "Sustituye las texturas con texto en inglés por su versión en castellano.", textures)]),
+                    },
             ],
         };
 }

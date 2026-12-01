@@ -45,6 +45,12 @@ public sealed record PatchRequest
     /// </summary>
     public string? TreeOutputPath { get; init; }
 
+    /// <summary>
+    /// Directory of a complete <see cref="TextureCache"/>. When set, its translated textures go
+    /// into the mod as their own option group; null leaves textures out.
+    /// </summary>
+    public string? TextureCachePath { get; init; }
+
     /// <summary>Staging directory for the package tree (wiped and rebuilt each run).</summary>
     public string StagingPath { get; init; } = Path.Combine("artifacts", "pmp-staging");
 

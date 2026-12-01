@@ -30,5 +30,7 @@ internal sealed class ClientPatchBackend(object gameData, ExdResolver resolver, 
 
     public ExdResolution ResolveExd(TranslationSourceKey key) => ExdResolution.For(_resolver, key);
 
+    public byte[]? ReadGameFile(string gamePath) => _resolver.ReadRawFile(gamePath);
+
     public void Dispose() => (_gameData as IDisposable)?.Dispose();
 }

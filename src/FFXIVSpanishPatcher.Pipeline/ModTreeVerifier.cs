@@ -191,9 +191,9 @@ internal static class PenumbraV4ManifestVerifier
         }
 
         var groupList = groups.EnumerateArray().ToArray();
-        if (groupList.Length != 1)
+        if (groupList.Length is not (1 or 2))
         {
-            problems.Add("meta.json must contain exactly one category group");
+            problems.Add("meta.json must contain the category group and at most the texture group");
             return problems;
         }
 
@@ -232,15 +232,38 @@ internal static class PenumbraV4ManifestVerifier
         }
 
         var manifestFiles = new Dictionary<string, string>(StringComparer.Ordinal);
+        var checkedOptions = optionList.Select((option, index) => (option, Label: $"category option {index}")).ToList();
         for (var index = 0; index < optionList.Length; index++)
         {
-            var option = optionList[index];
             if (index < TranslationCategoryCatalog.All.Count
-                && !StringPropertyEquals(option, "Name", TranslationCategoryCatalog.All[index].DisplayName))
+                && !StringPropertyEquals(optionList[index], "Name", TranslationCategoryCatalog.All[index].DisplayName))
             {
                 problems.Add($"category option {index} does not have its stable name");
             }
+        }
 
+        if (groupList.Length == 2)
+        {
+            var textures = groupList[1];
+            if (!StringPropertyEquals(textures, "Name", PackageModMetaV4.TextureGroupName) || !StringPropertyEquals(textures, "Type", "Multi"))
+            {
+                problems.Add("second group must be the Multi texture group");
+            }
+
+            if (!textures.TryGetProperty("Options", out var textureOptions) || textureOptions.ValueKind != JsonValueKind.Array
+                || textureOptions.GetArrayLength() != 1
+                || !StringPropertyEquals(textureOptions[0], "Name", PackageModMetaV4.TextureOptionName))
+            {
+                problems.Add("texture group must contain exactly its one stable option");
+            }
+            else
+            {
+                checkedOptions.Add((textureOptions[0], "texture option"));
+            }
+        }
+
+        foreach (var (option, label) in checkedOptions)
+        {
             if (!option.TryGetProperty("Files", out var files))
             {
                 continue;
@@ -248,7 +271,7 @@ internal static class PenumbraV4ManifestVerifier
 
             if (files.ValueKind != JsonValueKind.Object)
             {
-                problems.Add($"category option {index} Files must be an object");
+                problems.Add($"{label} Files must be an object");
                 continue;
             }
 
