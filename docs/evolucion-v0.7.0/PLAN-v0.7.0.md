@@ -161,7 +161,7 @@ Una tarea = un commit, con su id en el asunto.
 | T-P2 | `XivSpanish.TextureBuilder`: lectura de composite, validación de dimensiones, BC7, `.tex`, zstd | **Hecho.** Comando `export`; 258 texturas del lote de prueba exportadas (131,5 MiB → 32,0 MiB), 0 fallos. Falta verlas en juego (T-P11) |
 | T-P3 | TextureBuilder: reescalado a la pareja pequeña + `.psd` propio opcional | **Hecho.** Media 2×2 ponderada por alfa; un `.psd` propio de la pequeña gana al reescalado |
 | T-P4 | TextureBuilder: manifiesto, exportación incremental, borrado de huérfanos | **Hecho.** Modelo `TextureManifest` en `Pipeline` (lo compartirán los clientes); una fuente que falla conserva lo ya publicado |
-| T-P5 | `Pipeline`: modelo de manifiesto, `TextureCache`, cálculo de delta, purga | Tests de delta: añadida, cambiada, borrada, esquema desconocido |
+| T-P5 | `Pipeline`: modelo de manifiesto, `TextureCache`, cálculo de delta, purga | **Hecho.** Tests de delta (añadida, cambiada, borrada), huella mala rechazada, índice corrupto, purga |
 | T-P6 | `Pipeline`: `TextureDownloader` reanudable con verificación | Tests con servidor falso: corte, huella mala, reintento |
 | T-P7 | `Pipeline`: inclusión en el árbol, grupo de opción, omisión por `vanillaSha256` | Test de árbol y de textura omitida |
 | T-P8 | Patcher: sección «Texturas» (casilla, progreso, tamaño, purga, bloqueo de «Generar») | Tests headless de viewmodel |
