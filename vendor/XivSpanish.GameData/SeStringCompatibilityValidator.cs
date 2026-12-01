@@ -66,6 +66,18 @@ public sealed record SeStringCompatibilityReport(IReadOnlyList<SeStringViolation
     /// <summary>True when no violation was found.</summary>
     public bool IsCompatible => Violations.Count == 0;
 
+    /// <summary>
+    /// True when the report is NOT compatible but every violation is a soft-hyphen payload
+    /// (<c>&lt;Hyphen&gt;</c> / <c>&lt;Hyphen#N&gt;</c>) missing from the target. Dropping it is
+    /// structurally safe (no brackets, no length prefix) and is the documented exception for
+    /// compounds Spanish cannot form, so the package gate accepts it.
+    /// </summary>
+    public bool IsDroppedHyphenOnly
+        => Violations.Count > 0
+           && Violations.All(v => v.Kind == SeStringViolationKind.MissingPayload
+               && v.Token is { } token
+               && (token == "<Hyphen>" || token.StartsWith("<Hyphen#", StringComparison.Ordinal)));
+
     /// <summary>Multi-line, human-readable summary of every violation (empty string when compatible).</summary>
     public string Describe() => string.Join(Environment.NewLine, Violations);
 }

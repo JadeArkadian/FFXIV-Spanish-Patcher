@@ -104,7 +104,7 @@ La procedencia historica vive en `vendor/VENDORED.md`.
 ## Comandos
 
 ```bash
-dotnet restore --locked-mode
+dotnet restore
 ```
 ```bash
 dotnet build -c Release --no-restore
@@ -132,8 +132,8 @@ dotnet publish src/FFXIVSpanishPatcher.App/FFXIVSpanishPatcher.App.csproj -c Rel
 dotnet publish src/FFXIVSpanishPatcher.App/FFXIVSpanishPatcher.App.csproj -c Release -r linux-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
 ```
 
-El proyecto usa `global.json` con SDK `11.0.100` fijado mediante `rollForward: disable`. Los
-`packages.lock.json` estan versionados; CI y releases restauran con `--locked-mode`.
+El proyecto usa `global.json` con SDK `11.0.100` fijado mediante `rollForward: disable`. No se
+versionan `packages.lock.json`; CI y releases usan restore normal.
 
 La app publica con trimming activado (`PublishTrimmed=true`, `TrimMode=full`) y rootea `Lumina` /
 `Lumina.Excel` para conservar metadatos usados por reflexion. No quitar esos roots sin validar un

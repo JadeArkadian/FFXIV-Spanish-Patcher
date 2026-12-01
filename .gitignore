@@ -1,6 +1,7 @@
 # Build output
 [Bb]in/
 [Oo]bj/
+packages.lock.json
 
 # Generated build artifacts
 artifacts/

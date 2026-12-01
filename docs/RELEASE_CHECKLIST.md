@@ -13,15 +13,14 @@
 ## Dependencias
 
 - [ ] Revisar paquetes directos y mantener solo versiones compatibles.
-- [ ] Actualizar todos los `packages.lock.json`.
-- [ ] Ejecutar `dotnet restore --locked-mode`.
+- [ ] Ejecutar `dotnet restore`.
 - [ ] Comprobar que la auditoría NuGet no informa de vulnerabilidades conocidas.
 - [ ] Mantener acciones de GitHub fijadas por SHA con versión legible en comentario.
 
 ## Validación automática
 
 ```bash
-dotnet restore --locked-mode
+dotnet restore
 dotnet build -c Release --no-restore
 dotnet test -c Release --no-build
 git diff --check

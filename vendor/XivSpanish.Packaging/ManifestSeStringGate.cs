@@ -58,6 +58,6 @@ public static class ManifestSeStringGate
             .Select(entry => new ManifestSeStringViolation(
                 entry,
                 SeStringCompatibilityValidator.Validate(entry.Source, entry.Target)))
-            .Where(violation => !violation.Report.IsCompatible)
+            .Where(violation => !violation.Report.IsCompatible && !violation.Report.IsDroppedHyphenOnly)
             .ToList();
 }

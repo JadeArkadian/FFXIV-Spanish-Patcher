@@ -2,6 +2,24 @@
 
 Resumen de todos los cambios relevantes del proyecto.
 
+## v0.6.3
+
+### Traducción
+
+- Recalculado el seguimiento del corpus tras avanzar las quests de Endwalker: **688.783/827.004 líneas
+  traducibles (83,3 %)** y **6.021/7.024 hojas OK (85,7 %)**. Endwalker alcanza
+  **29.771/46.998 líneas (63,3 %)**.
+- Corpus al día con la versión de juego **2026.11.25.0000.0000**.
+
+### Dependencias
+
+- Actualizadas Avalonia (12.1.6 → 12.2.0), Lumina (7.7.2 → 8.0.1), ZstdSharp.Port
+  (0.8.8 → 0.9.1) y Markdig (1.3.2 → 1.6.0).
+- Actualizada la pila de pruebas: Microsoft.NET.Test.Sdk (18.9.0 → 18.12.0) y
+  xunit.runner.visualstudio (4.0.0 → 4.0.1).
+- Dejamos de versionar los lockfiles de NuGet y CI usa restore normal, evitando fallos por lockfiles
+  de proyectos consumidores desactualizados tras actualizar dependencias (Dependabot).
+
 ## v0.6.2
 
 ### Traducción

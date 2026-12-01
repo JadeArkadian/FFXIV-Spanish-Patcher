@@ -76,6 +76,31 @@ public sealed class PlayerGenderMacroTests
         Assert.Contains(violation.Report.Violations, v => v.Kind == SeStringViolationKind.MissingPayload);
     }
 
+    [Theory]
+    [InlineData("scot<Hyphen>free", "de rositas")]
+    [InlineData("second<Hyphen>in<Hyphen#2>command", "segundo al mando")]
+    [InlineData("second<Hyphen>in<Hyphen#2>command", "segundo<Hyphen>al mando")]
+    public void ManifestGate_DroppedHyphenOnly_Passes(string source, string target)
+        => Assert.Empty(ManifestSeStringGate.Check([Entry(source, target)]));
+
+    [Theory]
+    [InlineData("<Italic>scot<Hyphen>free<Italic#2>", "de rositas")]
+    [InlineData("scot<Hyphen>free", "de<Hyphen>ro<Hyphen#2>sitas")]
+    public void ManifestGate_DroppedHyphenWithOtherViolation_IsUnsafe(string source, string target)
+        => Assert.Single(ManifestSeStringGate.Check([Entry(source, target)]));
+
+    [Fact]
+    public void TreeTranslate_DroppedHyphen_WritesPlainTarget()
+    {
+        byte[] vanilla = [.. "scot"u8, 0x02, 0x1F, 0x01, 0x03, .. "free"u8];
+        Assert.Equal("scot<Hyphen>free", SeStringTreeTokenizer.TokenizeRawText(vanilla));
+
+        var translated = SeStringTree.TryTranslate(vanilla, "scot<Hyphen>free", "de rositas", out var result, out var reason);
+
+        Assert.True(translated, reason);
+        Assert.Equal("de rositas", System.Text.Encoding.UTF8.GetString(result));
+    }
+
     private static TranslationEntry Entry(string source, string target) => new()
     {
         Source = source,

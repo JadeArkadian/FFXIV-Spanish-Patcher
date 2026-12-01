@@ -18,19 +18,18 @@ git lfs pull
 
 Without that, builds may embed the small LFS pointer text instead of the `.dat` payload, and translation loading will fail at runtime/test time.
 
-NuGet lock files are versioned. Restore and validate the exact dependency graph before submitting a
-change:
+NuGet lock files are not versioned. Restore dependencies and validate changes before submitting:
 
 ```bash
-dotnet restore --locked-mode
+dotnet restore
 dotnet build -c Release --no-restore
 dotnet test -c Release --no-build
 git diff --check
 ```
 
-If a package is intentionally updated, run an unlocked restore to regenerate every affected
-`packages.lock.json`, inspect the diff, then repeat the locked restore. A dependency update is not
-complete until the trimmed published application has been tested.
+NuGet resolves transitive dependencies during restore from the package versions declared in the
+project files. A dependency update is not complete until the trimmed published application has
+been tested.
 
 ### Translation milestone content
 
