@@ -1,0 +1,177 @@
+using System.Buffers.Binary;
+using BCnEncoder.Decoder;
+using BCnEncoder.Shared;
+using XivSpanish.TextureBuilder;
+using Xunit;
+using ZstdSharp;
+
+namespace FFXIVSpanishPatcher.Tests;
+
+public class TextureBuilderTests
+{
+    private const int Width = 16;
+    private const int Height = 8;
+
+    /// <summary>Straight-alpha test pattern: an opaque gold block, a half-transparent one, the rest empty.</summary>
+    private static byte[] StraightBgra()
+    {
+        var bgra = new byte[Width * Height * 4];
+        for (var y = 0; y < Height; y++)
+        {
+            for (var x = 0; x < Width; x++)
+            {
+                byte alpha = x < 8 ? (byte)255 : y < 4 ? (byte)128 : (byte)0;
+                if (alpha == 0)
+                {
+                    continue;
+                }
+
+                var i = ((y * Width) + x) * 4;
+                (bgra[i], bgra[i + 1], bgra[i + 2], bgra[i + 3]) = (30, 170, 220, alpha);
+            }
+        }
+
+        return bgra;
+    }
+
+    /// <summary>A minimal .psd holding only the composite, blended over white as editors write it.</summary>
+    private static byte[] SyntheticPsd(byte[] bgra, bool packBits)
+    {
+        using var stream = new MemoryStream();
+        void U16(int v) { Span<byte> b = stackalloc byte[2]; BinaryPrimitives.WriteUInt16BigEndian(b, (ushort)v); stream.Write(b); }
+        void U32(int v) { Span<byte> b = stackalloc byte[4]; BinaryPrimitives.WriteUInt32BigEndian(b, (uint)v); stream.Write(b); }
+        stream.Write("8BPS"u8);
+        U16(1);
+        stream.Write(new byte[6]);
+        U16(4);
+        U32(Height);
+        U32(Width);
+        U16(8);
+        U16(3);
+        U32(0);
+        U32(0);
+        U32(0);
+        U16(packBits ? 1 : 0);
+        var planes = new byte[4][];
+        for (var c = 0; c < 4; c++)
+        {
+            planes[c] = new byte[Width * Height];
+            for (var i = 0; i < Width * Height; i++)
+            {
+                int a = bgra[(i * 4) + 3];
+                planes[c][i] = c == 3 ? (byte)a : (byte)(((bgra[(i * 4) + (2 - c)] * a) + (255 * (255 - a))) / 255);
+            }
+        }
+
+        if (packBits)
+        {
+            // One literal run per row: length byte n-1 followed by n bytes.
+            for (var i = 0; i < 4 * Height; i++)
+            {
+                U16(Width + 1);
+            }
+
+            foreach (var plane in planes)
+            {
+                for (var row = 0; row < Height; row++)
+                {
+                    stream.WriteByte(Width - 1);
+                    stream.Write(plane, row * Width, Width);
+                }
+            }
+        }
+        else
+        {
+            foreach (var plane in planes)
+            {
+                stream.Write(plane);
+            }
+        }
+
+        return stream.ToArray();
+    }
+
+    private static byte[] VanillaHeader(int width, int height, int mips = 1)
+    {
+        var tex = new byte[TexFile.HeaderSize + (width * height * 4)];
+        BinaryPrimitives.WriteUInt32LittleEndian(tex.AsSpan(0), 0x00800000);
+        BinaryPrimitives.WriteUInt32LittleEndian(tex.AsSpan(4), 0x1450);
+        BinaryPrimitives.WriteUInt16LittleEndian(tex.AsSpan(8), (ushort)width);
+        BinaryPrimitives.WriteUInt16LittleEndian(tex.AsSpan(10), (ushort)height);
+        BinaryPrimitives.WriteUInt16LittleEndian(tex.AsSpan(14), (ushort)mips);
+        BinaryPrimitives.WriteUInt32LittleEndian(tex.AsSpan(28), TexFile.HeaderSize);
+        return tex;
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Composite_UndoesTheWhiteBlend(bool packBits)
+    {
+        var expected = StraightBgra();
+
+        var image = PsdComposite.Read(SyntheticPsd(expected, packBits));
+
+        Assert.Equal((Width, Height), (image.Width, image.Height));
+        for (var i = 0; i < expected.Length; i += 4)
+        {
+            Assert.Equal(expected[i + 3], image.Bgra[i + 3]);
+            for (var c = 0; c < 3; c++)
+            {
+                // Blending and un-blending round twice; at alpha 128 that is at most 2 levels.
+                Assert.InRange(image.Bgra[i + c], expected[i + c] - 2, expected[i + c] + 2);
+            }
+        }
+    }
+
+    [Fact]
+    public void Composite_RejectsAFileWithoutAlpha()
+    {
+        var psd = SyntheticPsd(StraightBgra(), packBits: false);
+        BinaryPrimitives.WriteUInt16BigEndian(psd.AsSpan(12), 3);
+
+        Assert.Throws<InvalidDataException>(() => PsdComposite.Read(psd));
+    }
+
+    [Fact]
+    public void Build_KeepsTheVanillaHeaderAndEncodesBc7()
+    {
+        var bgra = StraightBgra();
+        var vanilla = VanillaHeader(Width, Height);
+
+        var tex = TexFile.Build(new PsdImage(Width, Height, bgra), vanilla, "test.tex");
+
+        Assert.Equal(TexFile.Bc7Format, BinaryPrimitives.ReadUInt32LittleEndian(tex.AsSpan(4)));
+        Assert.Equal((Width, Height, 1), TexFile.ReadShape(tex));
+        Assert.Equal(vanilla[..4], tex[..4]);
+        Assert.Equal(vanilla[8..TexFile.HeaderSize], tex[8..TexFile.HeaderSize]);
+        var decoded = new BcDecoder().DecodeRaw(tex[TexFile.HeaderSize..], Width, Height, CompressionFormat.Bc7);
+        Assert.Equal(255, decoded[0].a);
+        Assert.InRange(decoded[0].r, 216, 224);
+        Assert.Equal(0, decoded[(Height * Width) - 1].a);
+    }
+
+    [Fact]
+    public void Build_RejectsASourceOfTheWrongSize()
+    {
+        var error = Assert.Throws<InvalidDataException>(() =>
+            TexFile.Build(new PsdImage(Width, Height, StraightBgra()), VanillaHeader(32, 8), "ui/x.tex"));
+
+        Assert.Contains("16x8", error.Message);
+        Assert.Contains("32x8", error.Message);
+    }
+
+    [Fact]
+    public void Build_RejectsAMipmappedGameTexture() =>
+        Assert.Throws<InvalidDataException>(() =>
+            TexFile.Build(new PsdImage(Width, Height, StraightBgra()), VanillaHeader(Width, Height, mips: 3), "ui/x.tex"));
+
+    [Fact]
+    public void Compress_RoundTrips()
+    {
+        var tex = TexFile.Build(new PsdImage(Width, Height, StraightBgra()), VanillaHeader(Width, Height), "test.tex");
+
+        using var decompressor = new Decompressor();
+        Assert.Equal(tex, decompressor.Unwrap(TexFile.Compress(tex)).ToArray());
+    }
+}

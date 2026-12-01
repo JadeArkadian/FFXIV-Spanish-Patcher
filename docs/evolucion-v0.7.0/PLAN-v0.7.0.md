@@ -158,7 +158,7 @@ Una tarea = un commit, con su id en el asunto.
 | Id | Tarea | Hecho cuando |
 | --- | --- | --- |
 | T-P1 | PoC del composite con un `.psd` real: transparencia y bordes correctos (ver R1) | **Hecho.** Lector propio (cabecera, tres bloques, PackBits) + deshacer la mezcla con blanco; error visible ≤ 1,7/255. Sin Magick.NET |
-| T-P2 | `XivSpanish.TextureBuilder`: lectura de composite, validación de dimensiones, BC7, `.tex`, zstd | Test con `.psd` sintético; salida cargable en juego |
+| T-P2 | `XivSpanish.TextureBuilder`: lectura de composite, validación de dimensiones, BC7, `.tex`, zstd | **Hecho.** Comando `export`; 258 texturas del lote de prueba exportadas (131,5 MiB → 32,0 MiB), 0 fallos. Falta verlas en juego (T-P11) |
 | T-P3 | TextureBuilder: reescalado a la pareja pequeña + `.psd` propio opcional | Test de ambas rutas |
 | T-P4 | TextureBuilder: manifiesto, exportación incremental, borrado de huérfanos | Segunda ejecución sin cambios no escribe nada |
 | T-P5 | `Pipeline`: modelo de manifiesto, `TextureCache`, cálculo de delta, purga | Tests de delta: añadida, cambiada, borrada, esquema desconocido |
