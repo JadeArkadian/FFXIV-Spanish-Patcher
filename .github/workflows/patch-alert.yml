@@ -1,0 +1,30 @@
+name: FFXIV patch alert
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+permissions:
+  issues: write
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          # 4e9a232b = ffxivneo/win32/release/game (Global/JP, base game)
+          v=$(curl -sf -m 30 https://thaliak.xiv.dev/graphql/2022-08-14 \
+            -H 'Content-Type: application/json' \
+            -d '{"query":"{ repository(slug:\"4e9a232b\") { latestVersion { versionString } } }"}' \
+            | jq -r '.data.repository.latestVersion.versionString')
+          [[ $v =~ ^[0-9.]+$ ]] || { echo "Respuesta inesperada de Thaliak: $v"; exit 1; }
+          # Los issues con etiqueta patch-alert son el estado: uno por versión ya avisada.
+          # GitHub envía el correo al asignado.
+          gh label create patch-alert --force --description "Nueva versión de FFXIV detectada"
+          titles=$(gh issue list --state all --label patch-alert --limit 20 --json title --jq '.[].title')
+          if grep -qF "$v" <<<"$titles"; then echo "Sin cambios: $v"; exit 0; fi
+          gh issue create --title "FFXIV parche $v" \
+            --body "Nueva versión del juego detectada: \`$v\`" \
+            --label patch-alert --assignee "$GITHUB_REPOSITORY_OWNER"
