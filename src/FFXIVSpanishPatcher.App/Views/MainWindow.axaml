@@ -7,7 +7,7 @@
         Icon="/Assets/icon.ico"
         Title="{Binding WindowTitle}"
         Width="1280"
-        Height="845"
+        Height="875"
         MinWidth="1200"
         MinHeight="680"
         WindowStartupLocation="CenterScreen"
@@ -673,32 +673,36 @@
 
                   <Border Height="1" Background="#253954"/>
 
-                  <!-- Textures: opt-in, because they are a separate download. -->
-                  <StackPanel x:Name="TexturePanel" Spacing="5">
-                    <Grid ColumnDefinitions="*,Auto">
-                      <CheckBox x:Name="IncludeTextures"
-                                IsChecked="{Binding IncludeTextures}"
-                                IsEnabled="{Binding IsBeforeGenerating}"
-                                FontSize="12">
-                        <StackPanel Spacing="1">
-                          <TextBlock Text="Incluir texturas traducidas" Foreground="#C3D2E4"/>
-                          <TextBlock Text="Rótulos y logos que el juego dibuja como imagen. Se descargan aparte y se guardan en caché."
-                                     Foreground="#8CA3C0" FontSize="11" TextWrapping="Wrap"/>
+                  <!-- Textures: opt-in (a separate download, fetched when generating) and flagged as new. -->
+                  <Grid x:Name="TexturePanel" ColumnDefinitions="*,Auto">
+                    <CheckBox x:Name="IncludeTextures"
+                              IsChecked="{Binding IncludeTextures}"
+                              IsEnabled="{Binding IsBeforeGenerating}"
+                              FontSize="12">
+                      <StackPanel Spacing="2">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                          <TextBlock Text="Incluir texturas traducidas" Foreground="#E6EEF8" VerticalAlignment="Center"/>
+                          <Border x:Name="TextureNewBadge"
+                                  Padding="7,1"
+                                  CornerRadius="8"
+                                  Background="#247B5D20"
+                                  BorderBrush="#5A9E7B32"
+                                  BorderThickness="1"
+                                  VerticalAlignment="Center">
+                            <TextBlock Text="NUEVO" Foreground="{StaticResource Gold}" FontSize="9.5" FontWeight="SemiBold"/>
+                          </Border>
                         </StackPanel>
-                      </CheckBox>
-                      <Button Grid.Column="1" Classes="text" Content="Vaciar caché"
-                              VerticalAlignment="Top"
-                              Command="{Binding PurgeTextureCacheCommand}"/>
-                    </Grid>
-                    <ProgressBar Minimum="0" Maximum="100" Height="4"
-                                 Value="{Binding TextureProgressPercent}"
-                                 IsVisible="{Binding IsTextureDownloadRunning}"/>
-                    <TextBlock x:Name="TextureStatus"
-                               Text="{Binding TextureStatusText}"
-                               Foreground="{StaticResource Muted}"
-                               FontSize="11.5"
-                               TextWrapping="Wrap"/>
-                  </StackPanel>
+                        <TextBlock Text="Rótulos y logos del juego en castellano. Se descargan al crear la traducción."
+                                   Foreground="#8CA3C0" FontSize="11" TextWrapping="Wrap"/>
+                      </StackPanel>
+                    </CheckBox>
+                    <Button x:Name="PurgeTextureCache"
+                            Grid.Column="1" Classes="text"
+                            VerticalAlignment="Center"
+                            IsVisible="{Binding HasTextureCache}"
+                            Content="{Binding TextureCacheLabel}"
+                            Command="{Binding PurgeTextureCacheCommand}"/>
+                  </Grid>
                   </StackPanel>
                 </ScrollViewer>
               </Border>

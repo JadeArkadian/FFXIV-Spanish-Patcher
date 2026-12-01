@@ -18,26 +18,33 @@ public sealed class MainViewModelTextureTests : IDisposable
         }
     }
 
-    /// <summary>Texture service whose download finishes only when the test says so.</summary>
+    /// <summary>Texture service that answers at once with whatever the test set up.</summary>
     private sealed class FakeTextureService : ITextureService
     {
-        public TaskCompletionSource<TextureUpdateResult> Pending { get; private set; } = new();
+        public TextureUpdateResult Result { get; set; } = Complete();
+        public long Bytes { get; set; }
         public int Updates { get; private set; }
         public int Purges { get; private set; }
-        public CancellationToken LastCancellation { get; private set; }
         public string CachePath => "texture-cache";
 
         public Task<TextureUpdateResult> UpdateAsync(IProgress<TextureDownloadProgress>? progress, CancellationToken cancellation)
         {
             Updates++;
-            LastCancellation = cancellation;
-            Pending = new TaskCompletionSource<TextureUpdateResult>();
-            return Pending.Task;
+            if (Result.Status == TextureUpdateStatus.Complete)
+            {
+                Bytes = 2 * 1048576;
+            }
+
+            return Task.FromResult(Result);
         }
 
-        public long CacheBytes() => 2 * 1048576;
+        public long CacheBytes() => Bytes;
 
-        public void Purge() => Purges++;
+        public void Purge()
+        {
+            Purges++;
+            Bytes = 0;
+        }
 
         public static TextureUpdateResult Complete() => new(
             TextureUpdateStatus.Complete,
@@ -76,103 +83,102 @@ public sealed class MainViewModelTextureTests : IDisposable
     }
 
     [AvaloniaFact]
-    public void Textures_AreOffByDefaultAndNothingIsDownloaded()
+    public void Textures_AreOffByDefault()
     {
         var textures = new FakeTextureService();
         var viewModel = ReadyViewModel(textures);
 
         Assert.False(viewModel.IncludeTextures);
+        Assert.True(viewModel.GenerateModCommand.CanExecute(null));
+    }
+
+    [AvaloniaFact]
+    public void Textures_TickingTheBoxDownloadsNothingAndKeepsGeneratingAvailable()
+    {
+        var textures = new FakeTextureService();
+        var viewModel = ReadyViewModel(textures);
+
+        viewModel.IncludeTextures = true;
+
         Assert.Equal(0, textures.Updates);
         Assert.True(viewModel.GenerateModCommand.CanExecute(null));
     }
 
     [AvaloniaFact]
-    public async Task Textures_BlockGeneratingUntilTheDownloadCompletes()
+    public async Task Generate_WithTheBoxTicked_DownloadsTexturesFirst()
     {
         var textures = new FakeTextureService();
         var viewModel = ReadyViewModel(textures);
-
         viewModel.IncludeTextures = true;
+
+        await viewModel.GenerateModCommand.ExecuteAsync(null);
 
         Assert.Equal(1, textures.Updates);
-        Assert.True(viewModel.IsTextureDownloadRunning);
-        Assert.False(viewModel.GenerateModCommand.CanExecute(null));
-
-        textures.Pending.SetResult(FakeTextureService.Complete());
-        await Task.Yield();
-
-        Assert.True(viewModel.TexturesReady);
-        Assert.False(viewModel.IsTextureDownloadRunning);
-        Assert.True(viewModel.GenerateModCommand.CanExecute(null));
-        Assert.Contains("Texturas listas", viewModel.TextureStatusText);
+        Assert.Contains(viewModel.Console, line => line.MessageText.Contains("Texturas traducidas listas", StringComparison.Ordinal));
+        Assert.True(viewModel.HasTextureCache);
+        Assert.Contains("2,0 MB", viewModel.TextureCacheLabel);
     }
 
     [AvaloniaFact]
-    public void Textures_UncheckingCancelsTheDownloadAndUnblocksGenerating()
+    public async Task Generate_WithTheBoxClear_DownloadsNothing()
     {
         var textures = new FakeTextureService();
         var viewModel = ReadyViewModel(textures);
-        viewModel.IncludeTextures = true;
 
-        viewModel.IncludeTextures = false;
+        await viewModel.GenerateModCommand.ExecuteAsync(null);
 
-        Assert.True(textures.LastCancellation.IsCancellationRequested);
-        Assert.True(viewModel.GenerateModCommand.CanExecute(null));
+        Assert.Equal(0, textures.Updates);
     }
 
     [AvaloniaFact]
-    public async Task Textures_AnIncompleteDownloadKeepsGeneratingBlockedAndSaysWhy()
+    public async Task Generate_WhenTexturesCannotAllBeHad_FailsInsteadOfBuildingWithoutThem()
     {
-        var textures = new FakeTextureService();
+        var textures = new FakeTextureService { Result = new TextureUpdateResult(TextureUpdateStatus.Incomplete, TextureManifest.Empty, Missing: 3) };
         var viewModel = ReadyViewModel(textures);
         viewModel.IncludeTextures = true;
 
-        textures.Pending.SetResult(new TextureUpdateResult(TextureUpdateStatus.Incomplete, TextureManifest.Empty, Missing: 3));
-        await Task.Yield();
+        await viewModel.GenerateModCommand.ExecuteAsync(null);
 
-        Assert.False(viewModel.TexturesReady);
-        Assert.False(viewModel.GenerateModCommand.CanExecute(null));
-        Assert.Contains("3", viewModel.TextureStatusText);
+        Assert.True(viewModel.IsResultError);
+        Assert.Contains(viewModel.Console, line => line.MessageText.Contains("Faltan 3 texturas", StringComparison.Ordinal));
     }
 
     [AvaloniaFact]
-    public async Task Textures_AnUnsupportedManifestAsksToUpdateThePatcher()
+    public async Task Generate_AnUnsupportedManifestAsksToUpdateThePatcher()
     {
-        var textures = new FakeTextureService();
+        var textures = new FakeTextureService { Result = new TextureUpdateResult(TextureUpdateStatus.UnsupportedManifest, new TextureManifest(2, []), 0) };
         var viewModel = ReadyViewModel(textures);
         viewModel.IncludeTextures = true;
 
-        textures.Pending.SetResult(new TextureUpdateResult(TextureUpdateStatus.UnsupportedManifest, new TextureManifest(2, []), 0));
-        await Task.Yield();
+        await viewModel.GenerateModCommand.ExecuteAsync(null);
 
-        Assert.False(viewModel.TexturesReady);
-        Assert.Contains("versión más nueva", viewModel.TextureStatusText);
+        Assert.True(viewModel.IsResultError);
+        Assert.Contains(viewModel.Console, line => line.MessageText.Contains("versión más nueva", StringComparison.Ordinal));
     }
 
     [AvaloniaFact]
-    public async Task PurgeTextureCache_EmptiesTheCacheAndUnchecksTheBox()
+    public void PurgeButton_IsHiddenWhileTheCacheIsEmpty()
     {
-        var textures = new FakeTextureService();
+        var viewModel = ReadyViewModel(new FakeTextureService());
+        viewModel.Start();
+
+        Assert.False(viewModel.HasTextureCache);
+        Assert.False(viewModel.PurgeTextureCacheCommand.CanExecute(null));
+    }
+
+    [AvaloniaFact]
+    public void PurgeButton_ShowsTheCacheSizeAndHidesAgainAfterPurging()
+    {
+        var textures = new FakeTextureService { Bytes = 5 * 1048576 };
         var viewModel = ReadyViewModel(textures);
-        viewModel.IncludeTextures = true;
-        textures.Pending.SetResult(FakeTextureService.Complete());
-        await Task.Yield();
+        viewModel.Start();
+
+        Assert.True(viewModel.HasTextureCache);
+        Assert.Equal("Vaciar caché (5,0 MB)", viewModel.TextureCacheLabel);
 
         viewModel.PurgeTextureCacheCommand.Execute(null);
 
         Assert.Equal(1, textures.Purges);
-        Assert.False(viewModel.IncludeTextures);
-        Assert.False(viewModel.TexturesReady);
-    }
-
-    [AvaloniaFact]
-    public void PurgeTextureCache_IsUnavailableWhileDownloading()
-    {
-        var textures = new FakeTextureService();
-        var viewModel = ReadyViewModel(textures);
-
-        viewModel.IncludeTextures = true;
-
-        Assert.False(viewModel.PurgeTextureCacheCommand.CanExecute(null));
+        Assert.False(viewModel.HasTextureCache);
     }
 }
