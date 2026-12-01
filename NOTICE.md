@@ -33,6 +33,13 @@ Original Spanish translations, glossaries, terminology choices, localization not
 
 Unless a specific file or directory states otherwise, the MIT License in this repository applies only to the application source code and not to localization data, translation files, glossaries, extracted game text, generated mod packages, or other non-code assets.
 
+## Translated Textures
+
+Translated textures are optional and disabled by default. They are not included in the application
+or in the plugin: when the user enables them, they are downloaded from a separate data repository,
+[FFXIV-Spanish-Textures](https://github.com/JadeArkadian/FFXIV-Spanish-Textures), and stored in a
+local cache that the user can empty at any time. That repository carries its own notice.
+
 ## Third-Party Tools and Dependencies
 
 This project may interoperate with third-party tools or libraries. Those tools and libraries remain subject to their own licenses, terms, and notices.

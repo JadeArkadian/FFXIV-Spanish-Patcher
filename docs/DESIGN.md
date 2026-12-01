@@ -34,6 +34,7 @@ mod dentro del juego y lo instala directamente en Penumbra, sin pasar por un `.p
 | Penumbra desde el plugin | Contratos IPC v5 por nombre; sin dependencia binaria de `Penumbra.Api` |
 | Alcance del plugin | Solo la colección Base/Default; nunca borra el mod |
 | Versionado | Patcher, plugin y corpus comparten versión: un tag, una release |
+| Texturas | Opcionales y apagadas por defecto; no van embebidas: se descargan a una caché local desde un repositorio de datos propio |
 
 ## Layout
 
@@ -43,7 +44,7 @@ src/
     Services/                       shell, actualizaciones, Dalamud, Markdown
     ViewModels/                     estado MVVM, consola y etapas
     Views/                          MainWindow, renderer Markdown, consola seleccionable
-  FFXIVSpanishPatcher.Pipeline/     load → resolve → patch → package → verify
+  FFXIVSpanishPatcher.Pipeline/     load → resolve → patch → package → verify; caché y descarga de texturas
   FFXIVSpanishPatcher.Plugin/       plugin de Dalamud: sesión, ventana ImGui, IPC e instalador
 vendor/
   XivSpanish.Core/                  modelos y manifest
@@ -59,6 +60,7 @@ tests/
   FFXIVSpanishPatcher.Plugin.Tests/ estado, IPC con fakes, instalador y paquete del plugin
 tools/
   XivSpanish.BlobBuilder/           sync/build del blob
+  XivSpanish.TextureBuilder/        .psd → .tex BC7 + manifiesto (herramienta del mantenedor)
 dalamud/
   pluginmaster.json                repositorio de Dalamud; lo escribe la release
 ```
@@ -125,6 +127,36 @@ traducciones para evitar esta frontera. Las pruebas deben fijar bytes esperados 
 un EXD sintético completo: validar solo encode y decode con el mismo codec puede ocultar un error
 autoconsistente que el cliente interpretaría como una expresión.
 
+### Texturas
+
+Las texturas traducidas (rótulos y logos con texto) son opcionales. No viajan en el ejecutable ni
+en la DLL: se publican en el repositorio de datos `FFXIV-Spanish-Textures` y cada anfitrión las
+baja a una caché local.
+
+```text
+FFXIV-Spanish  data/textures/psd/<ruta del juego>.psd
+  → TextureBuilder export   lee el composite, toma dimensiones de la textura original del juego,
+                            codifica BC7 con mipmaps, deriva la gemela de baja resolución
+  → FFXIV-Spanish-Textures  manifest.json + tex/<ruta del juego>.zst (zstd por fichero)
+  → TextureDownloader       solo lo que falta o ha cambiado; reanudable
+  → TextureCache            carpeta local con su índice
+  → PatchPipeline           copia las texturas al árbol v4
+```
+
+`manifest.json` (esquema 1) lista por textura su ruta de juego, SHA-256 y tamaño del fichero
+comprimido, y el SHA-256 de la textura original contra la que se hizo. Un esquema más nuevo que el
+conocido se rechaza entero. `TextureDownloader` compara el manifiesto con la caché, descarga en
+paralelo (8 a la vez en el patcher, 4 en el plugin) verificando cada hash, y borra de la caché lo
+que ya no se publica.
+
+`PatchRequest.TextureCachePath` activa la inclusión. Por cada textura cacheada, el pipeline lee la
+original del juego con `IPatchBackend.ReadGameFile` y compara su hash con el del manifiesto: si un
+parche de FFXIV la ha cambiado, la textura se omite con un aviso en vez de sustituir una imagen que
+ya no es la misma. Las aceptadas se escriben bajo `files/textures/<ruta del juego>` y `meta.json`
+gana un segundo grupo Multi, `Texturas`, con una sola opción, `Texturas traducidas`. Sin texturas
+ese grupo no existe. `ModTreeVerifier` acepta uno o dos grupos y exige que el segundo sea
+exactamente ese.
+
 La baja coincidencia solo puede ignorarse si la GUI ha comparado dos versiones conocidas y el
 usuario ha confirmado `BestEffortVersionMismatch`. En modo estricto, el guard conserva su función de
 detectar una base contaminada o incompatible.
@@ -149,7 +181,7 @@ fallo conserva la salida anterior. Staging y temporales se limpian en `finally`.
 
 ## GUI
 
-`MainWindow.axaml` es común a todos los RIDs. Tamaño por defecto `1280 × 845`, mínimo
+`MainWindow.axaml` es común a todos los RIDs. Tamaño por defecto `1280 × 875`, mínimo
 `1200 × 680` para caber en un portátil de `1366 × 768` y en 1080p con escala del 125-150 %. Al
 abrirse, la ventana se ajusta al área de trabajo de la pantalla. Tema oscuro azul noche. Las superficies usan degradados lineales y radiales nativos de
 Avalonia: no hay HTML, WebView ni una implementación visual distinta por plataforma.
@@ -163,6 +195,8 @@ La vista contiene:
 - cabecera con logo centrado, edición ARR e indicadores `Preparación → Generando → Resultado`;
 - comprobaciones de juego, versión, corpus y Penumbra;
 - categorías avanzadas en cinco columnas y dos filas;
+- casilla «Incluir texturas traducidas», marcada como novedad, y botón para vaciar la caché, visible
+  solo cuando hay algo descargado;
 - aviso persistente y modal para version mismatch;
 - hito ARR e historial Markdown;
 - estado listo/progreso/resultado;
@@ -179,7 +213,11 @@ Reglas de ergonomía que la vista mantiene:
 - el progreso indica `Paso N de 5` y el resultado, el siguiente paso;
 - `Esc` cierra hitos y modales sin aceptarlos, y al abrirse reciben el foco en la opción que no
   cambia nada;
-- durante la generación no se puede cambiar la ruta del juego.
+- durante la generación no se puede cambiar la ruta del juego, las categorías ni la casilla de
+  texturas;
+- marcar la casilla de texturas no descarga nada: la descarga es el primer paso de «Crear
+  traducción». Si las texturas pedidas no se consiguen todas, la generación falla en vez de
+  publicar un mod sin ellas.
 
 Los indicadores de etapa no son botones. No hay cancelación porque el proceso es corto. No hay toggle
 de integridad. Cero categorías deshabilita la acción principal.
@@ -266,6 +304,7 @@ PenumbraModIdentityService      localiza y adopta el mod existente
 ModInstaller                    promoción transaccional con copia de seguridad y rollback
 CategorySyncService             categorías y activación en Base/Default, en ambos sentidos
 RegenerationPlanner             decide si hay que regenerar a partir del fingerprint
+PluginTextureService            caché de texturas, consulta del manifiesto y descarga
 PluginUpdateCheck               compara la versión instalada con la publicada en el repositorio
 ```
 
@@ -321,6 +360,9 @@ estado se lee siempre de Penumbra; el plugin escribe con `TrySetModSettings` y r
 Un cambio hecho en Penumbra (`ModSettingChanged`) se adopta y se persiste, de modo que ambos lados
 muestran lo mismo. Un ajuste heredado no se convierte en propio sin confirmación.
 
+Si el mod instalado tiene el grupo `Texturas`, su opción se ofrece como una casilla más junto a las
+categorías y sigue las mismas reglas. Si no lo tiene, la casilla no se dibuja.
+
 ### Cuándo se regenera
 
 `BuildFingerprint` guarda las entradas de la última instalación correcta: versión del plugin,
@@ -334,6 +376,14 @@ paquete e identidad del mod. Al cargar se compara con las entradas actuales:
 
 Cambiar categorías no altera el fingerprint. Una regeneración cancelada o fallida pausa la
 automática hasta que el usuario actúe.
+
+El fingerprint incluye también `TextureSetId`, que identifica el conjunto de texturas que debe
+llevar el mod (vacío si la opción está apagada). Una diferencia **solo** en ese campo nunca arranca
+una regeneración automática: el planificador devuelve `TexturesPending` y espera al usuario, de modo
+que marcar la casilla no descarga nada por su cuenta. Al marcarla, el plugin lee únicamente el
+manifiesto para mostrar cuántas texturas y megabytes faltan. La descarga es el primer paso de la
+regeneración, salvo en la de la carga temprana, que retiene el arranque del juego y usa lo que ya
+haya en la caché. Si la descarga queda incompleta, el plugin regenera con lo que tiene y lo avisa.
 
 Si la versión instalada de FFXIV difiere de la recomendada, el plugin aplica *best effort* sin
 pedir confirmación y lo refleja en el estado. Los fallos estructurales y de verificación siguen
@@ -388,6 +438,11 @@ FFXIV-Spanish JSONL
   → recurso de la aplicación
 ```
 
+Las texturas siguen otro camino: no son un recurso embebido. Su fuente (`.psd`) vive en
+`FFXIV-Spanish` y su forma publicada, en `FFXIV-Spanish-Textures`; ver
+[Texturas](#texturas). La caché está en `TextureCache` dentro de la carpeta de datos locales de la
+aplicación (patcher) o de la carpeta de configuración del plugin.
+
 CI no reconstruye el corpus. Consume exactamente el blob versionado.
 
 ## Build y dependencias
@@ -422,7 +477,9 @@ RIDs de release:
 - smoke headless de la ventana real;
 - native publish smoke para los tres RIDs;
 - plugin: máquina de estados, fingerprint, contratos IPC de Penumbra con fakes, instalador sobre
-  filesystem sintético con fallos inyectados, sincronización de categorías y contenido del ZIP.
+  filesystem sintético con fallos inyectados, sincronización de categorías y contenido del ZIP;
+- texturas: `.psd` y `.tex` sintéticos generados en código, manifiesto, caché y descarga contra un
+  servidor HTTP falso, con cortes, hashes erróneos y reanudación.
 
 No se aceptan fixtures reales de FFXIV.
 
@@ -438,6 +495,10 @@ No se aceptan fixtures reales de FFXIV.
 6. El plugin depende de la API IPC de Penumbra y del nivel de API de Dalamud. Un cambio incompatible
    en cualquiera de los dos lo deja en modo degradado hasta publicar una versión nueva.
 7. La ventana del plugin no tiene pruebas automáticas de dibujo; su validación es manual.
+8. Las texturas dependen de `raw.githubusercontent.com`. Si no responde, el patcher no genera un mod
+   con texturas y el plugin regenera con las que ya tenga.
+9. Una textura es una imagen completa: un parche de FFXIV que cambie la original la deja fuera del
+   mod hasta que se rehaga y se publique de nuevo.
 
 ## Documentos relacionados
 

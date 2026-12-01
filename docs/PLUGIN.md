@@ -98,7 +98,11 @@ Diez casillas deciden qué partes del juego se traducen:
 
 El mod contiene siempre la traducción completa; las casillas solo activan o desactivan cada bloque.
 Son las mismas opciones que muestra Penumbra en el mod, y se sincronizan en los dos sentidos. Pasa
-el cursor sobre una categoría para ver qué textos incluye.
+el cursor sobre una categoría para ver qué contenido incluye.
+
+Si el mod instalado incluye texturas traducidas, aparece una casilla más, **Texturas**. Apagarla
+devuelve los rótulos originales sin regenerar ni borrar lo descargado. Si el mod no las incluye, la
+casilla no se muestra; ver [Descarga de texturas](#descarga-de-texturas).
 
 Cambiar una categoría no regenera nada, pero requiere reiniciar el juego para verse. Si deshaces el
 cambio antes de reiniciar, el aviso de reinicio desaparece.
@@ -106,6 +110,28 @@ cambio antes de reiniciar, el aviso de reinicio desaparece.
 El gestor administra únicamente la colección **Base/Default** de Penumbra, que es la que el juego
 usa para estos textos. No toca tus otras colecciones. Si en esa colección el mod hereda sus ajustes
 de otra, el gestor pide confirmación antes de crear un ajuste propio.
+
+### Descarga de texturas
+
+Algunos textos del juego no son texto sino imágenes: el rótulo con el nombre de una zona o de una
+mazmorra al entrar, «Quest Accepted» y similares. **Incluir texturas traducidas** los sustituye por
+su versión en castellano. Está desactivada por defecto.
+
+- Las texturas no vienen con el plugin: se descargan de un repositorio aparte.
+- Marcar la casilla **no descarga nada**. El gestor consulta qué hay publicado y muestra cuántas
+  texturas y cuántos megabytes faltan.
+- La descarga ocurre cuando pulsas **Regenerar traducción**: primero baja lo que falta o ha
+  cambiado y después genera el mod. Lo ya descargado no se vuelve a bajar.
+- Si la descarga se corta, el gestor regenera con las texturas que tenga y lo avisa. La siguiente
+  regeneración retoma donde se quedó.
+- **Vaciar caché de texturas** borra lo descargado y desmarca la opción. Solo aparece cuando hay
+  algo que borrar.
+
+Desmarcar la casilla tampoco cambia nada hasta la siguiente regeneración. Para dejar de ver las
+texturas al momento, usa la casilla **Texturas** de las categorías.
+
+Si un parche de FFXIV cambia una de las imágenes originales, su versión traducida se deja fuera del
+mod hasta que se publique rehecha; el resto sigue funcionando.
 
 ### Automatización
 
@@ -116,6 +142,10 @@ cambiado nada, no hace ningún trabajo.
 
 Con la opción desactivada, el gestor avisa de que hay una actualización pendiente y espera a que
 pulses **Regenerar traducción**.
+
+Las texturas nunca provocan una regeneración automática: ni marcar su casilla ni que se publiquen
+texturas nuevas. Si el mod se regenera por otro motivo y la opción está marcada, la descarga
+pendiente se hace entonces.
 
 Las traducciones nuevas llegan con las actualizaciones del plugin, que instala Dalamud como las de
 cualquier otro.

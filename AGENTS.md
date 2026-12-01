@@ -35,7 +35,8 @@ vendorizado propio bajo `vendor/`.
   Releases, version recomendada embebida y recursos `translations.dat`.
 - `src/FFXIVSpanishPatcher.Pipeline` - orquestacion `load -> SeString gate -> extract -> patch ->
   package -> verify`, detector de ruta/version del juego, categorias, integridad y eventos
-  `IProgress<PipelineEvent>`.
+  `IProgress<PipelineEvent>`. Tambien el manifiesto, la cache y la descarga de texturas
+  (`TextureManifest`, `TextureCache`, `TextureDownloader`).
 - `src/FFXIVSpanishPatcher.Plugin` - plugin Dalamud v0.6.0; reutiliza Pipeline, lee EXH/EXD desde
   `IDataManager.GameData`, consume de forma degradable la API pública IPC v5 de Penumbra, instala
   árboles v4 de forma transaccional, regenera cuando cambia el fingerprint y sincroniza en ambos
@@ -49,6 +50,9 @@ vendorizado propio bajo `vendor/`.
   contamination guard y gate SeString de manifest.
 - `tools/XivSpanish.BlobBuilder` - tool C# `sync`/`build` para regenerar traducciones embebidas y
   `data/recommended-game-version.txt`.
+- `tools/XivSpanish.TextureBuilder` - tool C# `export` del mantenedor: convierte los `.psd` de
+  `FFXIV-Spanish` en `.tex` BC7 comprimidos con zstd y escribe `manifest.json` en el repo de datos
+  `FFXIV-Spanish-Textures`. No se distribuye al usuario.
 - `data/translations.dat` - blob Zstandard-JSONL versionado con filas empaquetables.
 - `data/recommended-game-version.txt` - version de FFXIV para la que se construyo el blob/release.
 - `data/translation-milestones.md` - historial Markdown embebido que muestra la GUI.
@@ -98,7 +102,11 @@ La procedencia historica vive en `vendor/VENDORED.md`.
 7. Categorias avanzadas = hibridas: catalogo/labels/tooltips curados en app, contadores y enablement
    derivados del manifest embebido.
 8. Tests de integracion = EXD sintetico generado en codigo. Nunca depender del juego instalado en CI.
-9. Legal/docs = mantener claro que el proyecto no esta afiliado a Square Enix y que las contribuciones
+9. Texturas = opcionales, apagadas por defecto y nunca embebidas. Se descargan por raw desde la
+   rama `main` de `FFXIV-Spanish-Textures` a una cache local; solo lo que falta o ha cambiado.
+   Marcar la casilla no descarga: se descarga al generar (patcher) o regenerar (plugin). Una textura
+   cuya original cambio con un parche se omite con aviso.
+10. Legal/docs = mantener claro que el proyecto no esta afiliado a Square Enix y que las contribuciones
    de traduccion tienen terminos propios (`CONTRIBUTING.md`).
 
 ## Comandos
@@ -158,6 +166,20 @@ Estado observado el 2026-11-19:
 - tags publicados/locales hasta `v0.5.2`.
 
 CI no reconstruye el corpus: usa el blob versionado.
+
+## Texturas
+
+Fuente `.psd` en `FFXIV-Spanish` (`data/textures/psd/`, ruta espejo del juego); forma publicada en
+el repo hermano `FFXIV-Spanish-Textures` (`manifest.json` + `tex/<ruta>.zst`). Exportar:
+
+```bash
+dotnet run --project tools/XivSpanish.TextureBuilder -c Release -- export --upstream ../FFXIV-Spanish --game <ruta del juego> --out ../FFXIV-Spanish-Textures
+```
+
+El exportador lee dimensiones y mipmaps de la textura original del juego local y deriva la gemela
+de baja resolucion. Publicar es commitear y pushear ese repo; no hay release ni paso en CI. Cambiar
+el formato del manifiesto exige subir `TextureManifest.CurrentSchema`: los clientes rechazan un
+esquema mas nuevo que el suyo.
 
 ## Pipeline
 
@@ -243,6 +265,7 @@ Los tags validos son `vX.Y.Z` con cada numero `0..999`. El workflow:
 - No quitar trimming/Lumina roots/update metadata sin probar publish.
 - No cambiar el modelo de distribucion del corpus: Zstandard embebido por defecto;
   `ExternalTranslations` es solo una opcion diagnostica/local.
+- No embeber texturas en el ejecutable ni en la DLL, ni versionar `.tex` o `.psd` en este repo.
 - No hacer cambios legales/licencia a la ligera; revisar `LICENSE.md`, `NOTICE.md`, `CONTRIBUTING.md`
   y `AI_USAGE.md`.
 
@@ -277,6 +300,8 @@ Reglas que no cambian:
 - Sin dependencia binaria de `Penumbra.Api`: contratos IPC v5 por nombre, degradables.
 - Instalacion transaccional: no llama a `DeleteMod` y conserva/restaura la version previa ante fallos.
 - Administra unicamente Base/Default; no toca colecciones individuales.
+- Un cambio solo de texturas nunca arranca una regeneracion automatica (`TexturesPending`): la
+  descarga espera a que el usuario regenere.
 - Desinstalar o descargar el plugin nunca borra el mod de Penumbra.
 - Cada etapa requiere tests, smoke humano y nueva aprobacion antes de su commit.
 - `docs/PLUGIN.md` describe el comportamiento visible: actualizarlo cuando cambie.

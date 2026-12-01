@@ -2,6 +2,35 @@
 
 Resumen de todos los cambios relevantes del proyecto.
 
+## v0.7.0
+
+### Texturas traducidas (nuevo, opcional)
+
+- Los rótulos que el juego dibuja como imagen (nombre de zona y de mazmorra al entrar, «Quest
+  Accepted» y similares) pueden salir en castellano. La opción **Incluir texturas traducidas** está
+  apagada por defecto, tanto en el patcher como en el plugin.
+- Las texturas no van dentro del patcher ni del plugin: se descargan de un repositorio aparte a una
+  caché local, y solo lo que falta o ha cambiado. Marcar la casilla no descarga nada; la descarga se
+  hace al crear o regenerar la traducción.
+- Primer lote: 258 rótulos de zonas y mazmorras (unos 42 MB de descarga).
+- En Penumbra las texturas son una opción aparte del mod, **Texturas traducidas**, que se puede
+  apagar sin regenerar.
+- Si un parche de FFXIV cambia una imagen original, su versión traducida se deja fuera del mod con
+  un aviso, en vez de tapar la nueva.
+
+### Plugin de Dalamud
+
+- Tarjeta nueva **Descarga de texturas**: muestra cuánto falta por descargar antes de regenerar y
+  permite vaciar la caché.
+- Casilla **Texturas** junto a las categorías cuando el mod instalado las incluye, sincronizada con
+  Penumbra en los dos sentidos.
+- Las texturas nunca provocan una regeneración automática.
+
+### Patcher
+
+- Casilla **Incluir texturas traducidas** en las opciones avanzadas, con botón para vaciar la caché.
+- Las categorías y la casilla de texturas quedan bloqueadas mientras se genera el mod.
+
 ## v0.6.5
 
 ### Correcciones

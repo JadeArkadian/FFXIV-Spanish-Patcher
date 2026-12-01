@@ -114,6 +114,23 @@ Sí. Las diez categorías de la ventana (misiones, objetos, acciones, interfaz�
 desactivan por separado. Son las mismas opciones que muestra Penumbra en el mod, y se sincronizan en
 los dos sentidos.
 
+### ¿Qué son las texturas traducidas?
+
+Los rótulos que el juego dibuja como imagen: el nombre de la zona o de la mazmorra al entrar,
+«Quest Accepted» y similares. Son opcionales y están apagadas por defecto. Se activan en
+**Descarga de texturas** → **Incluir texturas traducidas**.
+
+### ¿Cuánto ocupan las texturas y cuándo se descargan?
+
+No vienen con el plugin. Al marcar la casilla, el gestor muestra cuántas texturas y megabytes
+faltan, sin descargar nada. La descarga se hace al pulsar **Regenerar traducción**, y solo de lo
+que falta o ha cambiado. El conjunto crece con cada lote publicado.
+
+### ¿Cómo quito las texturas?
+
+Para dejar de verlas, desmarca **Texturas** en las categorías: vuelven las originales sin borrar
+nada. Para recuperar el espacio, pulsa **Vaciar caché de texturas** y regenera la traducción.
+
 ### He encontrado carpetas que empiezan por `.ffxivspanish` o `.FFXIVSpanish` en mi carpeta de mods
 
 Son carpetas de trabajo del plugin: ahí prepara la traducción nueva antes de instalarla, y las borra
