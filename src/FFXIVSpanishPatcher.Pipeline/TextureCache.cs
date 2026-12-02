@@ -19,7 +19,8 @@ public sealed record TextureDelta(
 /// <summary>
 /// Local store of downloaded textures (<c>.tex.zst</c>, verified) plus the manifest entries they
 /// were verified against. Nothing enters the cache without matching its published hash, so a file
-/// that is present is whole.
+/// that is present is whole. Paths and dictionary names come from a downloaded manifest: one that
+/// could leave the cache directory is ignored everywhere, never joined to a path.
 /// </summary>
 public sealed class TextureCache(string directory)
 {
@@ -53,7 +54,7 @@ public sealed class TextureCache(string directory)
         var cached = Entries().ToDictionary(t => t.Path, StringComparer.Ordinal);
         var wanted = published.Textures.Select(t => t.Path).ToHashSet(StringComparer.Ordinal);
         TextureManifestEntry[] toDownload =
-            [.. published.Textures.Where(t => !cached.TryGetValue(t.Path, out var have) || have.Sha256 != t.Sha256)];
+            [.. published.Textures.Where(t => IsSafe(t) && (!cached.TryGetValue(t.Path, out var have) || have.Sha256 != t.Sha256))];
         return new TextureDelta(
             toDownload,
             [.. cached.Keys.Where(path => !wanted.Contains(path)).Order(StringComparer.Ordinal)],
@@ -64,7 +65,8 @@ public sealed class TextureCache(string directory)
     /// <summary>Adds a downloaded dictionary; false, leaving the cache untouched, when the bytes are not the published ones.</summary>
     public bool StoreDictionary(TextureDictionaryEntry entry, byte[] published)
     {
-        if (published.LongLength != entry.Size || Convert.ToHexStringLower(SHA256.HashData(published)) != entry.Sha256)
+        if (!GamePath.IsSafeName(entry.Name)
+            || published.LongLength != entry.Size || Convert.ToHexStringLower(SHA256.HashData(published)) != entry.Sha256)
         {
             return false;
         }
@@ -82,7 +84,8 @@ public sealed class TextureCache(string directory)
     /// </summary>
     public bool Store(TextureManifestEntry entry, byte[] compressed)
     {
-        if (compressed.LongLength != entry.Size || Convert.ToHexStringLower(SHA256.HashData(compressed)) != entry.Sha256)
+        if (!IsSafe(entry)
+            || compressed.LongLength != entry.Size || Convert.ToHexStringLower(SHA256.HashData(compressed)) != entry.Sha256)
         {
             return false;
         }
@@ -91,6 +94,9 @@ public sealed class TextureCache(string directory)
         Index()[entry.Path] = entry;
         return true;
     }
+
+    private static bool IsSafe(TextureManifestEntry texture) =>
+        GamePath.IsSafe(texture.Path) && (texture.Dictionary is null || GamePath.IsSafeName(texture.Dictionary));
 
     private static void WriteWhole(string target, byte[] bytes)
     {
@@ -163,12 +169,13 @@ public sealed class TextureCache(string directory)
                 var manifest = TextureManifest.Parse(File.ReadAllText(ManifestPath));
                 if (manifest.IsSupported)
                 {
-                    foreach (var entry in manifest.Textures)
+                    // The index is a file on disk like any other: the same test applies to it.
+                    foreach (var entry in manifest.Textures.Where(IsSafe))
                     {
                         index[entry.Path] = entry;
                     }
 
-                    foreach (var dictionary in manifest.Dictionaries ?? [])
+                    foreach (var dictionary in (manifest.Dictionaries ?? []).Where(d => GamePath.IsSafeName(d.Name)))
                     {
                         dictionaries[dictionary.Name] = dictionary;
                     }

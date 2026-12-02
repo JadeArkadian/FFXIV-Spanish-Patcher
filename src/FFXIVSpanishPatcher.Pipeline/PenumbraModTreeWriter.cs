@@ -108,11 +108,7 @@ internal sealed class PenumbraModTreeWriter
 
     private static void ValidateGamePath(string gamePath)
     {
-        if (string.IsNullOrWhiteSpace(gamePath)
-            || gamePath.StartsWith("/", StringComparison.Ordinal)
-            || gamePath.Contains(':', StringComparison.Ordinal)
-            || gamePath.Contains('\\', StringComparison.Ordinal)
-            || gamePath.Split('/').Any(segment => segment is "." or ".." or ""))
+        if (!GamePath.IsSafe(gamePath))
         {
             throw new InvalidDataException($"unsafe game path: {gamePath}");
         }

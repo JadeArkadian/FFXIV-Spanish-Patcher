@@ -68,6 +68,37 @@ public sealed class TextureCacheTests : IDisposable
         Assert.Empty(cache.Entries());
     }
 
+    [Theory]
+    [InlineData("../outside.tex")]
+    [InlineData("ui/../../outside.tex")]
+    [InlineData("/abs/outside.tex")]
+    [InlineData("C:/outside.tex")]
+    [InlineData("ui\\outside.tex")]
+    public void Store_APathThatLeavesTheCacheIsRefusedAndNeverAskedFor(string path)
+    {
+        var (entry, bytes) = Texture(path, "x");
+        var cache = new TextureCache(directory);
+
+        Assert.False(cache.Store(entry, bytes));
+        Assert.Empty(cache.Diff(Manifest(entry)).ToDownload);
+        Assert.False(Directory.Exists(directory));      // nothing was written, inside or outside
+    }
+
+    [Theory]
+    [InlineData("../evil")]
+    [InlineData("a/b")]
+    public void StoreDictionary_ANameThatIsNotOneSafeSegmentIsRefused(string name)
+    {
+        var bytes = "d"u8.ToArray();
+        var dictionary = new TextureDictionaryEntry(name, Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes)), bytes.Length);
+        var cache = new TextureCache(directory);
+        var (texture, _) = Texture("ui/a.tex", "a");
+
+        Assert.False(cache.StoreDictionary(dictionary, bytes));
+        Assert.Empty(cache.Diff(new TextureManifest(TextureManifest.CurrentSchema, [texture with { Dictionary = name }], [dictionary])).ToDownload);
+        Assert.False(Directory.Exists(directory));
+    }
+
     [Fact]
     public void Diff_AFileDeletedBehindTheCachesBackIsFetchedAgain()
     {
