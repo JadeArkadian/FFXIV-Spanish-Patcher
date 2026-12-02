@@ -977,7 +977,8 @@ public sealed class PatchPipeline
 
         var cache = new TextureCache(request.TextureCachePath);
         var omitted = 0;
-        var dictionaries = new Dictionary<string, byte[]?>(StringComparer.Ordinal);
+        // One decompressor per dictionary: loading a dictionary costs more than reading a texture with it.
+        var decompressors = new Dictionary<string, ZstdSharp.Decompressor>(StringComparer.Ordinal);
         foreach (var entry in cache.Entries().OrderBy(entry => entry.Path, StringComparer.Ordinal))
         {
             var vanilla = backend.ReadGameFile(entry.Path);
@@ -991,18 +992,29 @@ public sealed class PatchPipeline
             try
             {
                 var key = entry.Dictionary ?? string.Empty;
-                if (!dictionaries.TryGetValue(key, out var dictionary))
+                if (!decompressors.TryGetValue(key, out var decompressor))
                 {
-                    dictionaries[key] = dictionary = cache.ReadDictionary(entry);
+                    decompressor = new ZstdSharp.Decompressor();
+                    if (cache.ReadDictionary(entry) is { } dictionary)
+                    {
+                        decompressor.LoadDictionary(dictionary);
+                    }
+
+                    decompressors[key] = decompressor;
                 }
 
-                writer.AddTexture(entry.Path, TextureCodec.Decompress(File.ReadAllBytes(cache.FilePath(entry.Path)), dictionary));
+                writer.AddTexture(entry.Path, decompressor.Unwrap(File.ReadAllBytes(cache.FilePath(entry.Path))).ToArray());
             }
             catch (Exception error) when (error is ZstdSharp.ZstdException or IOException)
             {
                 omitted++;
                 report(PipelineComponent.Patcher, $"Textura omitida: no se pudo leer de la caché ({entry.Path})", PipelineLevel.Warning, null);
             }
+        }
+
+        foreach (var decompressor in decompressors.Values)
+        {
+            decompressor.Dispose();
         }
 
         report(
