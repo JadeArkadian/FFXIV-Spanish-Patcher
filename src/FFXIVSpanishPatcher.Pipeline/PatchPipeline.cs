@@ -979,42 +979,47 @@ public sealed class PatchPipeline
         var omitted = 0;
         // One decompressor per dictionary: loading a dictionary costs more than reading a texture with it.
         var decompressors = new Dictionary<string, ZstdSharp.Decompressor>(StringComparer.Ordinal);
-        foreach (var entry in cache.Entries().OrderBy(entry => entry.Path, StringComparer.Ordinal))
+        try
         {
-            var vanilla = backend.ReadGameFile(entry.Path);
-            if (vanilla is null || Convert.ToHexStringLower(SHA256.HashData(vanilla)) != entry.VanillaSha256)
+            foreach (var entry in cache.Entries().OrderBy(entry => entry.Path, StringComparer.Ordinal))
             {
-                omitted++;
-                report(PipelineComponent.Patcher, $"Textura omitida: el juego ya no trae la original esperada ({entry.Path})", PipelineLevel.Warning, null);
-                continue;
-            }
-
-            try
-            {
-                var key = entry.Dictionary ?? string.Empty;
-                if (!decompressors.TryGetValue(key, out var decompressor))
+                var vanilla = backend.ReadGameFile(entry.Path);
+                if (vanilla is null || Convert.ToHexStringLower(SHA256.HashData(vanilla)) != entry.VanillaSha256)
                 {
-                    decompressor = new ZstdSharp.Decompressor();
-                    if (cache.ReadDictionary(entry) is { } dictionary)
-                    {
-                        decompressor.LoadDictionary(dictionary);
-                    }
-
-                    decompressors[key] = decompressor;
+                    omitted++;
+                    report(PipelineComponent.Patcher, $"Textura omitida: el juego ya no trae la original esperada ({entry.Path})", PipelineLevel.Warning, null);
+                    continue;
                 }
 
-                writer.AddTexture(entry.Path, decompressor.Unwrap(File.ReadAllBytes(cache.FilePath(entry.Path))).ToArray());
-            }
-            catch (Exception error) when (error is ZstdSharp.ZstdException or IOException)
-            {
-                omitted++;
-                report(PipelineComponent.Patcher, $"Textura omitida: no se pudo leer de la caché ({entry.Path})", PipelineLevel.Warning, null);
+                try
+                {
+                    var key = entry.Dictionary ?? string.Empty;
+                    if (!decompressors.TryGetValue(key, out var decompressor))
+                    {
+                        decompressor = new ZstdSharp.Decompressor();
+                        if (cache.ReadDictionary(entry) is { } dictionary)
+                        {
+                            decompressor.LoadDictionary(dictionary);
+                        }
+
+                        decompressors[key] = decompressor;
+                    }
+
+                    writer.AddTexture(entry.Path, decompressor.Unwrap(File.ReadAllBytes(cache.FilePath(entry.Path))).ToArray());
+                }
+                catch (Exception error) when (error is ZstdSharp.ZstdException or IOException)
+                {
+                    omitted++;
+                    report(PipelineComponent.Patcher, $"Textura omitida: no se pudo leer de la caché ({entry.Path})", PipelineLevel.Warning, null);
+                }
             }
         }
-
-        foreach (var decompressor in decompressors.Values)
+        finally
         {
-            decompressor.Dispose();
+            foreach (var decompressor in decompressors.Values)
+            {
+                decompressor.Dispose();
+            }
         }
 
         report(
