@@ -167,7 +167,7 @@ Una tarea = un commit, con su id en el asunto.
 | T-P8 | Patcher: sección «Texturas» (casilla, progreso, tamaño, purga, bloqueo de «Generar») | **Hecho.** Casilla apagada por defecto y sin persistir entre arranques; URL del repo de datos derivada del propietario de `RepositorySlug`. Falta probar contra el repo publicado |
 | T-P9 | Plugin: sección equivalente, huella separada, sincronía con Penumbra, descarga al regenerar | **Hecho, probado en el juego.** Marcar la casilla solo consulta el manifiesto y muestra el tamaño pendiente; un cambio solo de texturas nunca arranca una regeneración automática (`TexturesPending`). Las texturas se descargan como primer paso de la regeneración (nunca en la carga temprana, que retiene el juego). `TextureSetId` en la huella. Tarjeta propia «Descarga de texturas»; casilla «Texturas» entre las categorías, visible solo si el mod instalado las lleva, sincronizada con la opción de Penumbra. Sin hacer: no reescribir texturas cuando solo cambia el texto |
 | T-P10 | Docs: `DESIGN.md`, `AGENTS.md`, ambos FAQ, `PLUGIN.md`, `NOTICE.md`, `CHANGELOG.md` | **Hecho.** Pendiente de revisión humana del texto legal de `NOTICE.md` |
-| T-P11 | Prueba de extremo a extremo en juego con el lote T-S4, en ambas resoluciones de interfaz | Lista de comprobación pasada |
+| T-P11 | Prueba de extremo a extremo en juego con el lote T-S4, en ambas resoluciones de interfaz | **Parte automática hecha; falta la del juego.** Ver «Prueba T-P11» |
 | T-P12 | Diccionarios zstd compartidos por estilo (manifiesto esquema 2) | **Hecho.** Lote de prueba: 52,4 → 39,8 MiB (−24 %), un fichero por textura. Sin ver en el juego |
 
 Orden: T-P1 primero (puede cambiar T-S3 y T-P2). Después T-S1..S3 y T-D1 en paralelo con
@@ -192,3 +192,51 @@ T-P2..P4; luego T-P5..P7; luego T-P8 y T-P9; T-S4 en cuanto exista T-P2; cierre 
 - Selección de texturas por categoría o expansión: una sola casilla.
 - Conversión de `.psd` en la máquina del usuario.
 - Caché compartida entre patcher y plugin.
+
+## Prueba T-P11
+
+### Parte automática (hecha, 2026-12-02)
+
+Repositorio de texturas local servido por HTTP, descargador y pipeline reales, instalación real
+del juego (2026.11.25.0000.0000):
+
+- Descarga: 682 texturas y 1 diccionario, 39,8 MiB, en 1,2 s. Segunda pasada: solo el manifiesto.
+- Mod generado con sus dos grupos: «Categorías de traducción» (10 opciones) y «Texturas» (1).
+- Las 682 texturas del mod (341 de alta, 341 de baja) comprobadas una a una contra la original del
+  juego: formato BC7, mismas dimensiones y mipmaps, tamaño exacto. 0 omitidas.
+- El `.pmp` pesa 94 MiB; las texturas ocupan 216 MiB ya descomprimidas.
+
+No cubre nada de lo que solo se ve jugando.
+
+### Parte en el juego (pendiente)
+
+Antes: plugin recompilado desde esta rama y `FFXIV-Spanish-Textures` subido a GitHub.
+
+Plugin:
+
+- [ ] Con la casilla sin marcar no aparece «Texturas» entre las categorías y no se descarga nada.
+- [ ] Al marcarla se muestra «Descarga pendiente: N texturas (X MB)» y no arranca ninguna
+      regeneración ni descarga.
+- [ ] «Regenerar traducción» descarga y luego genera; el progreso se ve en la tarjeta de estado.
+- [ ] Tras regenerar aparece la casilla «Texturas» entre las categorías, marcada.
+- [ ] Una segunda regeneración no descarga nada.
+- [ ] Desmarcar «Texturas» en las categorías devuelve los rótulos originales; marcarla los trae de
+      vuelta. Cambiarla en Penumbra mueve la casilla del plugin.
+- [ ] «Vaciar caché de texturas» desmarca la opción y el botón desaparece.
+
+Rótulos, con la interfaz en resolución alta y repetido en resolución estándar:
+
+- [ ] Zona con nombre traducido: «Nueva Gridania».
+- [ ] Zona con nombre invariable: «Kugane» o «Sastasha».
+- [ ] Duty de nombre largo (estrechado): alguno de los 51 marcados `squeeze` en
+      `banner-text.tsv`.
+- [ ] Duty de cuerpo reducido: alguno de los 26 marcados `small`.
+- [ ] W y G con la forma del juego; A con rombo; cifras de estilo antiguo.
+- [ ] Sin borde, halo cortado ni recuadro alrededor del rótulo.
+- [ ] En resolución estándar el texto pequeño sigue siendo legible (riesgo R7).
+
+Patcher:
+
+- [ ] Con la casilla marcada, «Crear traducción para Penumbra» descarga y genera; el `.pmp`
+      importado en Penumbra muestra la opción «Texturas traducidas».
+- [ ] Sin conexión, la generación falla con un mensaje claro y no produce un mod sin texturas.
