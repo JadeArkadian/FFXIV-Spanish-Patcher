@@ -60,12 +60,20 @@ public static class TextureExporter
                     }
 
                     // Same picture, other dictionary: repack what is published instead of encoding it again.
-                    byte[] tex;
+                    byte[]? tex = null;
                     if (upToDate)
                     {
-                        tex = TextureCodec.Decompress(File.ReadAllBytes(file), dictionaries.Content(entry!.Dictionary));
+                        try
+                        {
+                            tex = TextureCodec.Decompress(File.ReadAllBytes(file), dictionaries.Content(entry!.Dictionary));
+                        }
+                        catch (ZstdSharp.ZstdException)
+                        {
+                            // An interrupted run left a file the manifest no longer describes: encode it again.
+                        }
                     }
-                    else
+
+                    if (tex is null)
                     {
                         image ??= PsdComposite.Read(source);
                         tex = TexFile.Build(i == 0 ? image : image.Halve(), vanilla[i], targets[i]);

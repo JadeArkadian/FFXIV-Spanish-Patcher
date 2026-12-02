@@ -345,6 +345,27 @@ public class TextureBuilderTests
     }
 
     [Fact]
+    public void Export_AFileTheManifestNoLongerDescribesIsEncodedAgain()
+    {
+        using var fixture = new ExportFixture();
+        Directory.CreateDirectory(fixture.Out);
+        fixture.Run();
+        var expected = TextureCodec.Decompress(File.ReadAllBytes(fixture.Published(ExportFixture.Hr)), null);
+        // What an interrupted repack leaves behind: the manifest says "no dictionary", the group now
+        // has one, and the file on disk reads with neither.
+        File.WriteAllText(Path.Combine(fixture.Out, "dictionaries.json"), """[{ "name": "duty-1", "prefixes": ["ui/icon/124000/"] }]""");
+        File.WriteAllBytes(fixture.Published(ExportFixture.Hr), [1, 2, 3, 4]);
+        // The dictionary is built from the low-resolution twin alone; the broken file is skipped there too.
+
+        fixture.Run();
+
+        var manifest = fixture.Manifest();
+        var entry = manifest.Textures.Single(t => t.Path == ExportFixture.Hr);
+        var dictionary = TextureCodec.Decompress(File.ReadAllBytes(Path.Combine(fixture.Out, "dict", "duty-1.zst")), null);
+        Assert.Equal(expected, TextureCodec.Decompress(File.ReadAllBytes(fixture.Published(ExportFixture.Hr)), entry.Dictionary is null ? null : dictionary));
+    }
+
+    [Fact]
     public void Export_ADictionaryIsBuiltFromWhatIsPublishedAndNeverRebuilt()
     {
         using var fixture = new ExportFixture();

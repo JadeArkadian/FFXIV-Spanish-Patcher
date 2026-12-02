@@ -106,7 +106,16 @@ public sealed class TextureDictionaries : IDisposable
             for (var i = 0; i < take; i++)
             {
                 var texture = list[(int)((long)i * list.Count / take)];
-                var tex = TextureCodec.Decompress(File.ReadAllBytes(FileOf(outDir, texture)), set.Content(texture.Dictionary));
+                byte[] tex;
+                try
+                {
+                    tex = TextureCodec.Decompress(File.ReadAllBytes(FileOf(outDir, texture)), set.Content(texture.Dictionary));
+                }
+                catch (ZstdSharp.ZstdException)
+                {
+                    continue;       // a file an interrupted run left unreadable is no sample; the export encodes it again
+                }
+
                 if (content.Length + tex.Length > TextureCodec.MaxDictionaryBytes)
                 {
                     break;
