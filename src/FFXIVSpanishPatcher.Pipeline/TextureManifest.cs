@@ -35,8 +35,11 @@ public sealed record TextureManifest(int Schema, IReadOnlyList<TextureManifestEn
 
     public static TextureManifest Empty { get; } = new(CurrentSchema, []);
 
-    /// <summary>True when this code understands the manifest; otherwise textures must be left out.</summary>
-    public bool IsSupported => Schema == CurrentSchema;
+    /// <summary>
+    /// True when this code understands the manifest; otherwise textures must be left out. Schema 1
+    /// is schema 2 without dictionaries, so it is still read.
+    /// </summary>
+    public bool IsSupported => Schema is >= 1 and <= CurrentSchema;
 
     public static TextureManifest Parse(string json) =>
         JsonSerializer.Deserialize(json, TextureManifestJsonContext.Default.TextureManifest)

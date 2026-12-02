@@ -332,6 +332,15 @@ public class TextureBuilderTests
         Assert.False(TextureManifest.Parse("""{"schema": 99, "textures": []}""").IsSupported);
 
     [Fact]
+    public void Manifest_TheSchemaBeforeDictionariesIsStillRead()
+    {
+        var manifest = TextureManifest.Parse("""{"schema": 1, "textures": [{"path": "ui/a.tex", "sha256": "x", "size": 1, "vanillaSha256": "v", "sourceSha256": "s"}]}""");
+
+        Assert.True(manifest.IsSupported);
+        Assert.Null(Assert.Single(manifest.Textures).Dictionary);
+    }
+
+    [Fact]
     public void Codec_ADictionaryRoundTripsAndIsNeededToReadBack()
     {
         var dictionary = Enumerable.Range(0, 4096).Select(i => (byte)(i * 31)).ToArray();
