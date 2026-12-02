@@ -468,7 +468,7 @@ public partial class MainViewModel : ObservableObject
         {
             bytes = _textures.CacheBytes();
         }
-        catch (IOException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             bytes = 0;
         }
@@ -487,7 +487,7 @@ public partial class MainViewModel : ObservableObject
             _textures.Purge();
             Console.Add(Info("Caché de texturas vaciada."));
         }
-        catch (IOException exception)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             Console.Add(Error($"No se pudo vaciar la caché de texturas: {exception.Message}"));
         }
