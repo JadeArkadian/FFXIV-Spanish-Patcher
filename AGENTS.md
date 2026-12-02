@@ -181,6 +181,11 @@ de baja resolucion. Publicar es commitear y pushear ese repo; no hay release ni 
 el formato del manifiesto exige subir `TextureManifest.CurrentSchema`: los clientes rechazan un
 esquema mas nuevo que el suyo.
 
+Diccionarios zstd compartidos: `dictionaries.json` en el repo de datos agrupa rutas por estilo; el
+exportador crea `dict/<nombre>.zst` la primera vez y despues no lo regenera. No borrar ni rehacer
+un diccionario publicado: obliga a todos los clientes a descargar de nuevo su grupo entero. Estilo
+nuevo = entrada nueva con nombre nuevo.
+
 ## Pipeline
 
 `PatchPipeline.Run`:

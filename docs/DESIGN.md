@@ -138,16 +138,29 @@ FFXIV-Spanish  data/textures/psd/<ruta del juego>.psd
   → TextureBuilder export   lee el composite, toma dimensiones de la textura original del juego,
                             codifica BC7 con mipmaps, deriva la gemela de baja resolución
   → FFXIV-Spanish-Textures  manifest.json + tex/<ruta del juego>.zst (zstd por fichero)
+                            + dict/<nombre>.zst (diccionario compartido por estilo)
   → TextureDownloader       solo lo que falta o ha cambiado; reanudable
   → TextureCache            carpeta local con su índice
   → PatchPipeline           copia las texturas al árbol v4
 ```
 
-`manifest.json` (esquema 1) lista por textura su ruta de juego, SHA-256 y tamaño del fichero
-comprimido, y el SHA-256 de la textura original contra la que se hizo. Un esquema más nuevo que el
+`manifest.json` (esquema 2) lista por textura su ruta de juego, SHA-256 y tamaño del fichero
+comprimido, el SHA-256 de la textura original contra la que se hizo y, si lo usa, el nombre de su
+diccionario. Un esquema más nuevo que el
 conocido se rechaza entero. `TextureDownloader` compara el manifiesto con la caché, descarga en
 paralelo (8 a la vez en el patcher, 4 en el plugin) verificando cada hash, y borra de la caché lo
 que ya no se publica.
+
+Un diccionario son unas decenas de texturas ya publicadas de un mismo estilo, concatenadas. El
+resto del grupo se comprime contra él: cada textura sigue siendo un fichero, la descarga por
+diferencias no cambia y el lote ocupa en torno a un 24 % menos (medido: 52,4 → 39,8 MiB con 682
+ficheros, diccionario incluido). `dictionaries.json`, en el repositorio de datos, dice qué prefijos
+de ruta comparten diccionario; el exportador lo construye la primera vez a partir de lo publicado y
+**no lo vuelve a generar nunca**. Lo que el juego añada o cambie después no lo invalida: una
+textura rehecha se recomprime contra el mismo diccionario, un estilo nuevo recibe otro con otro
+nombre y una textura suelta se publica sin ninguno. El cliente baja primero los diccionarios que
+le faltan, los verifica igual que una textura y borra los que nada en la caché usa ya. La ventana
+de compresión es de 32 MiB (`TextureCodec.WindowLog`), así que un diccionario no pasa de 24 MiB.
 
 `PatchRequest.TextureCachePath` activa la inclusión. Por cada textura cacheada, el pipeline lee la
 original del juego con `IPatchBackend.ReadGameFile` y compara su hash con el del manifiesto: si un

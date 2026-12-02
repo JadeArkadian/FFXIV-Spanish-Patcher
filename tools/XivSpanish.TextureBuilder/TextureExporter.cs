@@ -20,12 +20,13 @@ public static class TextureExporter
     {
         var manifestPath = Path.Combine(outDir, "manifest.json");
         var previous = File.Exists(manifestPath) ? TextureManifest.Parse(File.ReadAllText(manifestPath)) : TextureManifest.Empty;
-        if (!previous.IsSupported)
+        if (previous.Schema > TextureManifest.CurrentSchema)
         {
             throw new InvalidDataException($"{manifestPath} has schema {previous.Schema}; this tool writes schema {TextureManifest.CurrentSchema}.");
         }
 
         var known = previous.Textures.ToDictionary(t => t.Path, StringComparer.Ordinal);
+        using var dictionaries = TextureDictionaries.Load(outDir, previous, log);
         var current = new Dictionary<string, TextureManifestEntry>(StringComparer.Ordinal);
         int exported = 0, unchanged = 0, failed = 0;
 
@@ -48,19 +49,32 @@ public static class TextureExporter
                 {
                     var vanillaHash = Hash(vanilla[i]);
                     var file = Path.Combine(outDir, "tex", targets[i] + ".zst");
-                    if (known.TryGetValue(targets[i], out var entry) && entry.SourceSha256 == sourceHash
-                        && entry.VanillaSha256 == vanillaHash && File.Exists(file))
+                    var dictionary = dictionaries.NameFor(targets[i]);
+                    var upToDate = known.TryGetValue(targets[i], out var entry) && entry.SourceSha256 == sourceHash
+                        && entry.VanillaSha256 == vanillaHash && File.Exists(file);
+                    if (upToDate && entry!.Dictionary == dictionary)
                     {
                         current[targets[i]] = entry;
                         unchanged++;
                         continue;
                     }
 
-                    image ??= PsdComposite.Read(source);
-                    var packed = TexFile.Compress(TexFile.Build(i == 0 ? image : image.Halve(), vanilla[i], targets[i]));
+                    // Same picture, other dictionary: repack what is published instead of encoding it again.
+                    byte[] tex;
+                    if (upToDate)
+                    {
+                        tex = TextureCodec.Decompress(File.ReadAllBytes(file), dictionaries.Content(entry!.Dictionary));
+                    }
+                    else
+                    {
+                        image ??= PsdComposite.Read(source);
+                        tex = TexFile.Build(i == 0 ? image : image.Halve(), vanilla[i], targets[i]);
+                    }
+
+                    var packed = dictionaries.Compress(tex, dictionary);
                     Directory.CreateDirectory(Path.GetDirectoryName(file)!);
                     File.WriteAllBytes(file, packed);
-                    current[targets[i]] = new TextureManifestEntry(targets[i], Hash(packed), packed.Length, vanillaHash, sourceHash);
+                    current[targets[i]] = new TextureManifestEntry(targets[i], Hash(packed), packed.Length, vanillaHash, sourceHash, dictionary);
                     exported++;
                 }
             }
@@ -94,7 +108,10 @@ public static class TextureExporter
             }
         }
 
-        var json = new TextureManifest(TextureManifest.CurrentSchema, [.. current.Values]).ToJson();
+        var json = new TextureManifest(
+            TextureManifest.CurrentSchema,
+            [.. current.Values],
+            dictionaries.Used(current.Values)).ToJson();
         if (!File.Exists(manifestPath) || File.ReadAllText(manifestPath) != json)
         {
             Directory.CreateDirectory(outDir);

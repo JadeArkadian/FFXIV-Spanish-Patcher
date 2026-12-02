@@ -168,6 +168,7 @@ Una tarea = un commit, con su id en el asunto.
 | T-P9 | Plugin: sección equivalente, huella separada, sincronía con Penumbra, descarga al regenerar | **Hecho, probado en el juego.** Marcar la casilla solo consulta el manifiesto y muestra el tamaño pendiente; un cambio solo de texturas nunca arranca una regeneración automática (`TexturesPending`). Las texturas se descargan como primer paso de la regeneración (nunca en la carga temprana, que retiene el juego). `TextureSetId` en la huella. Tarjeta propia «Descarga de texturas»; casilla «Texturas» entre las categorías, visible solo si el mod instalado las lleva, sincronizada con la opción de Penumbra. Sin hacer: no reescribir texturas cuando solo cambia el texto |
 | T-P10 | Docs: `DESIGN.md`, `AGENTS.md`, ambos FAQ, `PLUGIN.md`, `NOTICE.md`, `CHANGELOG.md` | **Hecho.** Pendiente de revisión humana del texto legal de `NOTICE.md` |
 | T-P11 | Prueba de extremo a extremo en juego con el lote T-S4, en ambas resoluciones de interfaz | Lista de comprobación pasada |
+| T-P12 | Diccionarios zstd compartidos por estilo (manifiesto esquema 2) | **Hecho.** Lote de prueba: 52,4 → 39,8 MiB (−24 %), un fichero por textura. Sin ver en el juego |
 
 Orden: T-P1 primero (puede cambiar T-S3 y T-P2). Después T-S1..S3 y T-D1 en paralelo con
 T-P2..P4; luego T-P5..P7; luego T-P8 y T-P9; T-S4 en cuanto exista T-P2; cierre con T-P10 y T-P11.

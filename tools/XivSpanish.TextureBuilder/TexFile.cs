@@ -52,10 +52,6 @@ public static class TexFile
         return tex;
     }
 
-    /// <summary>Zstandard level 19: slow to write, as fast as any level to read back.</summary>
-    public static byte[] Compress(byte[] tex)
-    {
-        using var compressor = new Compressor(19);
-        return compressor.Wrap(tex).ToArray();
-    }
+    /// <summary>Zstandard without a dictionary.</summary>
+    public static byte[] Compress(byte[] tex) => FFXIVSpanishPatcher.Pipeline.TextureCodec.Compress(tex, null);
 }

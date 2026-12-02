@@ -95,6 +95,23 @@ public sealed class TextureDownloader(
         cache.Remove(delta.ToDelete);
         int done = 0, failed = 0;
         long bytesDone = 0;
+
+        // Dictionaries first: a texture compressed against one is useless without it.
+        var unavailable = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var dictionary in delta.Dictionaries)
+        {
+            var bytes = await GetAsync("dict/" + dictionary.Name + ".zst", cancellation).ConfigureAwait(false);
+            if (bytes is null || !cache.StoreDictionary(dictionary, bytes))
+            {
+                unavailable.Add(dictionary.Name);
+            }
+            else
+            {
+                bytesDone += dictionary.Size;
+            }
+        }
+
+        cache.Flush();
         progress?.Report(new TextureDownloadProgress(0, delta.ToDownload.Count, 0, delta.DownloadBytes));
         const int FlushEvery = 128;
         try
@@ -104,7 +121,9 @@ public sealed class TextureDownloader(
             new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, parallelism), CancellationToken = cancellation },
             async (entry, token) =>
             {
-                var bytes = await GetAsync("tex/" + entry.Path + ".zst", token).ConfigureAwait(false);
+                var bytes = entry.Dictionary is not null && unavailable.Contains(entry.Dictionary)
+                    ? null
+                    : await GetAsync("tex/" + entry.Path + ".zst", token).ConfigureAwait(false);
                 lock (storeGate)
                 {
                     if (bytes is not null && cache.Store(entry, bytes))

@@ -977,7 +977,7 @@ public sealed class PatchPipeline
 
         var cache = new TextureCache(request.TextureCachePath);
         var omitted = 0;
-        using var decompressor = new ZstdSharp.Decompressor();
+        var dictionaries = new Dictionary<string, byte[]?>(StringComparer.Ordinal);
         foreach (var entry in cache.Entries().OrderBy(entry => entry.Path, StringComparer.Ordinal))
         {
             var vanilla = backend.ReadGameFile(entry.Path);
@@ -990,7 +990,13 @@ public sealed class PatchPipeline
 
             try
             {
-                writer.AddTexture(entry.Path, decompressor.Unwrap(File.ReadAllBytes(cache.FilePath(entry.Path))).ToArray());
+                var key = entry.Dictionary ?? string.Empty;
+                if (!dictionaries.TryGetValue(key, out var dictionary))
+                {
+                    dictionaries[key] = dictionary = cache.ReadDictionary(entry);
+                }
+
+                writer.AddTexture(entry.Path, TextureCodec.Decompress(File.ReadAllBytes(cache.FilePath(entry.Path)), dictionary));
             }
             catch (Exception error) when (error is ZstdSharp.ZstdException or IOException)
             {

@@ -329,7 +329,54 @@ public class TextureBuilderTests
 
     [Fact]
     public void Manifest_UnknownSchemaIsNotSupported() =>
-        Assert.False(TextureManifest.Parse("""{"schema": 2, "textures": []}""").IsSupported);
+        Assert.False(TextureManifest.Parse("""{"schema": 99, "textures": []}""").IsSupported);
+
+    [Fact]
+    public void Codec_ADictionaryRoundTripsAndIsNeededToReadBack()
+    {
+        var dictionary = Enumerable.Range(0, 4096).Select(i => (byte)(i * 31)).ToArray();
+        var tex = dictionary[100..900];
+
+        var packed = TextureCodec.Compress(tex, dictionary);
+
+        Assert.Equal(tex, TextureCodec.Decompress(packed, dictionary));
+        Assert.True(packed.Length < TextureCodec.Compress(tex, null).Length);       // it found the bytes in the dictionary
+        Assert.ThrowsAny<ZstdException>(() => TextureCodec.Decompress(packed, null));
+    }
+
+    [Fact]
+    public void Export_ADictionaryIsBuiltFromWhatIsPublishedAndNeverRebuilt()
+    {
+        using var fixture = new ExportFixture();
+        Directory.CreateDirectory(fixture.Out);
+        File.WriteAllText(Path.Combine(fixture.Out, "dictionaries.json"), """[{ "name": "duty-1", "prefixes": ["ui/icon/124000/"] }]""");
+        var dictionaryFile = Path.Combine(fixture.Out, "dict", "duty-1.zst");
+
+        // Nothing is published yet, so there is nothing to build the dictionary from.
+        fixture.Run();
+        Assert.All(fixture.Manifest().Textures, t => Assert.Null(t.Dictionary));
+        Assert.False(File.Exists(dictionaryFile));
+        var plain = fixture.Manifest().Textures.ToDictionary(t => t.Path, t => TextureCodec.Decompress(File.ReadAllBytes(fixture.Published(t.Path)), null));
+
+        // The second run builds it and repacks both textures against it, without encoding them again.
+        Assert.Equal(new ExportSummary(Exported: 2, Unchanged: 0, Removed: 0, Failed: 0), fixture.Run());
+        var manifest = fixture.Manifest();
+        var listed = Assert.Single(manifest.Dictionaries!);
+        Assert.Equal("duty-1", listed.Name);
+        var published = File.ReadAllBytes(dictionaryFile);
+        Assert.Equal((long)published.Length, listed.Size);
+        Assert.Equal(Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(published)), listed.Sha256);
+        var dictionary = TextureCodec.Decompress(published, null);
+        foreach (var entry in manifest.Textures)
+        {
+            Assert.Equal("duty-1", entry.Dictionary);
+            Assert.Equal(plain[entry.Path], TextureCodec.Decompress(File.ReadAllBytes(fixture.Published(entry.Path)), dictionary));
+        }
+
+        // From then on it is frozen.
+        Assert.Equal(new ExportSummary(Exported: 0, Unchanged: 2, Removed: 0, Failed: 0), fixture.Run());
+        Assert.Equal(published, File.ReadAllBytes(dictionaryFile));
+    }
 
     private static byte[] SmallPsd(PsdImage image)
     {

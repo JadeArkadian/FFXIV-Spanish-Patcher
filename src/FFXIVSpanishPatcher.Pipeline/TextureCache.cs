@@ -5,11 +5,15 @@ namespace FFXIVSpanishPatcher.Pipeline;
 /// <summary>What the cache needs to match a published manifest.</summary>
 /// <param name="ToDownload">Textures missing from the cache or published with other content.</param>
 /// <param name="ToDelete">Game paths cached but no longer published.</param>
-public sealed record TextureDelta(IReadOnlyList<TextureManifestEntry> ToDownload, IReadOnlyList<string> ToDelete)
+/// <param name="Dictionaries">Dictionaries the textures to download need and the cache lacks.</param>
+public sealed record TextureDelta(
+    IReadOnlyList<TextureManifestEntry> ToDownload,
+    IReadOnlyList<string> ToDelete,
+    IReadOnlyList<TextureDictionaryEntry> Dictionaries)
 {
     public bool IsEmpty => ToDownload.Count == 0 && ToDelete.Count == 0;
 
-    public long DownloadBytes => ToDownload.Sum(t => t.Size);
+    public long DownloadBytes => ToDownload.Sum(t => t.Size) + Dictionaries.Sum(d => d.Size);
 }
 
 /// <summary>
@@ -20,23 +24,55 @@ public sealed record TextureDelta(IReadOnlyList<TextureManifestEntry> ToDownload
 public sealed class TextureCache(string directory)
 {
     private Dictionary<string, TextureManifestEntry>? index;
+    private Dictionary<string, TextureDictionaryEntry> dictionaries = new(StringComparer.Ordinal);
 
     private string ManifestPath => Path.Combine(directory, "manifest.json");
 
     /// <summary>Where a texture's compressed file lives in the cache.</summary>
     public string FilePath(string gamePath) => Path.Combine(directory, "tex", gamePath + ".zst");
 
-    /// <summary>Entries whose files are in the cache.</summary>
-    public IReadOnlyList<TextureManifestEntry> Entries() => [.. Index().Values.Where(t => File.Exists(FilePath(t.Path)))];
+    /// <summary>Where a dictionary's published file lives in the cache.</summary>
+    public string DictionaryPath(string name) => Path.Combine(directory, "dict", name + ".zst");
+
+    /// <summary>Entries whose files are in the cache, together with the dictionary they need.</summary>
+    public IReadOnlyList<TextureManifestEntry> Entries() =>
+        [.. Index().Values.Where(t => File.Exists(FilePath(t.Path)) && (t.Dictionary is null || HasDictionary(t.Dictionary)))];
+
+    /// <summary>
+    /// The dictionary a cached texture was compressed with, decompressed and ready to use; null
+    /// when the texture needs none.
+    /// </summary>
+    public byte[]? ReadDictionary(TextureManifestEntry texture) =>
+        texture.Dictionary is null ? null : TextureCodec.Decompress(File.ReadAllBytes(DictionaryPath(texture.Dictionary)), null);
+
+    private bool HasDictionary(string name) => dictionaries.ContainsKey(name) && File.Exists(DictionaryPath(name));
 
     /// <summary>Compares the cache with what is published now.</summary>
     public TextureDelta Diff(TextureManifest published)
     {
         var cached = Entries().ToDictionary(t => t.Path, StringComparer.Ordinal);
         var wanted = published.Textures.Select(t => t.Path).ToHashSet(StringComparer.Ordinal);
+        TextureManifestEntry[] toDownload =
+            [.. published.Textures.Where(t => !cached.TryGetValue(t.Path, out var have) || have.Sha256 != t.Sha256)];
         return new TextureDelta(
-            [.. published.Textures.Where(t => !cached.TryGetValue(t.Path, out var have) || have.Sha256 != t.Sha256)],
-            [.. cached.Keys.Where(path => !wanted.Contains(path)).Order(StringComparer.Ordinal)]);
+            toDownload,
+            [.. cached.Keys.Where(path => !wanted.Contains(path)).Order(StringComparer.Ordinal)],
+            [.. toDownload.Select(published.DictionaryOf).OfType<TextureDictionaryEntry>().Distinct()
+                .Where(d => !HasDictionary(d.Name) || dictionaries[d.Name].Sha256 != d.Sha256)]);
+    }
+
+    /// <summary>Adds a downloaded dictionary; false, leaving the cache untouched, when the bytes are not the published ones.</summary>
+    public bool StoreDictionary(TextureDictionaryEntry entry, byte[] published)
+    {
+        if (published.LongLength != entry.Size || Convert.ToHexStringLower(SHA256.HashData(published)) != entry.Sha256)
+        {
+            return false;
+        }
+
+        Index();
+        WriteWhole(DictionaryPath(entry.Name), published);
+        dictionaries[entry.Name] = entry;
+        return true;
     }
 
     /// <summary>
@@ -51,13 +87,17 @@ public sealed class TextureCache(string directory)
             return false;
         }
 
-        var target = FilePath(entry.Path);
-        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-        var temporary = target + ".part";
-        File.WriteAllBytes(temporary, compressed);
-        File.Move(temporary, target, overwrite: true);
+        WriteWhole(FilePath(entry.Path), compressed);
         Index()[entry.Path] = entry;
         return true;
+    }
+
+    private static void WriteWhole(string target, byte[] bytes)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+        var temporary = target + ".part";
+        File.WriteAllBytes(temporary, bytes);
+        File.Move(temporary, target, overwrite: true);
     }
 
     /// <summary>Drops textures that are no longer published.</summary>
@@ -67,6 +107,14 @@ public sealed class TextureCache(string directory)
         {
             File.Delete(FilePath(path));
             Index().Remove(path);
+        }
+
+        // A dictionary nothing cached uses any more goes too.
+        var used = Index().Values.Select(t => t.Dictionary).ToHashSet(StringComparer.Ordinal);
+        foreach (var name in dictionaries.Keys.Where(name => !used.Contains(name)).ToList())
+        {
+            File.Delete(DictionaryPath(name));
+            dictionaries.Remove(name);
         }
 
         Flush();
@@ -82,7 +130,7 @@ public sealed class TextureCache(string directory)
 
         Directory.CreateDirectory(directory);
         var temporary = ManifestPath + ".part";
-        File.WriteAllText(temporary, new TextureManifest(TextureManifest.CurrentSchema, [.. index.Values]).ToJson());
+        File.WriteAllText(temporary, new TextureManifest(TextureManifest.CurrentSchema, [.. index.Values], [.. dictionaries.Values]).ToJson());
         File.Move(temporary, ManifestPath, overwrite: true);
     }
 
@@ -90,6 +138,7 @@ public sealed class TextureCache(string directory)
     public void Purge()
     {
         index = [];
+        dictionaries.Clear();
         if (Directory.Exists(directory))
         {
             Directory.Delete(directory, recursive: true);
@@ -97,7 +146,7 @@ public sealed class TextureCache(string directory)
     }
 
     /// <summary>Bytes the cached textures take on disk.</summary>
-    public long SizeBytes() => Entries().Sum(t => t.Size);
+    public long SizeBytes() => Entries().Sum(t => t.Size) + dictionaries.Values.Where(d => File.Exists(DictionaryPath(d.Name))).Sum(d => d.Size);
 
     private Dictionary<string, TextureManifestEntry> Index()
     {
@@ -117,6 +166,11 @@ public sealed class TextureCache(string directory)
                     foreach (var entry in manifest.Textures)
                     {
                         index[entry.Path] = entry;
+                    }
+
+                    foreach (var dictionary in manifest.Dictionaries ?? [])
+                    {
+                        dictionaries[dictionary.Name] = dictionary;
                     }
                 }
             }

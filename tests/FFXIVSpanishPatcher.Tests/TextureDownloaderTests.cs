@@ -172,10 +172,67 @@ public sealed class TextureDownloaderTests : IDisposable
         Assert.Empty(cache.Entries());
     }
 
+    private TextureDictionaryEntry PublishDictionary(string name, string content)
+    {
+        var bytes = System.Text.Encoding.UTF8.GetBytes(content);
+        server.Files["dict/" + name + ".zst"] = bytes;
+        return new TextureDictionaryEntry(name, Convert.ToHexStringLower(SHA256.HashData(bytes)), bytes.Length);
+    }
+
+    private void PublishManifest(TextureDictionaryEntry dictionary, params TextureManifestEntry[] entries) =>
+        server.Files["manifest.json"] = System.Text.Encoding.UTF8.GetBytes(
+            new TextureManifest(TextureManifest.CurrentSchema, entries, [dictionary]).ToJson());
+
+    [Fact]
+    public async Task Update_FetchesADictionaryOnceAndDropsItWithItsLastTexture()
+    {
+        var dictionary = PublishDictionary("zone-1", "dictionary");
+        var a = server.Publish("ui/a.tex", "a") with { Dictionary = "zone-1" };
+        var b = server.Publish("ui/b.tex", "bb") with { Dictionary = "zone-1" };
+        var plain = server.Publish("ui/c.tex", "ccc");
+        PublishManifest(dictionary, a, plain);
+        var (downloader, cache) = Create();
+
+        Assert.Equal(TextureUpdateStatus.Complete, (await downloader.UpdateAsync(cancellation: TestContext.Current.CancellationToken)).Status);
+        Assert.Equal(2, cache.Entries().Count);
+        Assert.True(File.Exists(cache.DictionaryPath("zone-1")));
+        Assert.Equal(1 + 3 + dictionary.Size, cache.SizeBytes());
+
+        // A second texture of the same style does not fetch the dictionary again.
+        server.Requests.Clear();
+        PublishManifest(dictionary, a, b, plain);
+        await downloader.UpdateAsync(cancellation: TestContext.Current.CancellationToken);
+        Assert.DoesNotContain("dict/zone-1.zst", server.Requests);
+        Assert.Equal(3, new TextureCache(directory).Entries().Count);
+
+        // With no texture left that uses it, the dictionary goes too.
+        server.PublishManifest(plain);
+        await downloader.UpdateAsync(cancellation: TestContext.Current.CancellationToken);
+        Assert.False(File.Exists(cache.DictionaryPath("zone-1")));
+        Assert.Single(cache.Entries());
+    }
+
+    [Fact]
+    public async Task Update_ATextureWhoseDictionaryCannotBeHadIsNotStored()
+    {
+        var dictionary = PublishDictionary("zone-1", "dictionary");
+        server.Files.TryRemove("dict/zone-1.zst", out _);
+        var needs = server.Publish("ui/a.tex", "a") with { Dictionary = "zone-1" };
+        var plain = server.Publish("ui/c.tex", "ccc");
+        PublishManifest(dictionary, needs, plain);
+        var (downloader, cache) = Create();
+
+        var result = await downloader.UpdateAsync(cancellation: TestContext.Current.CancellationToken);
+
+        Assert.Equal(TextureUpdateStatus.Incomplete, result.Status);
+        Assert.Equal(["ui/c.tex"], cache.Entries().Select(t => t.Path));
+        Assert.DoesNotContain("tex/ui/a.tex.zst", server.Requests);
+    }
+
     [Fact]
     public async Task Update_AnUnknownSchemaDownloadsNothing()
     {
-        server.Files["manifest.json"] = """{"schema": 2, "textures": []}"""u8.ToArray();
+        server.Files["manifest.json"] = """{"schema": 99, "textures": []}"""u8.ToArray();
         var (downloader, _) = Create();
 
         var result = await downloader.UpdateAsync(cancellation: TestContext.Current.CancellationToken);

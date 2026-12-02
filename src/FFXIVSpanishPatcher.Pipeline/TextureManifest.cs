@@ -9,15 +9,29 @@ namespace FFXIVSpanishPatcher.Pipeline;
 /// <param name="Size">Size in bytes of the published <c>.tex.zst</c> file.</param>
 /// <param name="VanillaSha256">Hash of the game's own texture when this one was exported.</param>
 /// <param name="SourceSha256">Hash of the <c>.psd</c> source; only the exporter reads it.</param>
-public sealed record TextureManifestEntry(string Path, string Sha256, long Size, string VanillaSha256, string SourceSha256);
+/// <param name="Dictionary">Name of the dictionary the file was compressed with; null when it needs none.</param>
+public sealed record TextureManifestEntry(string Path, string Sha256, long Size, string VanillaSha256, string SourceSha256, string? Dictionary = null);
+
+/// <summary>
+/// A shared compression dictionary, published as <c>dict/&lt;name&gt;.zst</c>: textures of one style
+/// compressed against it stay one file each and still come out a quarter smaller. A dictionary
+/// never changes once published; a new style gets a new one, and a texture may use none.
+/// </summary>
+/// <param name="Sha256">Hash of the published file (lower-case hex).</param>
+/// <param name="Size">Size in bytes of the published file.</param>
+public sealed record TextureDictionaryEntry(string Name, string Sha256, long Size);
 
 /// <summary>
 /// The list of textures the distribution repository publishes (<c>manifest.json</c> at its root).
 /// </summary>
-public sealed record TextureManifest(int Schema, IReadOnlyList<TextureManifestEntry> Textures)
+public sealed record TextureManifest(int Schema, IReadOnlyList<TextureManifestEntry> Textures, IReadOnlyList<TextureDictionaryEntry>? Dictionaries = null)
 {
-    /// <summary>The only schema this code reads and writes.</summary>
-    public const int CurrentSchema = 1;
+    /// <summary>The only schema this code reads and writes. 2 added compression dictionaries.</summary>
+    public const int CurrentSchema = 2;
+
+    /// <summary>The dictionary a texture needs, or null when it needs none or the manifest lacks it.</summary>
+    public TextureDictionaryEntry? DictionaryOf(TextureManifestEntry texture) =>
+        texture.Dictionary is null ? null : Dictionaries?.FirstOrDefault(d => d.Name == texture.Dictionary);
 
     public static TextureManifest Empty { get; } = new(CurrentSchema, []);
 
@@ -31,12 +45,19 @@ public sealed record TextureManifest(int Schema, IReadOnlyList<TextureManifestEn
     /// <summary>Stable text form: entries sorted by path, indented, LF, trailing newline.</summary>
     public string ToJson()
     {
-        var sorted = this with { Textures = [.. Textures.OrderBy(t => t.Path, StringComparer.Ordinal)] };
+        var sorted = this with
+        {
+            Textures = [.. Textures.OrderBy(t => t.Path, StringComparer.Ordinal)],
+            Dictionaries = Dictionaries is { Count: > 0 } ? [.. Dictionaries.OrderBy(d => d.Name, StringComparer.Ordinal)] : null,
+        };
         return JsonSerializer.Serialize(sorted, TextureManifestJsonContext.Default.TextureManifest).ReplaceLineEndings("\n") + "\n";
     }
 }
 
-[JsonSourceGenerationOptions(WriteIndented = true, PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
+[JsonSourceGenerationOptions(
+    WriteIndented = true,
+    PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(TextureManifest))]
 internal sealed partial class TextureManifestJsonContext : JsonSerializerContext
 {

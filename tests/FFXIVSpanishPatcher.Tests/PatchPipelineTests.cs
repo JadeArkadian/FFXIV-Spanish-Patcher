@@ -807,21 +807,48 @@ public sealed class PatchPipelineTests : IDisposable
     private const string TexturePath = "ui/icon/124000/en/124308_hr1.tex";
 
     /// <summary>A texture cache holding one translated texture made for <paramref name="vanilla"/>.</summary>
-    private string CacheWithOneTexture(byte[] translated, byte[] vanilla)
+    private string CacheWithOneTexture(byte[] translated, byte[] vanilla, byte[]? dictionary = null)
     {
         var directory = Path.Combine(_temp, "texture-cache");
-        using var compressor = new ZstdSharp.Compressor();
-        var packed = compressor.Wrap(translated).ToArray();
+        var packed = TextureCodec.Compress(translated, dictionary);
         var entry = new TextureManifestEntry(
             TexturePath,
             Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(packed)),
             packed.Length,
             Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(vanilla)),
-            "source");
+            "source",
+            dictionary is null ? null : "style-1");
         var cache = new TextureCache(directory);
+        if (dictionary is not null)
+        {
+            var published = TextureCodec.Compress(dictionary, null);
+            Assert.True(cache.StoreDictionary(
+                new TextureDictionaryEntry("style-1", Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(published)), published.Length),
+                published));
+        }
+
         Assert.True(cache.Store(entry, packed));
         cache.Flush();
         return directory;
+    }
+
+    [Fact]
+    public void Run_ATextureCompressedWithADictionary_IsReadBackWithIt()
+    {
+        byte[] vanilla = [1, 2, 3];
+        var dictionary = Enumerable.Range(0, 2048).Select(i => (byte)(i * 7)).ToArray();
+        var translated = dictionary[300..700];
+        var backend = new FakePatchBackendFactory(BuildSource(), new Dictionary<string, byte[]> { [TexturePath] = vanilla });
+        var pipeline = new PatchPipeline(new ListTranslationSource(ApprovedManifest()), backend);
+
+        var result = pipeline.Run(
+            Request() with { TextureCachePath = CacheWithOneTexture(translated, vanilla, dictionary) },
+            new SyncProgress<PipelineEvent>(_ => { }),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(PatchOutcome.Ok, result.Outcome);
+        using var archive = ZipFile.OpenRead(result.OutputPath!);
+        Assert.Equal(translated, ReadEntryBytes(archive, "files/textures/" + TexturePath));
     }
 
     [Fact]
