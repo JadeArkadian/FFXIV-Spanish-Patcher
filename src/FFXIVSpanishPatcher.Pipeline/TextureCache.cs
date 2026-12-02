@@ -115,15 +115,28 @@ public sealed class TextureCache(string directory)
             Index().Remove(path);
         }
 
-        // A dictionary nothing cached uses any more goes too.
-        var used = Index().Values.Select(t => t.Dictionary).ToHashSet(StringComparer.Ordinal);
-        foreach (var name in dictionaries.Keys.Where(name => !used.Contains(name)).ToList())
+        Flush();
+    }
+
+    /// <summary>
+    /// Drops the dictionaries no published texture uses. What is published decides, not what is
+    /// cached: a dictionary fetched in a run that then stored no texture is kept for the next one.
+    /// </summary>
+    public void KeepDictionaries(TextureManifest published)
+    {
+        Index();
+        var needed = published.Textures.Select(t => t.Dictionary).ToHashSet(StringComparer.Ordinal);
+        var unused = dictionaries.Keys.Where(name => !needed.Contains(name)).ToList();
+        foreach (var name in unused)
         {
             File.Delete(DictionaryPath(name));
             dictionaries.Remove(name);
         }
 
-        Flush();
+        if (unused.Count > 0)
+        {
+            Flush();
+        }
     }
 
     /// <summary>Writes the index of stored textures to disk.</summary>

@@ -93,6 +93,7 @@ public sealed class TextureDownloader(
     {
         var delta = cache.Diff(manifest);
         cache.Remove(delta.ToDelete);
+        cache.KeepDictionaries(manifest);
         int done = 0, failed = 0;
         long bytesDone = 0;
 

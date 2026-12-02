@@ -213,6 +213,25 @@ public sealed class TextureDownloaderTests : IDisposable
     }
 
     [Fact]
+    public async Task Update_ADictionaryFetchedInARunThatStoredNothingIsNotFetchedAgain()
+    {
+        var dictionary = PublishDictionary("zone-1", "dictionary");
+        var a = server.Publish("ui/a.tex", "a") with { Dictionary = "zone-1" };
+        PublishManifest(dictionary, a);
+        server.Files.TryRemove("tex/ui/a.tex.zst", out var texture);      // the texture cannot be had this time
+        var (downloader, cache) = Create();
+
+        Assert.Equal(TextureUpdateStatus.Incomplete, (await downloader.UpdateAsync(cancellation: TestContext.Current.CancellationToken)).Status);
+        Assert.True(File.Exists(cache.DictionaryPath("zone-1")));
+
+        server.Files["tex/ui/a.tex.zst"] = texture!;
+        server.Requests.Clear();
+        Assert.Equal(TextureUpdateStatus.Complete, (await downloader.UpdateAsync(cancellation: TestContext.Current.CancellationToken)).Status);
+        Assert.DoesNotContain("dict/zone-1.zst", server.Requests);
+        Assert.Single(cache.Entries());
+    }
+
+    [Fact]
     public async Task Update_ATextureWhoseDictionaryCannotBeHadIsNotStored()
     {
         var dictionary = PublishDictionary("zone-1", "dictionary");
