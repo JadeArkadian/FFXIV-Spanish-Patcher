@@ -2,6 +2,14 @@
 
 Resumen de todos los cambios relevantes del proyecto.
 
+## v0.6.4
+
+### Traducción
+
+- Endwalker alcanza el **100 %** en el desglose EXD: **46.996/46.996 líneas traducidas**.
+- Recalculado el avance global del seguimiento: **706.008/827.002 líneas (85,4 %)** y
+  **6.367/7.024 hojas OK (90,6 %)**.
+
 ## v0.6.3
 
 ### Traducción
