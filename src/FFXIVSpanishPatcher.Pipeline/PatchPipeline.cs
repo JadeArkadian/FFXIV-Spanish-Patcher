@@ -581,7 +581,12 @@ public sealed class PatchPipeline
                     raw,
                     layout.FixedDataSize,
                     layout.StringColumnOffsets,
-                    fieldNames);
+                    fieldNames,
+                    out var unreadable);
+                if (unreadable > 0)
+                {
+                    Debug($"{exdPath}: {unreadable} columna(s) con payload ilegible, sin gate ni broadcast", unreadable);
+                }
             }
             catch (InvalidDataException exception)
             {
@@ -750,8 +755,10 @@ public sealed class PatchPipeline
         byte[] raw,
         int fixedDataSize,
         IReadOnlyList<int> stringColumnOffsets,
-        IReadOnlyList<string> fieldNames)
+        IReadOnlyList<string> fieldNames,
+        out int unreadable)
     {
+        unreadable = 0;
         var columns = new List<BroadcastColumn>();
         foreach (var (rowId, ordinal, rawString) in ExdRowReader.ReadRawStrings(raw, fixedDataSize, stringColumnOffsets))
         {
@@ -775,6 +782,7 @@ public sealed class PatchPipeline
                 {
                     // A payload the tree parser cannot read takes no part in the gate or the
                     // broadcast, rather than failing the whole run.
+                    unreadable++;
                     continue;
                 }
             }
@@ -912,6 +920,9 @@ public sealed class PatchPipeline
                 _rows[rowId] = list;
             }
 
+            // shortcut: the first of two entries for one row, field and source wins even when the
+            // gate later rejects it, which loses the second; keep both until the gate has run if
+            // the corpus ever lists a row twice (today it never does).
             var existing = list.FirstOrDefault(item =>
                 item.Fingerprint == replacement.Fingerprint
                 && string.Equals(item.Field, replacement.Field, StringComparison.Ordinal));

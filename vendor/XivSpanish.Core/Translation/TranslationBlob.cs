@@ -11,6 +11,10 @@ namespace XivSpanish.Translation;
 /// </summary>
 public static class TranslationBlob
 {
+    // Far above any corpus (the game holds about 1.5 million strings): it only stops a damaged
+    // header from reserving gigabytes before the read fails.
+    private const int MaxRows = 16_000_000;
+
     private static ReadOnlySpan<byte> Magic => "XSB2"u8;
 
     public static void Write(Stream output, IReadOnlyList<TranslationEntry> entries)
@@ -41,7 +45,7 @@ public static class TranslationBlob
         Span<byte> header = stackalloc byte[Magic.Length + sizeof(int)];
         input.ReadExactly(header);
         var count = BinaryPrimitives.ReadInt32LittleEndian(header[Magic.Length..]);
-        if (!header[..Magic.Length].SequenceEqual(Magic) || count < 0 || count > int.MaxValue / SourceFingerprint.Size)
+        if (!header[..Magic.Length].SequenceEqual(Magic) || count < 0 || count > MaxRows)
         {
             throw new InvalidDataException("The translation blob is not in the expected format.");
         }

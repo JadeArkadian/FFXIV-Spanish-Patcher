@@ -572,6 +572,71 @@ public sealed class PatchPipelineTests : IDisposable
     }
 
     [Fact]
+    public void Run_WriteIntoABlankColumn_WithAnInvalidMacro_IsLeftOut()
+    {
+        // Row 2 is blank in the game, so its entry has no source to compare: the target alone
+        // decides, and a gender macro without its else branch must not be written as text.
+        var source = new FakeExdSource()
+            .AddPage(ExdPath, SyntheticExd.BuildExdRaw(
+            [
+                (1u, ["Independent Arms Mender"u8.ToArray()]),
+                (2u, [[]]),
+            ], fixedSize: 4))
+            .AddLayout("Addon", new ExdLayout(4, [0], 1));
+        List<TranslationEntry> entries =
+        [
+            Approved(1u, "Independent Arms Mender", "Armero independiente"),
+            Approved(2u, string.Empty, "<Gender>Guerrera<GenderEnd>"),
+        ];
+        var pipeline = new PatchPipeline(new ListTranslationSource(entries), new FakePatchBackendFactory(source));
+
+        var result = pipeline.Run(Request(), cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success);
+        Assert.Equal(1, result.Applied);
+        Assert.Equal(0, result.Missed);
+        Assert.Equal(1, result.Statistics.UnsafeSeStringEntries);
+        using var archive = ZipFile.OpenRead(result.OutputPath!);
+        var patched = ExdRowReader.ReadRawStrings(ReadExdEntryBytes(archive, ExdPath), 4, [0]);
+        // The reader only lists columns that hold text.
+        Assert.DoesNotContain(patched, row => row.RowId == 2u);
+    }
+
+    [Fact]
+    public void Run_UntranslatedRowWithAnUnreadablePayload_DoesNotStopTheRun()
+    {
+        // A macro whose string expression declares a negative length: the tree parser cannot
+        // read it. Nothing translates row 7, so the row is left alone and the page is packaged.
+        // No zero byte: the column is NUL-terminated.
+        byte[] unreadable = [.. "Hi "u8, 0x02, 0x08, 0x07, 0xFF, 0xFE, 0x80, 0x01, 0x01, 0x01, 0x03];
+        Assert.ThrowsAny<Exception>(() => SeStringTreeTokenizer.TokenizeRawText(unreadable));
+        var source = new FakeExdSource()
+            .AddPage(ExdPath, SyntheticExd.BuildExdRaw(
+            [
+                (1u, ["Independent Arms Mender"u8.ToArray()]),
+                (7u, [unreadable]),
+            ], fixedSize: 4))
+            .AddLayout("Addon", new ExdLayout(4, [0], 1));
+        List<TranslationEntry> entries = [Approved(1u, "Independent Arms Mender", "Armero independiente")];
+        var pipeline = new PatchPipeline(new ListTranslationSource(entries), new FakePatchBackendFactory(source));
+        var events = new List<PipelineEvent>();
+
+        var result = pipeline.Run(
+            Request() with { DebugLogging = true },
+            new SyncProgress<PipelineEvent>(events.Add),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(PatchOutcome.Ok, result.Outcome);
+        Assert.Equal(1, result.Applied);
+        Assert.Contains(events, e =>
+            e.Level == PipelineLevel.Debug
+            && e.Message.Contains("payload ilegible", StringComparison.Ordinal));
+        using var archive = ZipFile.OpenRead(result.OutputPath!);
+        var patched = ExdRowReader.ReadRawStrings(ReadExdEntryBytes(archive, ExdPath), 4, [0]);
+        Assert.Equal(unreadable, patched.Single(row => row.RowId == 7u).Raw);
+    }
+
+    [Fact]
     public void Run_WhenGameDataCannotBeOpened_ReturnsGameDataError()
     {
         var pipeline = new PatchPipeline(new ListTranslationSource(ApprovedManifest()), new ThrowingBackendFactory());

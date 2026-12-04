@@ -734,10 +734,8 @@ public static class ExdPatcher
     private static bool IsOwnSource(ReadOnlySpan<byte> bytes)
         => IsPlainAscii(bytes) && bytes.IndexOf((byte)'<') < 0;
 
-    /// <summary>
-    /// Fingerprint of a raw string column as the corpus knows it: of its run-aware tokenized text.
-    /// </summary>
-    public static ulong FingerprintOf(byte[] raw)
+    // Fingerprint of a raw string column as the corpus knows it: of its run-aware tokenized text.
+    private static ulong FingerprintOf(byte[] raw)
         => IsOwnSource(raw)
             ? SourceFingerprint.Of(raw)
             : SourceFingerprint.Of(SeStringTreeTokenizer.TokenizeRawText(raw));

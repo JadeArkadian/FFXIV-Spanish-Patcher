@@ -87,6 +87,38 @@ public sealed class TranslationSourceTests : IDisposable
         Assert.Throws<InvalidDataException>(() => new EmbeddedTranslationSource(() => new MemoryStream(blob)).Load());
     }
 
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(1)]
+    public void EmbeddedTranslationSource_RowsThatDoNotMatchTheFingerprints_AreInvalidData(int extraRows)
+    {
+        // One row off and every later translation would sit under its neighbour's fingerprint.
+        TranslationEntry[] entries =
+        [
+            new() { Source = "A", Target = "a", Status = TranslationEntryStatus.Approved },
+            new() { Source = "B", Target = "b", Status = TranslationEntryStatus.Approved },
+        ];
+        using var payload = new MemoryStream();
+        TranslationBlob.Write(payload, entries);
+        var bytes = payload.ToArray();
+        var lastLine = Array.LastIndexOf(bytes, (byte)'\n', bytes.Length - 2) + 1;
+        byte[] damaged = extraRows < 0 ? bytes[..lastLine] : [.. bytes, .. bytes[lastLine..]];
+        using var compressor = new Compressor();
+        var blob = compressor.Wrap(damaged).ToArray();
+
+        Assert.Throws<InvalidDataException>(() => new EmbeddedTranslationSource(() => new MemoryStream(blob)).Load());
+    }
+
+    [Fact]
+    public void EmbeddedTranslationSource_AnImpossibleRowCount_IsInvalidDataBeforeAnythingIsReserved()
+    {
+        using var compressor = new Compressor();
+        // 100 million rows: a count the format allows but no corpus reaches.
+        var blob = compressor.Wrap([.. "XSB2"u8, 0x00, 0xE1, 0xF5, 0x05]).ToArray();
+
+        Assert.Throws<InvalidDataException>(() => new EmbeddedTranslationSource(() => new MemoryStream(blob)).Load());
+    }
+
     [Fact]
     public void EmbeddedTranslationSource_SharesRepeatedKeyStrings()
     {

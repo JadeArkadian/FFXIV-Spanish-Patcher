@@ -82,29 +82,30 @@ public sealed class BroadcastCatalog
 
     /// <summary>
     /// The one target for <paramref name="source"/>, or null when it has none or several.
-    /// <paramref name="accepts"/> leaves out targets that must not be written over this text (the
-    /// SeString gate): a rejected target counts as if its row had never been listed.
+    /// <paramref name="plainText"/> is the payload-free text the target would be written over:
+    /// when given, a target the SeString gate rejects for it counts as if its row had never been
+    /// listed.
     /// </summary>
     public BroadcastTarget? Resolve(
         string sheet,
         string field,
         ulong source,
         bool allowAnyField,
-        Func<string, bool>? accepts = null)
+        string? plainText = null)
     {
         if (!_targets.TryGetValue(sheet, out var byField))
         {
             return null;
         }
 
-        if (TryResolveField(byField, field, source, accepts, out var exact))
+        if (TryResolveField(byField, field, source, plainText, out var exact))
         {
             return exact;
         }
 
         if (allowAnyField
             && field.Length > 0
-            && TryResolveField(byField, string.Empty, source, accepts, out var anyField))
+            && TryResolveField(byField, string.Empty, source, plainText, out var anyField))
         {
             return anyField;
         }
@@ -116,7 +117,7 @@ public sealed class BroadcastCatalog
         Dictionary<string, FieldTargets> byField,
         string field,
         ulong source,
-        Func<string, bool>? accepts,
+        string? plainText,
         out BroadcastTarget? target)
     {
         target = null;
@@ -128,7 +129,7 @@ public sealed class BroadcastCatalog
 
         string? only = null;
         var accepted = 0;
-        if (accepts is null || accepts(first))
+        if (Accepts(plainText, first))
         {
             only = first;
             accepted++;
@@ -138,7 +139,7 @@ public sealed class BroadcastCatalog
         {
             foreach (var other in others)
             {
-                if (accepts is null || accepts(other))
+                if (Accepts(plainText, other))
                 {
                     only = other;
                     accepted++;
@@ -155,6 +156,12 @@ public sealed class BroadcastCatalog
         target = accepted == 1 ? new BroadcastTarget(only!, field) : null;
         return true;
     }
+
+    // The text is plain, so only a target-authored macro can make the gate matter.
+    private static bool Accepts(string? plainText, string target)
+        => plainText is null
+           || !SeStringStandardMacros.HasReservedDelimiter(target)
+           || ManifestSeStringGate.Check(plainText, target) is null;
 
     private sealed class FieldTargets
     {
@@ -288,14 +295,7 @@ public static class BroadcastPlanner
             return null;
         }
 
-        // The column is plain text, so only a target-authored macro can make the gate matter.
-        var resolved = catalog.Resolve(
-            sheet,
-            column.Field,
-            column.Fingerprint,
-            allowAnyField: true,
-            target => !SeStringStandardMacros.HasReservedDelimiter(target)
-                      || ManifestSeStringGate.Check(column.Source, target) is null);
+        var resolved = catalog.Resolve(sheet, column.Field, column.Fingerprint, allowAnyField: true, column.Source);
         if (resolved is null)
         {
             return null;
