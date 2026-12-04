@@ -1,19 +1,35 @@
 using System.Buffers.Binary;
 using System.Text;
+using XivSpanish.Translation;
 
 namespace XivSpanish.GameData;
 
 /// <summary>
 /// A single approved string swap inside one row.
 /// <para>
+/// <paramref name="Fingerprint"/> is the <see cref="SourceFingerprint"/> of the source text the
+/// target translates. The patcher never sees that text: it fingerprints the row's own columns and
+/// writes the target only over a column whose WHOLE text matches, so a source that is a substring
+/// of another column's string (the Singular-vs-Plural collision) cannot hijack the wrong offset.
+/// </para>
+/// <para>
 /// <paramref name="Field"/> is the optional source-key field/column name (e.g. <c>Singular</c>,
 /// <c>Plural</c>). When supplied AND the patcher is given the sheet's ordered string-column
-/// field names, the replacement is targeted at that column's blob offset only, so a source that
-/// is a substring of another column's string (the Singular-vs-Plural collision) cannot hijack the
-/// wrong offset. When null/unknown the patcher falls back to content-matching across all columns.
+/// field names, that column is tried first. When null/unknown the patcher matches across all
+/// columns.
 /// </para>
 /// </summary>
-public sealed record StringReplacement(string Source, string Target, string? Field = null);
+public sealed record StringReplacement(ulong Fingerprint, string Target, string? Field = null)
+{
+    /// <summary>The replacement for <paramref name="source"/>, kept as its fingerprint.</summary>
+    public StringReplacement(string source, string target, string? field = null)
+        : this(SourceFingerprint.Of(source), target, field)
+    {
+    }
+
+    /// <summary>True for a write into a column the game leaves blank.</summary>
+    public bool HasEmptySource => Fingerprint == SourceFingerprint.Empty;
+}
 
 /// <summary>Outcome of patching one EXD page.</summary>
 /// <param name="Bytes">The rewritten EXD bytes.</param>
@@ -21,7 +37,7 @@ public sealed record StringReplacement(string Source, string Target, string? Fie
 /// <param name="Missed">Replacements whose source string was not found in its row.</param>
 public sealed record ExdPatchResult(byte[] Bytes, int Applied, IReadOnlyList<MissedReplacement> Missed);
 
-public sealed record MissedReplacement(uint RowId, string Source, string Reason);
+public sealed record MissedReplacement(uint RowId, string? Field, string Reason);
 
 /// <summary>
 /// Rewrites the variable-length string area of EXD rows for the <c>Default</c> excel
@@ -44,8 +60,7 @@ public static class ExdPatcher
     /// Optional ordered string-column field names: the i-th name belongs to
     /// <paramref name="stringColumnOffsets"/>[i]. When supplied, a <see cref="StringReplacement"/>
     /// that carries a matching <see cref="StringReplacement.Field"/> is targeted at that column
-    /// only (fixing the substring collision where, e.g., <c>Singular</c> is a prefix of
-    /// <c>Plural</c>). When null/empty, every replacement falls back to content matching.
+    /// first. When null/empty, every replacement falls back to content matching.
     /// </param>
     public static ExdPatchResult Patch(
         byte[] original,
@@ -142,7 +157,7 @@ public static class ExdPatcher
                 {
                     foreach (var replacement in skippedReplacements)
                     {
-                        missed.Add(new MissedReplacement(rowId, replacement.Source,
+                        missed.Add(new MissedReplacement(rowId, replacement.Field,
                             row.SubRowCount != 1
                                 ? "subrow variant row not supported"
                                 : "malformed row block, skipped"));
@@ -215,7 +230,7 @@ public static class ExdPatcher
 
             foreach (var replacement in absentReplacements)
             {
-                missed.Add(new MissedReplacement(rowId, replacement.Source, AbsentRowMissReason));
+                missed.Add(new MissedReplacement(rowId, replacement.Field, AbsentRowMissReason));
             }
         }
 
@@ -278,10 +293,11 @@ public static class ExdPatcher
             return columnSource[ordinal];
         }
 
-        // Whether the column's tokenized source is exactly <paramref name="source"/>. Plain ASCII
-        // with no macro start and no '<' tokenizes to itself, so those bytes are compared in place;
-        // anything else goes through the tokenizer.
-        bool ColumnHolds(int ordinal, string source)
+        // Whether the column's whole source is the one <paramref name="fingerprint"/> stands for.
+        // Fingerprinted on first use and from the untouched page bytes, like ColumnSource.
+        var columnFingerprint = new ulong[stringColumnOffsets.Count];
+        var columnFingerprintRead = new bool[stringColumnOffsets.Count];
+        bool ColumnHolds(int ordinal, ulong fingerprint)
         {
             var columnOffset = stringColumnOffsets[ordinal];
             if (columnOffset + 4 > fixedDataSize)
@@ -289,11 +305,17 @@ public static class ExdPatcher
                 return false;
             }
 
-            var strOffset = BinaryPrimitives.ReadUInt32BigEndian(original.AsSpan(fixedStart + columnOffset, 4));
-            var raw = ExdPage.NulTerminatedSpan(original.AsSpan(stringStart, stringLength), (int)strOffset);
-            return IsPlainAscii(raw) && raw.IndexOf((byte)'<') < 0
-                ? Ascii.Equals(raw, source)
-                : string.Equals(ColumnSource(ordinal), source, StringComparison.Ordinal);
+            if (!columnFingerprintRead[ordinal])
+            {
+                columnFingerprintRead[ordinal] = true;
+                var strOffset = BinaryPrimitives.ReadUInt32BigEndian(original.AsSpan(fixedStart + columnOffset, 4));
+                var raw = ExdPage.NulTerminatedSpan(original.AsSpan(stringStart, stringLength), (int)strOffset);
+                columnFingerprint[ordinal] = IsOwnSource(raw)
+                    ? SourceFingerprint.Of(raw)
+                    : SourceFingerprint.Of(ColumnSource(ordinal)!);
+            }
+
+            return columnFingerprint[ordinal] == fingerprint;
         }
 
         // Resolves the string-column ordinal a non-empty field-targeted replacement should write.
@@ -301,12 +323,12 @@ public static class ExdPatcher
         // offset-correct field resolver can carry field labels PERMUTED relative to the on-disk
         // column offsets (e.g. MYCWarResultNotebook, whose "Description"/"NameJP" labels point at
         // the wrong ordinal). When the labeled column does not actually hold the source, retarget
-        // to the unique OTHER column whose FULL content equals the source — an exact whole-column
+        // to the unique OTHER column whose FULL content is the source — an exact whole-column
         // match, never a substring, so this cannot reintroduce the substring collision (a short
         // name that appears verbatim inside its own long biography stays out of the bio column).
         // Falls back to the labeled ordinal when the source is genuinely absent or the match is
         // ambiguous, so Phase A still reports a precise miss instead of guessing.
-        int ResolveFieldOrdinal(int labeled, string source)
+        int ResolveFieldOrdinal(int labeled, ulong source)
         {
             if (ColumnHolds(labeled, source))
             {
@@ -349,7 +371,7 @@ public static class ExdPatcher
                 continue;
             }
 
-            if (rep.Source.Length == 0)
+            if (rep.HasEmptySource)
             {
                 emptyWrites.Enqueue(rep);
             }
@@ -363,9 +385,9 @@ public static class ExdPatcher
         for (var candidateIndex = 0; candidateIndex < fieldCandidates.Count; candidateIndex++)
         {
             var candidate = fieldCandidates[candidateIndex];
-            fieldTargets[candidateIndex] = candidate.Replacement.Source.Length == 0
+            fieldTargets[candidateIndex] = candidate.Replacement.HasEmptySource
                 ? candidate.LabeledOrdinal
-                : ResolveFieldOrdinal(candidate.LabeledOrdinal, candidate.Replacement.Source);
+                : ResolveFieldOrdinal(candidate.LabeledOrdinal, candidate.Replacement.Fingerprint);
         }
 
         // An empty-source field normally keeps its literal label. If that label was claimed by a
@@ -376,7 +398,7 @@ public static class ExdPatcher
         for (var emptyIndex = 0; emptyIndex < fieldCandidates.Count; emptyIndex++)
         {
             var emptyCandidate = fieldCandidates[emptyIndex];
-            if (emptyCandidate.Replacement.Source.Length != 0)
+            if (!emptyCandidate.Replacement.HasEmptySource)
             {
                 continue;
             }
@@ -384,10 +406,10 @@ public static class ExdPatcher
             for (var sourceIndex = 0; sourceIndex < fieldCandidates.Count; sourceIndex++)
             {
                 var sourceCandidate = fieldCandidates[sourceIndex];
-                if (sourceCandidate.Replacement.Source.Length == 0
+                if (sourceCandidate.Replacement.HasEmptySource
                     || fieldTargets[sourceIndex] != emptyCandidate.LabeledOrdinal
                     || sourceCandidate.LabeledOrdinal == emptyCandidate.LabeledOrdinal
-                    || !ColumnHolds(sourceCandidate.LabeledOrdinal, string.Empty))
+                    || !ColumnHolds(sourceCandidate.LabeledOrdinal, SourceFingerprint.Empty))
                 {
                     continue;
                 }
@@ -408,7 +430,7 @@ public static class ExdPatcher
 
             // Preserve the legacy fallback for two manifest rows that genuinely target the same
             // column. The first field-targeted replacement remains authoritative.
-            if (replacement.Source.Length == 0)
+            if (replacement.HasEmptySource)
             {
                 emptyWrites.Enqueue(replacement);
             }
@@ -426,8 +448,8 @@ public static class ExdPatcher
         // as empty/garbage (observed: rows became blank when a field target missed).
         var fieldTargetedOffsets = new HashSet<int>();
 
-        var matchedSources = new HashSet<string>(StringComparer.Ordinal);
-        var rejectedSources = new Dictionary<string, string>(StringComparer.Ordinal);
+        var matchedSources = new HashSet<ulong>();
+        var rejectedSources = new Dictionary<ulong, string>();
         // Sized for the common case so the blob does not regrow as each string is appended.
         using var newBlob = new MemoryStream(Math.Max(0, stringLength) + 64);
         var appliedFieldTargets = 0;
@@ -448,23 +470,25 @@ public static class ExdPatcher
             {
                 // Empty column: write-at-offset. A non-empty source against an empty column has
                 // nothing to match, so only an empty (or matching-empty) source may write here.
-                if (rep.Source.Length == 0)
+                if (rep.HasEmptySource)
                 {
                     newBytes = Encoding.UTF8.GetBytes(rep.Target);
                 }
             }
-            else if (rep.Source.Length != 0)
+            else if (!rep.HasEmptySource && ColumnHolds(ordinal, rep.Fingerprint))
             {
+                // The column is the text this target translates: from here on it IS the source.
+                var source = ColumnSource(ordinal)!;
                 var segments = SeStringParser.Parse(currentRaw);
-                if (SeStringParser.TryReplace(segments, rep.Source, rep.Target, out var newSegments, out var reason))
+                if (SeStringParser.TryReplace(segments, source, rep.Target, out var newSegments, out var reason))
                 {
                     newBytes = GuardRunIntegrity(currentRaw, SeStringParser.Serialize(newSegments, terminate: false), rep, rejectedSources);
                 }
-                else if (SeStringParser.TryReplaceTokenized(segments, rep.Source, rep.Target, out var tokenSegments, out _))
+                else if (SeStringParser.TryReplaceTokenized(segments, source, rep.Target, out var tokenSegments, out _))
                 {
                     newBytes = GuardRunIntegrity(currentRaw, SeStringParser.Serialize(tokenSegments, terminate: false), rep, rejectedSources);
                 }
-                else if (SeStringTree.TryTranslate(currentRaw, rep.Source, rep.Target, out var runBytes, out _))
+                else if (SeStringTree.TryTranslate(currentRaw, source, rep.Target, out var runBytes, out _))
                 {
                     // Run-aware path: matches a corpus source tokenized with run brackets and
                     // recomputes every 0xFF run length on serialize (translating text inside a run
@@ -474,7 +498,7 @@ public static class ExdPatcher
                 else if (reason is "target token references do not match source"
                     or "target control references do not match source")
                 {
-                    rejectedSources.TryAdd(rep.Source, reason);
+                    rejectedSources.TryAdd(rep.Fingerprint, reason);
                 }
             }
 
@@ -483,8 +507,8 @@ public static class ExdPatcher
                 // The field column could not receive the target (empty source vs non-empty
                 // column, non-empty source absent from the column, or a rejected target). Leave
                 // the column pointing where it did and report a precise miss below.
-                missed.Add(new MissedReplacement(rowId, rep.Source,
-                    rejectedSources.GetValueOrDefault(rep.Source)
+                missed.Add(new MissedReplacement(rowId, rep.Field,
+                    rejectedSources.GetValueOrDefault(rep.Fingerprint)
                         ?? (currentRaw.Length == 0
                             ? "field column is empty; only an empty-source write-at-offset can fill it"
                             // Same wording as the legacy content-match miss so the packager's
@@ -497,7 +521,7 @@ public static class ExdPatcher
             newBlob.Write(newBytes);
             newBlob.WriteByte(0);
             BinaryPrimitives.WriteUInt32BigEndian(fixedData.AsSpan(columnOffset, 4), freshOffset);
-            matchedSources.Add(rep.Source);
+            matchedSources.Add(rep.Fingerprint);
             appliedFieldTargets++;
 
             // Only an APPLIED field target owns its column; missed ones fall through to Phase B.
@@ -526,53 +550,62 @@ public static class ExdPatcher
             if (currentRaw.Length > 0 && (contentMatched.Count > 0 || !IsPlainAscii(currentRaw)))
             {
                 var segments = SeStringParser.Parse(currentRaw);
-                string? appliedSource = null;
+                ulong? appliedSource = null;
                 byte[]? appliedBytes = null;
 
+                // Only a replacement made for this very string can apply: its text is the source.
+                string? source = null;
+                var fingerprint = contentMatched.Count > 0 ? FingerprintOf(currentRaw) : 0;
                 foreach (var rep in contentMatched)
                 {
-                    if (SeStringParser.TryReplace(segments, rep.Source, rep.Target, out var newSegments, out var replaceReason))
+                    if (rep.Fingerprint != fingerprint)
+                    {
+                        continue;
+                    }
+
+                    source ??= SeStringTreeTokenizer.TokenizeRawText(currentRaw);
+                    if (SeStringParser.TryReplace(segments, source, rep.Target, out var newSegments, out var replaceReason))
                     {
                         segments = newSegments;
-                        appliedSource = rep.Source;
+                        appliedSource = rep.Fingerprint;
                         break; // Only apply the first matching replacement per string.
                     }
 
                     if (replaceReason is "target token references do not match source"
                         or "target control references do not match source")
                     {
-                        rejectedSources.TryAdd(rep.Source, replaceReason);
+                        rejectedSources.TryAdd(rep.Fingerprint, replaceReason);
                     }
 
-                    if (SeStringParser.TryReplaceTokenized(segments, rep.Source, rep.Target, out var tokenSegments, out _))
+                    if (SeStringParser.TryReplaceTokenized(segments, source, rep.Target, out var tokenSegments, out _))
                     {
                         segments = tokenSegments;
-                        appliedSource = rep.Source;
+                        appliedSource = rep.Fingerprint;
                         break;
                     }
 
-                    if (SeStringTree.TryTranslate(currentRaw, rep.Source, rep.Target, out var runBytes, out _))
+                    if (SeStringTree.TryTranslate(currentRaw, source, rep.Target, out var runBytes, out _))
                     {
                         appliedBytes = runBytes;
-                        appliedSource = rep.Source;
+                        appliedSource = rep.Fingerprint;
                         break;
                     }
                 }
 
                 newBytes = appliedBytes ?? SeStringParser.Serialize(segments, terminate: false);
 
-                if (appliedSource is not null)
+                if (appliedSource is { } applied)
                 {
                     if (RunPatchIsCoherent(currentRaw, newBytes))
                     {
-                        matchedSources.Add(appliedSource);
+                        matchedSources.Add(applied);
                     }
                     else
                     {
                         // Defense in depth (Duty Finder crash class): the flat-path patch desynced
                         // a 0xFF run; revert this string to its vanilla bytes and report a miss.
                         newBytes = currentRaw;
-                        rejectedSources.TryAdd(appliedSource, StaleRunLengthMissReason);
+                        rejectedSources.TryAdd(applied, StaleRunLengthMissReason);
                     }
                 }
             }
@@ -616,14 +649,14 @@ public static class ExdPatcher
         var rowApplied = appliedFieldTargets + appliedEmptyWrites;
         foreach (var replacement in contentMatched)
         {
-            if (matchedSources.Contains(replacement.Source))
+            if (matchedSources.Contains(replacement.Fingerprint))
             {
                 rowApplied++;
             }
             else
             {
-                missed.Add(new MissedReplacement(rowId, replacement.Source,
-                    rejectedSources.GetValueOrDefault(replacement.Source)
+                missed.Add(new MissedReplacement(rowId, replacement.Field,
+                    rejectedSources.GetValueOrDefault(replacement.Fingerprint)
                         ?? "source string not present in row string columns"));
             }
         }
@@ -632,7 +665,7 @@ public static class ExdPatcher
         // into; report them as missed rather than silently dropping them.
         foreach (var leftover in emptyWrites)
         {
-            missed.Add(new MissedReplacement(rowId, leftover.Source,
+            missed.Add(new MissedReplacement(rowId, leftover.Field,
                 "no empty string column available for write-at-offset"));
         }
 
@@ -653,14 +686,14 @@ public static class ExdPatcher
         byte[] vanilla,
         byte[] patched,
         StringReplacement rep,
-        Dictionary<string, string> rejectedSources)
+        Dictionary<ulong, string> rejectedSources)
     {
         if (RunPatchIsCoherent(vanilla, patched))
         {
             return patched;
         }
 
-        rejectedSources.TryAdd(rep.Source, StaleRunLengthMissReason);
+        rejectedSources.TryAdd(rep.Fingerprint, StaleRunLengthMissReason);
         return null;
     }
 
@@ -695,6 +728,19 @@ public static class ExdPatcher
     // encode it without changing a byte. (0xFF runs and NUL are not ASCII or never reach here.)
     private static bool IsPlainAscii(ReadOnlySpan<byte> bytes)
         => Ascii.IsValid(bytes) && bytes.IndexOf((byte)0x02) < 0;
+
+    // Plain ASCII with no '<' (which the tokenizer escapes) tokenizes to itself: its bytes are
+    // already the UTF-8 of its source, so they are fingerprinted in place, without the tokenizer.
+    private static bool IsOwnSource(ReadOnlySpan<byte> bytes)
+        => IsPlainAscii(bytes) && bytes.IndexOf((byte)'<') < 0;
+
+    /// <summary>
+    /// Fingerprint of a raw string column as the corpus knows it: of its run-aware tokenized text.
+    /// </summary>
+    public static ulong FingerprintOf(byte[] raw)
+        => IsOwnSource(raw)
+            ? SourceFingerprint.Of(raw)
+            : SourceFingerprint.Of(SeStringTreeTokenizer.TokenizeRawText(raw));
 
     // Shared raw NUL-terminated read: see ExdPage.ReadNulTerminatedBytes for the rationale.
     private static byte[] ReadNulTerminatedBytes(ReadOnlySpan<byte> area, int start)

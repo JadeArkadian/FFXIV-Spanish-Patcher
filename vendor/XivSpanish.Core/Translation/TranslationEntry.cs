@@ -4,14 +4,26 @@ namespace XivSpanish.Translation;
 
 /// <summary>
 /// A translation row as the patcher consumes it. Only the fields the pipeline reads are modelled —
-/// <c>source</c>, <c>target</c>, <c>status</c> and <c>sourceKey</c>. The upstream corpus carries more
-/// provenance metadata (id, hash, category, translator, reviewer, notes, context), but
+/// the source fingerprint, <c>target</c>, <c>status</c> and <c>sourceKey</c>. The upstream corpus
+/// carries more provenance metadata (id, hash, category, translator, reviewer, notes, context), but
 /// the XivSpanish.BlobBuilder tool projects it away, so it is intentionally not modelled here.
 /// </summary>
 public sealed class TranslationEntry
 {
+    /// <summary>
+    /// The English text this row translates. Only the raw corpus brings it, and it is kept as its
+    /// <see cref="Fingerprint"/> alone: the pipeline reads the text itself from the game, so the
+    /// property cannot be read back and is never written to the blob.
+    /// </summary>
     [JsonPropertyName("source")]
-    public string Source { get; set; } = string.Empty;
+    public string? Source
+    {
+        set => Fingerprint = SourceFingerprint.Of(value ?? string.Empty);
+    }
+
+    /// <summary>Fingerprint of the source text; an empty source unless one was given.</summary>
+    [JsonIgnore]
+    public ulong Fingerprint { get; set; } = SourceFingerprint.Empty;
 
     [JsonPropertyName("target")]
     public string Target { get; set; } = string.Empty;

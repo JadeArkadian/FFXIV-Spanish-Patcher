@@ -33,7 +33,7 @@ vendorizado propio bajo `vendor/`.
 
 - `src/FFXIVSpanishPatcher.App` - GUI Avalonia, MVVM, tema oscuro, iconos, update-check de GitHub
   Releases, version recomendada embebida y recursos `translations.dat`.
-- `src/FFXIVSpanishPatcher.Pipeline` - orquestacion `load -> SeString gate -> extract -> patch ->
+- `src/FFXIVSpanishPatcher.Pipeline` - orquestacion `load -> extract -> SeString gate -> patch ->
   package -> verify`, detector de ruta/version del juego, categorias, integridad y eventos
   `IProgress<PipelineEvent>`. Tambien el manifiesto, la cache y la descarga de texturas
   (`TextureManifest`, `TextureCache`, `TextureDownloader`).
@@ -43,7 +43,8 @@ vendorizado propio bajo `vendor/`.
   sentidos activación y categorías de Base/Default. `Plugin.cs` es solo el punto de entrada: la
   orquestación vive en `TranslationManagerSession`, la ventana ImGui en `TranslationManagerWindow`
   y las notificaciones en `TranslationManagerNotifications`.
-- `vendor/XivSpanish.Core` - modelos de traduccion, JSONL, mapa de dominios, claves de origen.
+- `vendor/XivSpanish.Core` - modelos de traduccion, huella de la fuente (`SourceFingerprint`),
+  formato del blob (`TranslationBlob`), mapa de dominios, claves de origen.
 - `vendor/XivSpanish.GameData` - Lumina, EXH/EXD, `ExdPatcher`, lectura de filas, parser/tokenizer
   SeString, `GameLocator`.
 - `vendor/XivSpanish.Packaging` - primitivas de empaquetado: broadcast, alias de campos,
@@ -53,7 +54,7 @@ vendorizado propio bajo `vendor/`.
 - `tools/XivSpanish.TextureBuilder` - tool C# `export` del mantenedor: convierte los `.psd` de
   `FFXIV-Spanish` en `.tex` BC7 comprimidos con zstd y escribe `manifest.json` en el repo de datos
   `FFXIV-Spanish-Textures`. No se distribuye al usuario.
-- `data/translations.dat` - blob Zstandard-JSONL versionado con filas empaquetables.
+- `data/translations.dat` - blob Zstandard versionado con filas empaquetables (huellas + JSONL).
 - `data/recommended-game-version.txt` - version de FFXIV para la que se construyo el blob/release.
 - `data/translation-milestones.md` - historial Markdown embebido que muestra la GUI.
 - `data/translations/jsonl/` - corpus crudo local, git-ignored; no se versiona.
@@ -149,19 +150,27 @@ publish real.
 
 ## Traducciones embebidas
 
-`data/translations.dat` es Zstandard-JSONL proyectado. El builder:
+`data/translations.dat` es un `TranslationBlob` comprimido con Zstandard: cabecera, una huella de
+6 bytes por fila y despues una linea JSON por fila, en el mismo orden. El builder:
 
 - filtra a filas empaquetables (`approved` + `gold`, target con texto visible, sourceKey con sheet/row).
   La regla vive una sola vez en `PackageableEntry` (`vendor/XivSpanish.Core`) y la usan el builder
   y el pipeline;
-- proyecta al modelo runtime (`source`, `target`, `status`, `sourceKey`);
+- proyecta al modelo runtime (huella de `source`, `target`, `status`, `sourceKey`);
 - comprime con Zstandard mediante `ZstdSharp.Port`;
 - escribe `data/recommended-game-version.txt` cuando tiene fuente de version.
 
-Estado observado el 2026-11-19:
+El blob **no lleva el texto ingles** (`source`): lleva su huella, `SourceFingerprint` (primeros 48
+bits del SHA-256 del texto tokenizado run-aware). El patcher saca el texto de la columna del juego
+y solo escribe la traduccion si la huella de esa columna entera coincide. El corpus crudo de
+upstream sigue trayendo `source`; `TranslationEntry.Source` solo se puede asignar y se queda en
+huella. No acortar la huella: con 32 bits el broadcast daria una traduccion equivocada cada pocos
+builds. Cambiar el formato exige regenerar el blob: un blob de otro formato se rechaza al cargar.
 
-- `data/translations.dat`: ~28.0 MiB (`29353184` bytes).
-- `data/recommended-game-version.txt`: `2026.11.03.0000.0000`.
+Estado observado el 2026-12-04:
+
+- `data/translations.dat`: ~19,5 MiB (`20418145` bytes); con `source` en texto eran ~29,9 MiB.
+- `data/recommended-game-version.txt`: `2026.11.25.0000.0000`.
 - remote GitHub configurado: `JadeArkadian/FFXIV-Spanish-Patcher`.
 - tags publicados/locales hasta `v0.5.2`.
 
@@ -195,15 +204,14 @@ nuevo = entrada nueva con nombre nuevo.
 
 1. carga traducciones;
 2. aplica seleccion de categorias;
-3. corre `ManifestSeStringGate`;
-4. abre el backend del juego instalado;
-5. agrupa por pagina EXD;
-6. calcula broadcast para duplicados;
-7. parchea paginas;
-8. aplica contamination guard/min match rate;
-9. escribe staging y un `.pmp` temporal;
-10. verifica siempre la integridad;
-11. promueve la salida verificada de forma atomica.
+3. abre el backend del juego instalado;
+4. agrupa por pagina EXD;
+5. por pagina: corre `ManifestSeStringGate` contra el texto real de cada fila, calcula broadcast
+   para duplicados y parchea;
+6. aplica contamination guard/min match rate;
+7. escribe staging y un `.pmp` temporal;
+8. verifica siempre la integridad;
+9. promueve la salida verificada de forma atomica.
 
 Resultados esperados:
 

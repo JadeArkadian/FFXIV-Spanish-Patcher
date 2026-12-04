@@ -14,19 +14,15 @@ namespace XivSpanish.BlobBuilder;
 /// <item><c>build  [--source DIR] [--output FILE]</c> — filter to packageable rows, project them to
 /// the fields the runtime reads, and Zstandard-compress into <c>data/translations.dat</c>.</item>
 /// </list>
-/// Cross-platform: it reuses the trimmed <see cref="TranslationEntry"/> model
-/// (so re-serializing IS the field projection) and ZstdSharp.Port.
+/// Cross-platform: it reuses the trimmed <see cref="TranslationEntry"/> model, which keeps a row's
+/// <c>source</c> only as its fingerprint (so <see cref="TranslationBlob"/> IS the field projection:
+/// the English text never reaches the blob), and ZstdSharp.Port.
 /// </summary>
 internal static class Program
 {
     private const string RecommendedGameVersionPath = "data/recommended-game-version.txt";
 
     private static readonly JsonSerializerOptions ReadOptions = new() { PropertyNameCaseInsensitive = true };
-
-    // The trimmed TranslationEntry only carries source/target/status/sourceKey, so the default
-    // serializer output IS the projection. No nulls, to drop "exdPath":null on rows without a path.
-    private static readonly JsonSerializerOptions WriteOptions =
-        new() { DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull };
 
     private static int Main(string[] args)
     {
@@ -119,7 +115,7 @@ internal static class Program
             throw new BlobBuilderError($"No .jsonl files found under {source.FullName}.");
         }
 
-        var lines = new List<string>();
+        var packageable = new List<TranslationEntry>();
         var byStatus = new SortedDictionary<string, int>(StringComparer.Ordinal);
         int droppedStatus = 0, droppedIncomplete = 0;
 
@@ -163,15 +159,16 @@ internal static class Program
                     continue;
                 }
 
-                lines.Add(JsonSerializer.Serialize(entry, WriteOptions));
+                packageable.Add(entry);
             }
         }
 
-        // One newline-delimited JSONL stream (UTF-8, no BOM), Zstandard-compressed at level 19.
-        var payload = Encoding.UTF8.GetBytes(string.Join('\n', lines) + "\n");
+        // Source fingerprints, then one JSON line per row (UTF-8, no BOM), Zstandard-compressed at level 19.
+        using var payload = new MemoryStream();
+        TranslationBlob.Write(payload, packageable);
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(output))!);
         using var compressor = new Compressor(level: 19);
-        File.WriteAllBytes(output, compressor.Wrap(payload).ToArray());
+        File.WriteAllBytes(output, compressor.Wrap(payload.GetBuffer().AsSpan(0, (int)payload.Length)).ToArray());
 
         var recommendedVersion = ReadOptionalGameVersion(gameVersionFile);
         if (recommendedVersion is not null)
@@ -182,7 +179,7 @@ internal static class Program
         var sizeMb = new FileInfo(output).Length / (1024.0 * 1024.0);
         var detail = string.Join(", ", byStatus.OrderByDescending(p => p.Value).Select(p => $"{p.Key}={p.Value}"));
         Console.WriteLine(
-            $"Wrote {output}: {lines.Count} packageable entries ({sizeMb:0.00} MB compressed) from " +
+            $"Wrote {output}: {packageable.Count} packageable entries ({sizeMb:0.00} MB compressed) from " +
             $"{files.Count} files; dropped {droppedStatus} by status + {droppedIncomplete} " +
             $"empty-target/incomplete-key. Corpus by status: {detail}.");
         return 0;

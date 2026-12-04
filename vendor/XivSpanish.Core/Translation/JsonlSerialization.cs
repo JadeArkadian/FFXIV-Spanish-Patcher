@@ -3,11 +3,11 @@ using System.Text.Json;
 namespace XivSpanish.Translation;
 
 /// <summary>
-/// Single canonical serializer for the JSONL translation corpus. The on-disk byte format
-/// (one <see cref="TranslationEntry"/> per line) is REAL committed data; these options lock
-/// that format and must not change. <see cref="TranslationEntry"/> and
-/// <see cref="TranslationSourceKey"/> carry explicit <c>[JsonPropertyName]</c> attributes, so
-/// no naming policy is needed to produce camelCase keys.
+/// Single serializer for the JSON lines of the translation blob (one
+/// <see cref="TranslationEntry"/> per line; see <see cref="TranslationBlob"/>). It also reads a
+/// raw corpus line, whose <c>source</c> becomes the entry's fingerprint.
+/// <see cref="TranslationEntry"/> and <see cref="TranslationSourceKey"/> carry explicit
+/// <c>[JsonPropertyName]</c> attributes, so no naming policy is needed to produce camelCase keys.
 /// </summary>
 public static class JsonlSerialization
 {

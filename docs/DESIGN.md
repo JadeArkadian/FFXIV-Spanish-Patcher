@@ -23,7 +23,7 @@ mod dentro del juego y lo instala directamente en Penumbra, sin pasar por un `.p
 | GUI | .NET 10, Avalonia UI y MVVM |
 | Paridad | Una sola vista XAML y el mismo diseño en Windows, Linux y macOS |
 | Distribución | Self-contained y single-file por RID; Nexus reutiliza el mismo ZIP de GitHub para Linux y macOS (Windows solo en GitHub) |
-| Traducciones | Blob Zstandard-JSONL embebido en el ejecutable single-file |
+| Traducciones | Blob Zstandard (huellas de la fuente + JSONL) embebido en el ejecutable single-file |
 | Datos FFXIV | Extracción lean desde la instalación del usuario |
 | Integridad | Obligatoria; no existe opción para desactivarla |
 | Version mismatch | Confirmación explícita y *best effort* auditable |
@@ -86,9 +86,9 @@ PatchPipeline           orquesta y emite PipelineEvent
 ```mermaid
 flowchart LR
   A["Cargar corpus"] --> B["Generar todas categorías"]
-  B --> C["SeString gate"]
-  C --> D["Resolver hojas, filas y páginas"]
-  D --> E["Leer EXD y aplicar replacements"]
+  B --> D["Resolver hojas, filas y páginas"]
+  D --> C["Leer EXD y pasar el SeString gate"]
+  C --> E["Aplicar replacements"]
   E --> F["Guard de contaminación"]
   F --> G["Escribir árbol v4 temporal"]
   G --> H["Verificar árbol"]
@@ -442,6 +442,25 @@ apuntando al asset versionado.
 
 `translations.dat` contiene solo filas empaquetables (`approved`/`gold`, target no vacío y source key
 útil). `recommended-game-version.txt` y `translation-milestones.md` se embeben como recursos.
+
+El blob no lleva el texto inglés de cada fila, sino su huella: los primeros 48 bits del SHA-256 del
+texto (`SourceFingerprint`). El texto ya está en el juego del usuario, así que el patcher lo lee de
+la columna, calcula su huella y solo escribe la traducción cuando coincide con la de la fila. La
+comparación es siempre de la columna entera, nunca de una parte. De esa huella dependen:
+
+- la verificación de cada fila: si un parche cambió el texto, la fila se queda en inglés;
+- la localización de la columna cuando la etiqueta de campo del corpus no coincide con la del
+  juego (por ejemplo `Quest`, `CustomTalk` o `Snipe`);
+- el broadcast a filas duplicadas que el corpus no lista, con un catálogo por hoja, campo y huella;
+- el guard de contaminación, que cuenta las fuentes que no aparecen.
+
+Sin el texto, el blob pasa de 29,9 a 19,5 MiB. La huella no baja de 48 bits porque el broadcast
+compara cientos de millones de pares por generación: con 32 saldría una traducción equivocada cada
+pocos builds. El gate SeString necesita el texto fuente, así que corre mientras se parchea cada
+página, sobre las filas cuyo texto se encontró.
+
+Dentro del blob, las huellas van juntas antes de las líneas JSON (`TranslationBlob`): son bytes
+aleatorios y mezcladas con el texto costarían más al compresor de lo que pesan.
 
 ```text
 FFXIV-Spanish JSONL

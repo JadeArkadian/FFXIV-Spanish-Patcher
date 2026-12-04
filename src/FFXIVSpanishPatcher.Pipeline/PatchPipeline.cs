@@ -8,8 +8,8 @@ using XivSpanish.Translation;
 namespace FFXIVSpanishPatcher.Pipeline;
 
 /// <summary>
-/// Orchestrates a full run: load translations -> SeString gate -> resolve/group pages -> patch each
-/// page (with duplicate-row broadcast and safe field aliases) -> contamination guard -> package
+/// Orchestrates a full run: load translations -> resolve/group pages -> patch each page (SeString
+/// gate, duplicate-row broadcast and safe field aliases) -> contamination guard -> package
 /// -> mandatory integrity verification -> atomic promotion. Progress is reported as
 /// <see cref="PipelineEvent"/>s so
 /// the GUI can stream a console. This is the orchestration ported from the upstream Packager's
@@ -75,11 +75,8 @@ public sealed class PatchPipeline
 
         Report(PipelineComponent.Patcher, "Cargando traducciones (FFXIVSpanish)", PipelineLevel.Ok, entries.Count);
 
-        var unsafeSeStringEntries = new HashSet<TranslationEntry>();
         bool IsPackageableEntry(TranslationEntry e)
             => PackageableEntry.IsPackageable(e, request.Statuses);
-        bool IsCandidate(TranslationEntry e)
-            => IsPackageableEntry(e) && !unsafeSeStringEntries.Contains(e);
         var candidateEntries = entries.Count(IsPackageableEntry);
         var categoryStatistics = TranslationCategoryCatalog.All.ToDictionary(
             category => category.Domain,
@@ -91,6 +88,7 @@ public sealed class PatchPipeline
         }
 
         var appliedWrites = 0;
+        var unsafeSeStringEntries = 0;
         var rowMisses = 0;
         var missingSheetEntries = 0;
         var missingPageEntries = 0;
@@ -110,7 +108,7 @@ public sealed class PatchPipeline
             MissingPages: missingPages.Count,
             MissingPageEntries: missingPageEntries,
             UnresolvedRows: unresolvedRows,
-            UnsafeSeStringEntries: unsafeSeStringEntries.Count,
+            UnsafeSeStringEntries: unsafeSeStringEntries,
             UnsupportedPages: unsupportedPages,
             UnsupportedPageEntries: unsupportedPageEntries,
             PatchedPages: patchedPages,
@@ -153,28 +151,9 @@ public sealed class PatchPipeline
             Report(PipelineComponent.Patcher, message, PipelineLevel.Warning, entryCount);
         }
 
-        // 2. SeString gate over the build candidates. Unsafe rows are skipped; a few bad corpus
-        // rows must not abort an otherwise valid package.
-        var gate = ManifestSeStringGate.Check(entries.Where(IsPackageableEntry), workers);
-        if (gate.Count > 0)
-        {
-            foreach (var violation in gate)
-            {
-                unsafeSeStringEntries.Add(violation.Entry);
-                categoryStatistics[TranslationCategoryCatalog.DomainOf(violation.Entry)].UnsafeSeStringEntries++;
-                Report(
-                    PipelineComponent.Patcher,
-                    $"omitida fila insegura: {violation.Describe()}",
-                    PipelineLevel.Warning);
-            }
-
-            Report(PipelineComponent.Pipeline,
-                $"SeString gate: {gate.Count} fila(s) omitida(s) por SeString incompatible. Se continúa con el resto.", PipelineLevel.Warning);
-        }
-
         cancellationToken.ThrowIfCancellationRequested();
 
-        // 3. Open the game-data backend (live client or vanilla snapshot).
+        // 2. Open the game-data backend (live client or vanilla snapshot).
         Report(PipelineComponent.Extractor, "Verificando archivos base del juego...");
         IPatchBackend backend;
         try
@@ -195,14 +174,14 @@ public sealed class PatchPipeline
         {
             Report(PipelineComponent.Extractor, "Archivos base verificados", PipelineLevel.Ok);
 
-            // 4. Group candidates by EXD page path.
+            // 3. Group candidates by EXD page path.
             var pages = new Dictionary<string, PagePatch>(StringComparer.OrdinalIgnoreCase);
             var unresolvedBySheet = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             var missingBySheet = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             foreach (var entry in entries)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (!IsCandidate(entry))
+                if (!IsPackageableEntry(entry))
                 {
                     continue;
                 }
@@ -245,7 +224,7 @@ public sealed class PatchPipeline
 
                 page.AddManifest(
                     key.RowId!.Value,
-                    new StringReplacement(entry.Source, entry.Target, string.IsNullOrWhiteSpace(key.Field) ? null : key.Field),
+                    new StringReplacement(entry.Fingerprint, entry.Target, string.IsNullOrWhiteSpace(key.Field) ? null : key.Field),
                     Conflict);
             }
 
@@ -273,12 +252,10 @@ public sealed class PatchPipeline
                 return PatchResult.Failure(PatchOutcome.NothingToPackage, Statistics());
             }
 
-            // 5. Broadcast table: approved target per sheet+field+source (ambiguous source -> null).
-            var broadcast = BuildBroadcastCatalog(
-                entries.Where(e => !unsafeSeStringEntries.Contains(e)).ToList(),
-                request.Statuses);
+            // 4. Broadcast table: approved target per sheet+field+source (ambiguous source -> null).
+            var broadcast = BuildBroadcastCatalog(entries, request.Statuses);
 
-            // 6. Patch each page into an isolated per-run staging tree.
+            // 5. Patch each page into an isolated per-run staging tree.
             var runStaging = Path.Combine(request.StagingPath, Guid.NewGuid().ToString("N"));
             var temporaryOutput = string.Empty;
             var missedAbsentSource = 0;
@@ -328,6 +305,10 @@ public sealed class PatchPipeline
                         continue;
                     }
 
+                    // SeString gate: rows left out because their target does not fit the game's text.
+                    unsafeSeStringEntries += work.UnsafeEntries;
+                    category.UnsafeSeStringEntries += work.UnsafeEntries;
+
                     var result = work.Result!;
                     appliedWrites += result.Applied;
                     rowMisses += result.Missed.Count;
@@ -340,7 +321,7 @@ public sealed class PatchPipeline
                             missedAbsentSource++;
                         }
 
-                        Debug($"miss {page.Sheet}/{miss.RowId}: {miss.Reason} | source: {Preview(miss.Source)}");
+                        Debug($"miss {page.Sheet}/{miss.RowId}{(miss.Field is null ? string.Empty : $".{miss.Field}")}: {miss.Reason}");
                     }
 
                     if (result.Applied > 0)
@@ -361,6 +342,12 @@ public sealed class PatchPipeline
                         result.Applied);
                 }
 
+                if (unsafeSeStringEntries > 0)
+                {
+                    Report(PipelineComponent.Pipeline,
+                        $"SeString gate: {unsafeSeStringEntries} fila(s) omitida(s) por SeString incompatible. Se continúa con el resto.", PipelineLevel.Warning);
+                }
+
                 if (appliedWrites == 0 || writer.FileCount == 0)
                 {
                     if (gameReadErrors > 0 && gameReadErrors == pages.Count)
@@ -377,7 +364,7 @@ public sealed class PatchPipeline
                     return PatchResult.Failure(PatchOutcome.NothingToPackage, Statistics(writer.FileCount));
                 }
 
-                // 7. Guard over readable rows only. Missing sheets/pages never lower this rate.
+                // 6. Guard over readable rows only. Missing sheets/pages never lower this rate.
                 var guard = ContaminationGuard.Evaluate(
                     appliedWrites,
                     missedAbsentSource,
@@ -401,7 +388,7 @@ public sealed class PatchPipeline
 
                 AddTextures(request, backend, writer, (component, message, level, count) => Report(component, message, level, count));
 
-                // 8. Write and verify the v4 tree, archive it, verify the ZIP, then promote atomically.
+                // 7. Write and verify the v4 tree, archive it, verify the ZIP, then promote atomically.
                 writer.WriteTree(request.Meta, request.Categories);
                 var treeProblems = new ModTreeVerifier().Verify(writer.StagingPath, writer.DeclaredFiles);
                 if (treeProblems.Count > 0)
@@ -601,6 +588,46 @@ public sealed class PatchPipeline
                 return work.Skipped(PageSkip.Unsupported, $"omitida página {exdPath}: {exception.Message}");
             }
 
+            // SeString gate. The source is the game's own text, so it is only known here: a listed
+            // row whose target is not payload-compatible with the column it translates is left
+            // out, and the rest of the page is packaged. A few bad corpus rows must not abort it.
+            var unsafeRows = new List<(uint RowId, StringReplacement Replacement, SeStringCompatibilityReport Report)>();
+            foreach (var column in broadcastColumns)
+            {
+                foreach (var replacement in page.Row(column.RowId))
+                {
+                    if (replacement.Fingerprint == column.Fingerprint
+                        && ManifestSeStringGate.Check(column.Source, replacement.Target) is { } report)
+                    {
+                        unsafeRows.Add((column.RowId, replacement, report));
+                    }
+                }
+            }
+
+            // A write into a blank column has no game text to compare: its target stands alone.
+            foreach (var (rowId, replacements) in page.ToReplacements())
+            {
+                foreach (var replacement in replacements)
+                {
+                    if (replacement.HasEmptySource
+                        && ManifestSeStringGate.Check(string.Empty, replacement.Target) is { } report)
+                    {
+                        unsafeRows.Add((rowId, replacement, report));
+                    }
+                }
+            }
+
+            foreach (var (rowId, replacement, report) in unsafeRows)
+            {
+                // The same text in two columns reports the row twice; it is left out once.
+                if (page.Remove(rowId, replacement))
+                {
+                    work.UnsafeEntries++;
+                    var label = $"{page.Sheet}/{rowId}{(replacement.Field is null ? string.Empty : $".{replacement.Field}")}";
+                    Conflict($"omitida fila insegura: {ManifestSeStringGate.Describe(label, report)}");
+                }
+            }
+
             var broadcasted = 0;
             var payloadBroadcasted = 0;
             foreach (var column in broadcastColumns)
@@ -613,17 +640,16 @@ public sealed class PatchPipeline
 
                 if (page.Add(
                         column.RowId,
-                        new StringReplacement(column.Source, decision.Target, decision.ReplacementField),
+                        new StringReplacement(column.Fingerprint, decision.Target, decision.ReplacementField),
                         Conflict))
                 {
                     broadcasted++;
                 }
             }
 
-            // Payload-bearing duplicates cannot be matched by tokenized source (the corpus is
-            // run-aware, the base re-tokenization is flat), so they are broadcast by raw byte
-            // identity: every base row byte-identical to an explicitly-translated payload row
-            // receives that row's reviewed replacement. This closes the gap that left duplicate
+            // Payload-bearing duplicates are broadcast by raw byte identity, never through the
+            // sheet-wide catalog: every base row byte-identical to an explicitly-translated payload
+            // row receives that row's reviewed replacement. This closes the gap that left duplicate
             // payload rows (e.g. Addon 196, a byte-identical twin of the translated row 111)
             // showing vanilla English.
             foreach (var sibling in BroadcastPlanner.PlanPayloadSiblings(
@@ -652,7 +678,7 @@ public sealed class PatchPipeline
             {
                 if (page.Add(
                         decision.RowId,
-                        new StringReplacement(decision.Source, decision.Target, decision.ReplacementField),
+                        new StringReplacement(decision.Fingerprint, decision.Target, decision.ReplacementField),
                         Conflict))
                 {
                     fieldAliasBroadcasted++;
@@ -738,6 +764,21 @@ public sealed class PatchPipeline
             var field = ordinal < fieldNames.Count ? fieldNames[ordinal] : string.Empty;
             // The raw signature only identifies payload-bearing duplicates; plain rows match by text.
             var hasPayload = SeStringCompatibilityValidator.HasPayloads(source);
+            if (hasPayload)
+            {
+                // The corpus fingerprints the run-aware text. Plain text reads the same either way.
+                try
+                {
+                    source = SeStringTreeTokenizer.TokenizeRawText(rawString);
+                }
+                catch (Exception exception) when (exception is not OutOfMemoryException)
+                {
+                    // A payload the tree parser cannot read takes no part in the gate or the
+                    // broadcast, rather than failing the whole run.
+                    continue;
+                }
+            }
+
             columns.Add(new BroadcastColumn(
                 rowId,
                 field,
@@ -829,13 +870,6 @@ public sealed class PatchPipeline
            $"{statistics.UnresolvedRows} fila(s) fuera de versión, {statistics.UnsupportedPageEntries} entrada(s) " +
            $"en páginas no soportadas y {statistics.UnsafeSeStringEntries} fila(s) SeString omitida(s).";
 
-    /// <summary>Single-line, length-capped source preview for diagnostic logs.</summary>
-    private static string Preview(string source)
-    {
-        var flat = source.Replace("\r", " ").Replace("\n", " ");
-        return flat.Length <= 160 ? flat : flat[..160] + "…";
-    }
-
     private static string PageResultMessage(string sheet, IReadOnlyList<MissedReplacement> missed)
     {
         if (missed.Count == 0)
@@ -855,7 +889,7 @@ public sealed class PatchPipeline
         return $"{sheet}: {missed.Count} miss(es), rowId(s): {visibleRowIds}{remainder}";
     }
 
-    /// <summary>Replacements grouped for one EXD page, deduped per (field, source).</summary>
+    /// <summary>Replacements grouped for one EXD page, deduped per (field, source fingerprint).</summary>
     private sealed class PagePatch(string sheet, string domain)
     {
         private readonly Dictionary<uint, List<StringReplacement>> _rows = new();
@@ -879,7 +913,7 @@ public sealed class PatchPipeline
             }
 
             var existing = list.FirstOrDefault(item =>
-                item.Source == replacement.Source
+                item.Fingerprint == replacement.Fingerprint
                 && string.Equals(item.Field, replacement.Field, StringComparison.Ordinal));
             if (existing is null)
             {
@@ -890,10 +924,30 @@ public sealed class PatchPipeline
             if (existing.Target != replacement.Target)
             {
                 onConflict?.Invoke(
-                    $"conflicto fila {rowId}: fuente '{replacement.Source}' (campo '{replacement.Field}') con varios destinos, se mantiene '{existing.Target}'");
+                    $"conflicto fila {rowId}: la misma fuente (campo '{replacement.Field}') tiene varios destinos, se mantiene '{existing.Target}'");
             }
 
             return false;
+        }
+
+        /// <summary>The replacements gathered for one row; none when the row has no entry.</summary>
+        public IReadOnlyList<StringReplacement> Row(uint rowId)
+            => _rows.TryGetValue(rowId, out var list) ? list : [];
+
+        public bool Remove(uint rowId, StringReplacement replacement)
+        {
+            if (!_rows.TryGetValue(rowId, out var list) || !list.Remove(replacement))
+            {
+                return false;
+            }
+
+            // A row left with nothing is unlisted again, so a duplicate's translation can fill it.
+            if (list.Count == 0)
+            {
+                _rows.Remove(rowId);
+            }
+
+            return true;
         }
 
         public IReadOnlyDictionary<uint, IReadOnlyList<StringReplacement>> ToReplacements()
@@ -913,6 +967,7 @@ public sealed class PatchPipeline
         public PageSkip? Skip { get; private set; }
         public string? SkipMessage { get; private set; }
         public bool ReadFailed { get; set; }
+        public int UnsafeEntries { get; set; }
         public ExdPatchResult? Result { get; set; }
         public ExceptionDispatchInfo? Failure { get; set; }
 

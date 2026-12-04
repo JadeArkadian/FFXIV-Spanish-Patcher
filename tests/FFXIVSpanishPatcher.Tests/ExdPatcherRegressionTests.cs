@@ -80,6 +80,23 @@ public sealed class ExdPatcherRegressionTests
     }
 
     [Fact]
+    public void Patch_SourceThatIsOnlyPartOfTheColumn_IsAMissAndLeavesTheRowAlone()
+    {
+        // The game's text changed around the old source: the old translation is not for it.
+        var exd = SyntheticExd.BuildExd([(1u, "Hello there")]);
+        var replacements = new Dictionary<uint, IReadOnlyList<StringReplacement>>
+        {
+            [1u] = [new StringReplacement("Hello", "Hola")],
+        };
+
+        var result = ExdPatcher.Patch(exd, fixedDataSize: 4, stringColumnOffsets: [0], replacements);
+
+        Assert.Equal(0, result.Applied);
+        Assert.Equal("source string not present in row string columns", Assert.Single(result.Missed).Reason);
+        Assert.Equal("Hello there"u8.ToArray(), ExdRowReader.ReadRawStrings(result.Bytes, 4, [0]).Single().Raw);
+    }
+
+    [Fact]
     public void Patch_PlainQuestDialogue_CreatesPlayerGenderConditional()
     {
         const string source = "Could it be!? The Warrior of Darkness!";

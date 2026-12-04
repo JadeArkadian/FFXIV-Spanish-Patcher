@@ -494,10 +494,22 @@ public sealed class PatchPipelineTests : IDisposable
     [Fact]
     public void Run_SkipsUnsafeSeStringRows_AndPackagesRest()
     {
+        // Row 999 holds a real line-break payload; its translation drops it.
+        byte[] payloadRow = [.. "Line"u8, 0x02, 0x10, 0x01, 0x03, .. "two"u8];
+        var source = new FakeExdSource()
+            .AddPage(ExdPath, SyntheticExd.BuildExdRaw(
+            [
+                (1u, ["Independent Arms Mender"u8.ToArray()]),
+                (2u, [[]]),
+                (262u, ["Healing Magic Potency"u8.ToArray()]),
+                (999u, [payloadRow]),
+                (3256u, ["Healing Magic Potency"u8.ToArray()]),
+            ], fixedSize: 4))
+            .AddLayout("Addon", new ExdLayout(4, [0], 1));
         var entries = ApprovedManifest()
-            .Append(Approved(999u, "Legacy <PayloadFF> source", "Fuente <PayloadFF> legacy"))
+            .Append(Approved(999u, "Line<NewLine>two", "Línea dos"))
             .ToList();
-        var pipeline = new PatchPipeline(new ListTranslationSource(entries), new FakePatchBackendFactory(BuildSource()));
+        var pipeline = new PatchPipeline(new ListTranslationSource(entries), new FakePatchBackendFactory(source));
         var events = new List<PipelineEvent>();
 
         var result = pipeline.Run(
@@ -509,11 +521,54 @@ public sealed class PatchPipelineTests : IDisposable
         Assert.Equal(PatchOutcome.PackagedWithMisses, result.Outcome);
         Assert.Equal(4, result.Applied);
         Assert.Equal(1, result.Skipped);
+        Assert.Equal(0, result.Missed);
         Assert.Equal(1, result.Statistics.UnsafeSeStringEntries);
+        Assert.Contains(events, e =>
+            e.Level == PipelineLevel.Warning
+            && e.Message.Contains("omitida fila insegura", StringComparison.Ordinal)
+            && e.Message.Contains("Addon/999", StringComparison.Ordinal));
         Assert.Contains(events, e =>
             e.Level == PipelineLevel.Warning
             && e.Message.Contains("SeString gate", StringComparison.OrdinalIgnoreCase)
             && e.Message.Contains("omitida", StringComparison.OrdinalIgnoreCase));
+
+        // The unsafe row keeps the game's own bytes.
+        using var archive = ZipFile.OpenRead(result.OutputPath!);
+        var patched = ExdRowReader.ReadRawStrings(ReadExdEntryBytes(archive, ExdPath), 4, [0]);
+        Assert.Equal(payloadRow, patched.Single(row => row.RowId == 999u).Raw);
+    }
+
+    [Fact]
+    public void Run_UnsafeRow_StillReceivesItsByteIdenticalTwinsTranslation()
+    {
+        // Rows 998 and 999 are the same bytes. 999's own translation drops the line break and is
+        // left out; the row is then filled from 998's reviewed one, as any unlisted twin is.
+        byte[] payloadRow = [.. "Line"u8, 0x02, 0x10, 0x01, 0x03, .. "two"u8];
+        var source = new FakeExdSource()
+            .AddPage(ExdPath, SyntheticExd.BuildExdRaw(
+            [
+                (998u, [payloadRow]),
+                (999u, [payloadRow]),
+            ], fixedSize: 4))
+            .AddLayout("Addon", new ExdLayout(4, [0], 1))
+            .AddFieldNames("Addon", "Text");
+        List<TranslationEntry> entries =
+        [
+            Approved("Addon", 998u, "Text", ExdPath, "Line<NewLine>two", "Línea<NewLine>dos"),
+            Approved("Addon", 999u, "Text", ExdPath, "Line<NewLine>two", "Línea dos"),
+        ];
+        var pipeline = new PatchPipeline(new ListTranslationSource(entries), new FakePatchBackendFactory(source));
+
+        var result = pipeline.Run(Request(), cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success);
+        Assert.Equal(2, result.Applied);
+        Assert.Equal(1, result.Statistics.UnsafeSeStringEntries);
+        using var archive = ZipFile.OpenRead(result.OutputPath!);
+        var patched = ExdRowReader.ReadRawStrings(ReadExdEntryBytes(archive, ExdPath), 4, [0]);
+        byte[] expected = [.. "Línea"u8, 0x02, 0x10, 0x01, 0x03, .. "dos"u8];
+        Assert.Equal(expected, patched.Single(row => row.RowId == 998u).Raw);
+        Assert.Equal(expected, patched.Single(row => row.RowId == 999u).Raw);
     }
 
     [Fact]

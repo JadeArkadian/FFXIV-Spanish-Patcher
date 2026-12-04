@@ -2,6 +2,18 @@
 
 Resumen de todos los cambios relevantes del proyecto.
 
+## v0.7.1
+
+### Descarga más ligera
+
+- El patcher y el plugin pesan unos 10 MB menos. La traducción ya no lleva consigo el texto inglés
+  original de cada línea, sino una huella corta de ese texto: el original se lee del juego que
+  tienes instalado.
+- La traducción solo se escribe cuando el texto del juego es exactamente el que se tradujo. Si un
+  parche cambió una línea, se queda en inglés hasta que se revise, como hasta ahora.
+- Corregido: en cuatro filas de `CustomTalk` se traducía también un identificador interno del juego
+  que contenía la palabra «Shop» o «Catalysts». Ahora ese identificador se deja intacto.
+
 ## v0.7.0
 
 ### Texturas traducidas (nuevo, opcional)
