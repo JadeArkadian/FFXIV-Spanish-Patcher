@@ -2,6 +2,24 @@
 
 Resumen de todos los cambios relevantes del proyecto.
 
+## v0.6.5
+
+### Correcciones
+
+- Corregido un fallo que dejaba sin texto algunas líneas de diálogo y podía bloquear la cinemática
+  hasta saltarla (detectado en la misión **All Good Things**). Afectaba a 14 textos: una línea en
+  cada una de 12 misiones y la descripción de dos acciones, que se veía cortada.
+
+### Traducción
+
+- Revisión de la traducción
+
+### Dependencias
+
+- Actualizadas Avalonia (12.2.0 → 12.2.1), xunit.v3 (4.0.3 → 4.0.4) y
+  xunit.runner.visualstudio (4.0.1 → 4.0.2).
+- Actualizada la acción de publicación de releases `softprops/action-gh-release` (3.0.4 → 3.0.5).
+
 ## v0.6.4
 
 ### Traducción

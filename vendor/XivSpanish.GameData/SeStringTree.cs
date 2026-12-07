@@ -378,51 +378,33 @@ public static class SeStringTree
         return false;
     }
 
-    // Re-encodes a run length, preserving the original marker form when the value still fits (so an
-    // unchanged run round-trips byte-identically). The inline form stops at type byte 0xCF
-    // (length 206); 0xD0..0xEF are expression types, so length 207 and above must use an extended
-    // 0xF0..0xFE marker.
+    // Re-encodes a run length. The inline form stops at type byte 0xCF (length 206); 0xD0..0xEF are
+    // expression types, so length 207 and above must use an extended 0xF0..0xFE marker. A length
+    // that was already spelled with a marker keeps that form.
+    //
+    // The marker has one mask bit per NON-ZERO byte of the value and only those bytes follow it, as
+    // in the game's own data (256 is F1 01, never F2 01 00). A zero byte must never be written: it
+    // is a NUL inside the string, and the client stops reading the text there.
     private static byte[] EncodeRunLength(int value, byte originalMarker)
     {
-        if (originalMarker is >= 0x01 and <= 0xCF)
+        if (value <= 0xCE && (value == 0 || originalMarker is not (>= 0xF0 and <= 0xFE)))
         {
-            if (value is >= 0 and <= 0xCE)
+            return [(byte)(value + 1)];
+        }
+
+        var bytes = new List<byte>(5) { 0 };
+        var mask = 0;
+        for (var index = 3; index >= 0; index--)
+        {
+            var part = (byte)(value >> (8 * index));
+            if (part != 0)
             {
-                return [(byte)(value + 1)];
+                mask |= 1 << index;
+                bytes.Add(part);
             }
         }
-        else if (originalMarker is >= 0xF0 and <= 0xFE && FitsMarker(value, originalMarker))
-        {
-            return EmitMarker(value, originalMarker);
-        }
 
-        if (value <= 0xCE) { return [(byte)(value + 1)]; }
-        if (value <= 0xFF) { return EmitMarker(value, 0xF0); }
-        if (value <= 0xFFFF) { return EmitMarker(value, 0xF2); }
-        if (value <= 0xFFFFFF) { return EmitMarker(value, 0xF6); }
-        return EmitMarker(value, 0xFE);
-    }
-
-    private static bool FitsMarker(int value, byte marker)
-    {
-        var count = ByteCount(marker);
-        return count >= 4 || (uint)value < (1u << (8 * count));
-    }
-
-    private static int ByteCount(byte marker)
-    {
-        var mask = marker + 1;
-        return ((mask & 0b1000) >> 3) + ((mask & 0b0100) >> 2) + ((mask & 0b0010) >> 1) + (mask & 0b0001);
-    }
-
-    private static byte[] EmitMarker(int value, byte marker)
-    {
-        var mask = marker + 1;
-        var bytes = new List<byte> { marker };
-        if ((mask & 0b1000) != 0) { bytes.Add((byte)(value >> 24)); }
-        if ((mask & 0b0100) != 0) { bytes.Add((byte)(value >> 16)); }
-        if ((mask & 0b0010) != 0) { bytes.Add((byte)(value >> 8)); }
-        if ((mask & 0b0001) != 0) { bytes.Add((byte)value); }
+        bytes[0] = (byte)(0xF0 + mask - 1);
         return bytes.ToArray();
     }
 }
