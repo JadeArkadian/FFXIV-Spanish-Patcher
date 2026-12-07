@@ -89,7 +89,7 @@ jobs:
 
       - name: Attach to release
         if: matrix.rid != 'win-x64'
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           name: ${{ needs.validate-tag.outputs.tag }}
           generate_release_notes: true
@@ -149,7 +149,7 @@ jobs:
         run: ./.github/scripts/release/package-windows.sh "${{ needs.validate-tag.outputs.version }}"
 
       - name: Attach Windows to release
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           name: ${{ needs.validate-tag.outputs.tag }}
           generate_release_notes: true
@@ -185,7 +185,7 @@ jobs:
           "${{ needs.validate-tag.outputs.tag }}"
 
       - name: Attach plugin to release
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           name: ${{ needs.validate-tag.outputs.tag }}
           generate_release_notes: true
