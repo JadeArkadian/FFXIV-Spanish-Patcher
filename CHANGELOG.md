@@ -2,33 +2,17 @@
 
 Resumen de todos los cambios relevantes del proyecto.
 
-## v0.7.1
+## v0.7.0
 
 ### Descarga más ligera
 
-- El patcher y el plugin pesan unos 10 MB menos. La traducción ya no lleva consigo el texto inglés
-  original de cada línea, sino una huella corta de ese texto: el original se lee del juego que
-  tienes instalado.
-- La traducción solo se escribe cuando el texto del juego es exactamente el que se tradujo. Si un
-  parche cambió una línea, se queda en inglés hasta que se revise, como hasta ahora.
-- Corregido: en cuatro filas de `CustomTalk` se traducía también un identificador interno del juego
-  que contenía la palabra «Shop» o «Catalysts». Ahora ese identificador se deja intacto.
+- El patcher y el plugin pesan unos 10 MB menos
 
-## v0.7.0
+### Texturas traducidas (NUEVO)
 
-### Texturas traducidas (nuevo, opcional)
-
-- Los rótulos que el juego dibuja como imagen (nombre de zona y de mazmorra al entrar, «Quest
-  Accepted» y similares) pueden salir en castellano. La opción **Incluir texturas traducidas** está
-  apagada por defecto, tanto en el patcher como en el plugin.
-- Las texturas no van dentro del patcher ni del plugin: se descargan de un repositorio aparte a una
-  caché local, y solo lo que falta o ha cambiado. Marcar la casilla no descarga nada; la descarga se
-  hace al crear o regenerar la traducción.
-- Primer lote: 258 rótulos de zonas y mazmorras (unos 42 MB de descarga).
-- En Penumbra las texturas son una opción aparte del mod, **Texturas traducidas**, que se puede
-  apagar sin regenerar.
-- Si un parche de FFXIV cambia una imagen original, su versión traducida se deja fuera del mod con
-  un aviso, en vez de tapar la nueva.
+- Se ha agregado una nueva opción para descargar y generar el mod de traducción con las texturas
+  del juego localizadas. Esta opción está desactivada por defecto.
+- Primer lote: 258 rótulos de zonas y mazmorras (unos 42 MB de descarga incremental).
 
 ### Plugin de Dalamud
 
