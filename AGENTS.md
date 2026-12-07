@@ -173,8 +173,11 @@ Fuente `.psd` en `FFXIV-Spanish` (`data/textures/psd/`, ruta espejo del juego); 
 el repo hermano `FFXIV-Spanish-Textures` (`manifest.json` + `tex/<ruta>.zst`). Exportar:
 
 ```bash
-dotnet run --project tools/XivSpanish.TextureBuilder -c Release -- export --upstream ../FFXIV-Spanish --game <ruta del juego> --out ../FFXIV-Spanish-Textures
+dotnet run --project tools/XivSpanish.TextureBuilder -c Release -- export
 ```
+
+Sin opciones usa los repos hermanos (`../FFXIV-Spanish`, `../FFXIV-Spanish-Textures`) y autodetecta
+el juego; `--upstream`, `--out` y `--game` los sustituyen.
 
 El exportador lee dimensiones y mipmaps de la textura original del juego local y deriva la gemela
 de baja resolucion. Publicar es commitear y pushear ese repo; no hay release ni paso en CI. Cambiar

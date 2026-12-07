@@ -99,7 +99,8 @@ FFXIV-Spanish-Patcher              tool de exportación + clientes
 
 ### 4.3 Exportación (`XivSpanish.TextureBuilder`)
 
-`sync --upstream <FFXIV-Spanish> --game <ruta del juego> --out <FFXIV-Spanish-Textures>`:
+`export [--upstream <FFXIV-Spanish>] [--game <ruta del juego>] [--out <FFXIV-Spanish-Textures>]`
+(por defecto: repos hermanos y juego autodetectado):
 
 1. Recorre `data/textures/psd/`; la ruta relativa es la ruta del juego.
 2. Salta los `.psd` cuya huella ya figura en el manifiesto (exportación incremental).
