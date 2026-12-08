@@ -43,6 +43,13 @@ public static class SeStringParser
     /// <returns>List of Literal and Payload segments.</returns>
     public static List<SeStringSegment> Parse(byte[] bytes) => ParseCore(bytes, opaqueRuns: true);
 
+    /// <summary>
+    /// Legacy flat parse used ONLY by run-aware corpus migration: it does NOT treat a 0xFF run as a
+    /// single opaque payload, so it reproduces the original tokenization the corpus sources were
+    /// generated with (run prefix bytes flow through as literal/raw bytes). Do not use for patching.
+    /// </summary>
+    public static List<SeStringSegment> ParseLegacy(byte[] bytes) => ParseCore(bytes, opaqueRuns: false);
+
     private static List<SeStringSegment> ParseCore(byte[] bytes, bool opaqueRuns)
     {
         var segments = new List<SeStringSegment>();

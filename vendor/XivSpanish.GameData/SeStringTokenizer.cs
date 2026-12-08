@@ -22,6 +22,12 @@ public sealed record TokenizedSeString(string Text, IReadOnlyList<TokenOccurrenc
 public sealed record TokenOccurrence(string Token, byte[] Bytes);
 
 /// <summary>
+/// One known baliza reference located inside tokenized text: its exact character span and its
+/// base token name (without the <c>#N</c> disambiguation suffix).
+/// </summary>
+public sealed record SeTokenSpan(int Start, int Length, string BaseName);
+
+/// <summary>
 /// Converts parsed <see cref="SeStringSegment"/> lists into a reversible tokenized text form
 /// and back. Each <see cref="SeStringSegment.Payload"/> becomes a friendly token (baliza) so
 /// that manifest <c>source</c>/<c>target</c> strings can carry payloads as plain text, while
@@ -160,6 +166,63 @@ public static class SeStringTokenizer
         }
 
         return new TokenizedSeString(sb.ToString(), tokens);
+    }
+
+    /// <summary>
+    /// Locates known baliza references in tokenized text (escaped literal "&lt;&lt;" is never matched) and returns
+    /// their exact character spans plus the base token name (no <c>#N</c> suffix). Lets
+    /// text-level analyses (e.g. the BatchVerify EN-leak gate) mask payload tokens without
+    /// reimplementing token syntax outside GameData.
+    /// </summary>
+    public static IReadOnlyList<SeTokenSpan> FindTokenSpans(string text)
+    {
+        var spans = new List<SeTokenSpan>();
+
+        for (var i = 0; i < text.Length; i++)
+        {
+            if (text[i] != TokenOpen)
+            {
+                continue;
+            }
+
+            if (i + 1 < text.Length && text[i + 1] == TokenOpen)
+            {
+                i++;
+                continue;
+            }
+
+            var close = text.IndexOf(TokenClose, i + 1);
+            if (close < 0)
+            {
+                continue;
+            }
+
+            var body = text[(i + 1)..close];
+            if (IsKnownTokenBody(body))
+            {
+                var hash = body.IndexOf('#', StringComparison.Ordinal);
+                spans.Add(new SeTokenSpan(i, close - i + 1, hash < 0 ? body : body[..hash]));
+                i = close;
+            }
+        }
+
+        return spans;
+    }
+
+    private static bool IsKnownTokenBody(string body)
+    {
+        var hash = body.IndexOf('#', StringComparison.Ordinal);
+        var baseName = hash < 0 ? body : body[..hash];
+        if (hash >= 0
+            && (hash == body.Length - 1 || !body[(hash + 1)..].All(char.IsAsciiDigit)))
+        {
+            return false;
+        }
+
+        return KnownBaseNames.Contains(baseName)
+            || (baseName.Length == 9
+                && baseName.StartsWith("Payload", StringComparison.Ordinal)
+                && baseName[7..].All(char.IsAsciiHexDigit));
     }
 
     // Returns the longest token in <paramref name="candidates"/> that matches at position

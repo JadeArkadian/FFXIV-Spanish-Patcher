@@ -77,8 +77,19 @@ public static class SheetStringFieldResolver
     /// through Lumina (typed values vs raw String columns) and aggregating the match across rows
     /// until each member is uniquely resolved. It needs the live game data, so the packager uses it
     /// only on the client-backed build path; the snapshot build falls back to the reflection-only
-    /// overload. Returns null when the alignment cannot be determined unambiguously (the caller then
-    /// falls back to <see cref="Resolve(string,int)"/>), so a partial/uncertain map never ships.
+    /// overload.
+    /// </para>
+    /// <para>
+    /// Acceptance criterion: every member that was ever observed with non-empty text MUST end up
+    /// pinned to a unique, distinct ordinal — otherwise this returns null and the caller falls back
+    /// to <see cref="Resolve(string,int)"/>, so a partial/uncertain map never ships. Members that
+    /// are empty in <em>every</em> row (e.g. <c>Snipe</c>'s <c>Unknown14</c>..<c>Unknown18</c>,
+    /// which mirror five columns that are blank sheet-wide) can never be disambiguated by content,
+    /// so they are assigned arbitrarily but deterministically: in declaration order, each takes the
+    /// lowest still-free ordinal remaining in its candidate set. That assignment is harmless because
+    /// no row carries text in those columns, so no replacement can ever target them; and it stops a
+    /// handful of blank columns from rejecting the whole sheet's alignment (which is what made
+    /// <c>Snipe</c> fall back to the permuted declaration order and hard-miss 94 rows).
     /// </para>
     /// </summary>
     [UnconditionalSuppressMessage(
@@ -139,6 +150,11 @@ public static class SheetStringFieldResolver
             candidates[m] = Enumerable.Range(0, stringColumnCount).ToHashSet();
         }
 
+        // everNonEmpty[m] = this member carried text in at least one row, so content CAN pin it and
+        // we must require it to be pinned. Members that stay false are blank sheet-wide and get the
+        // deterministic leftover assignment in Align.
+        var everNonEmpty = new bool[stringMembers.Length];
+
         foreach (RawRow rawRow in rawRows)
         {
             var typedRow = getRow.Invoke(typedSheet, [rawRow.RowId]);
@@ -151,6 +167,11 @@ public static class SheetStringFieldResolver
             for (var m = 0; m < memberProps.Length; m++)
             {
                 var typedValue = memberProps[m].GetValue(typedRow)?.ToString() ?? string.Empty;
+                if (typedValue.Length > 0)
+                {
+                    everNonEmpty[m] = true;
+                }
+
                 var narrowed = new HashSet<int>();
                 foreach (var ordinal in candidates[m])
                 {
@@ -168,35 +189,62 @@ public static class SheetStringFieldResolver
                     candidates[m] = narrowed;
                 }
 
-                // Early exit once every member is pinned to exactly one ordinal.
+                // Early exit once every member is pinned to exactly one ordinal. This is the only
+                // sound short-circuit: a set of size 1 can never widen, so further rows cannot
+                // change the outcome. Exiting merely because the members seen with text so far are
+                // pinned would be unsound — a member that is blank in every row scanned so far may
+                // still carry text later, and cutting early would hand it the arbitrary
+                // always-blank assignment instead of its real, content-pinned ordinal.
                 if (candidates.All(set => set.Count == 1))
                 {
-                    return BuildOrdered(candidates, stringMembers, stringColumnCount);
+                    return Align(candidates, everNonEmpty, stringMembers, stringColumnCount);
                 }
             }
         }
 
-        return BuildOrdered(candidates, stringMembers, stringColumnCount);
+        return Align(candidates, everNonEmpty, stringMembers, stringColumnCount);
     }
 
-    // Inverts the member->ordinal candidate sets into the column-ordered name array the patcher
-    // needs (names[ordinal] = member). Returns null unless every member is pinned to a distinct
-    // ordinal and every column ends up named, so an ambiguous alignment is rejected outright.
-    private static string[]? BuildOrdered(
+    /// <summary>
+    /// Turns the per-member candidate sets into the column-ordered name array the patcher needs
+    /// (<c>names[ordinal] = member</c>), or null when the alignment is not acceptable.
+    /// <para>
+    /// Runs constraint propagation to a fixed point first (a member pinned to one ordinal removes
+    /// that ordinal from every other member's candidates, which can cascade), then requires every
+    /// member with <paramref name="everNonEmpty"/> set to hold a unique, distinct ordinal. The
+    /// remaining members — blank in every row, hence impossible to pin by content — are assigned
+    /// deterministically in declaration order, each taking the lowest still-free ordinal left in
+    /// its candidate set. That choice is arbitrary but stable across runs, and harmless: no row
+    /// carries text in those columns, so no replacement can be targeted at them.
+    /// </para>
+    /// </summary>
+    internal static string[]? Align(
         HashSet<int>[] candidates,
+        bool[] everNonEmpty,
         string[] members,
         int stringColumnCount)
     {
+        // Work on a copy so propagation never mutates the caller's accumulated sets.
+        var sets = candidates.Select(set => new HashSet<int>(set)).ToArray();
+        Propagate(sets);
+
         var names = new string[stringColumnCount];
         var filled = new bool[stringColumnCount];
-        for (var m = 0; m < candidates.Length; m++)
+
+        // Pass 1: every member ever seen with text must be pinned to its own distinct ordinal.
+        for (var m = 0; m < sets.Length; m++)
         {
-            if (candidates[m].Count != 1)
+            if (!everNonEmpty[m])
+            {
+                continue;
+            }
+
+            if (sets[m].Count != 1)
             {
                 return null;
             }
 
-            var ordinal = candidates[m].Single();
+            var ordinal = sets[m].Single();
             if (filled[ordinal])
             {
                 return null; // Two members resolved to the same column: ambiguous, reject.
@@ -206,7 +254,54 @@ public static class SheetStringFieldResolver
             filled[ordinal] = true;
         }
 
+        // Pass 2: always-blank members take the lowest free ordinal still in their candidate set.
+        for (var m = 0; m < sets.Length; m++)
+        {
+            if (everNonEmpty[m])
+            {
+                continue;
+            }
+
+            var ordinal = sets[m].Where(o => !filled[o]).DefaultIfEmpty(-1).Min();
+            if (ordinal < 0)
+            {
+                return null; // No free column left for a blank member: the map is inconsistent.
+            }
+
+            names[ordinal] = members[m];
+            filled[ordinal] = true;
+        }
+
         return filled.All(f => f) ? names : null;
+    }
+
+    // Constraint propagation to a fixed point: any member with a single candidate owns that
+    // ordinal, so it is removed from every other member's candidate set; each removal may create a
+    // new singleton, so repeat until nothing changes.
+    private static void Propagate(HashSet<int>[] sets)
+    {
+        bool changed;
+        do
+        {
+            changed = false;
+            for (var m = 0; m < sets.Length; m++)
+            {
+                if (sets[m].Count != 1)
+                {
+                    continue;
+                }
+
+                var ordinal = sets[m].Single();
+                for (var other = 0; other < sets.Length; other++)
+                {
+                    if (other != m && sets[other].Remove(ordinal))
+                    {
+                        changed = true;
+                    }
+                }
+            }
+        }
+        while (changed);
     }
 
     private static string[] ReadPhysicalStringColumns(RawRow row, int stringColumnCount)
