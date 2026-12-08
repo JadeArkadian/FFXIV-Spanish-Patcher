@@ -45,6 +45,11 @@ Resumen de todos los cambios relevantes del proyecto.
 - Recalculado el avance global del seguimiento: **709.619/749.998 líneas (94,6 %)** y
   **6.473/7.024 hojas OK (92,2 %)**.
 - Más textos repetidos del juego aparecen ahora traducidos.
+- **Carbuncle** pasa de «Carbúnculo» a **«Carbunclo»**. (Su traduccion correcta al español habria
+  sido "Rubí" pero dado que existen otras entidades que usan ese nombre, incluido el propio 
+  Carbunclo de Rubí, pues se usa este otro termino), y los **Cairn of Return/Passage** del Palacio
+  de los Muertos dejan de ser «mojones» 💩: ahora son el **Túmulo del Retorno** y el **Túmulo del
+  Tránsito**.
 - Revisión de la traducción
 
 ## v0.6.5
