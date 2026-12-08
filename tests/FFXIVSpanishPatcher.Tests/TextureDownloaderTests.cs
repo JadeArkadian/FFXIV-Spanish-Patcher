@@ -342,6 +342,52 @@ public sealed class TextureDownloaderTests : IDisposable
         Assert.Equal(parallelism, peak);
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(8)]
+    public async Task Update_StopsAskingOnceTheNetworkIsGone(int parallelism)
+    {
+        var entries = Enumerable.Range(0, 100).Select(i => server.Publish($"ui/{i:D3}.tex", "t" + i)).ToArray();
+        server.PublishManifest(entries);
+        foreach (var entry in entries)
+        {
+            server.FailuresLeft["tex/" + entry.Path + ".zst"] = int.MaxValue;
+        }
+
+        var cache = new TextureCache(directory);
+        var downloader = new TextureDownloader(new HttpClient(server), Base, cache, _ => TimeSpan.Zero, parallelism);
+
+        var result = await downloader.UpdateAsync(cancellation: TestContext.Current.CancellationToken);
+
+        Assert.Equal(TextureUpdateStatus.Incomplete, result.Status);
+        Assert.Equal(100, result.Missing);
+        // Eight in a row, plus at most the downloads already in flight when the eighth came back.
+        var asked = server.Requests.Where(path => path.StartsWith("tex/", StringComparison.Ordinal)).Distinct().Count();
+        Assert.InRange(asked, 8, 8 + parallelism - 1);
+        Assert.Single(server.Requests, path => path == "manifest.json");
+    }
+
+    [Fact]
+    public async Task Update_ADownloadThatArrivesStartsTheCountAgain()
+    {
+        // Seven lost, one good, over and over: never eight in a row, so every file is asked for.
+        var entries = Enumerable.Range(0, 32).Select(i => server.Publish($"ui/{i:D3}.tex", "t" + i)).ToArray();
+        server.PublishManifest(entries);
+        foreach (var entry in entries.Where((_, i) => i % 8 != 7))
+        {
+            server.Files.TryRemove("tex/" + entry.Path + ".zst", out _);
+        }
+
+        var cache = new TextureCache(directory);
+        var downloader = new TextureDownloader(new HttpClient(server), Base, cache, _ => TimeSpan.Zero, parallelism: 1);
+
+        var result = await downloader.UpdateAsync(cancellation: TestContext.Current.CancellationToken);
+
+        Assert.Equal(28, result.Missing);
+        Assert.Equal(4, cache.Entries().Count);
+        Assert.Equal(32, server.Requests.Where(path => path.StartsWith("tex/", StringComparison.Ordinal)).Distinct().Count());
+    }
+
     /// <summary>Progress&lt;T&gt; posts to the thread pool; tests need the reports in order, right away.</summary>
     private sealed class SynchronousProgress(Action<TextureDownloadProgress> report) : IProgress<TextureDownloadProgress>
     {

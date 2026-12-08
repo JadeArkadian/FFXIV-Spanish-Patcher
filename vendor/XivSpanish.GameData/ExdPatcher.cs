@@ -328,7 +328,10 @@ public static class ExdPatcher
         // name that appears verbatim inside its own long biography stays out of the bio column).
         // Falls back to the labeled ordinal when the source is genuinely absent or the match is
         // ambiguous, so Phase A still reports a precise miss instead of guessing.
-        int ResolveFieldOrdinal(int labeled, ulong source)
+        // A column in <paramref name="claimed"/> already has an entry whose own label and source
+        // agree on it, so it is never a retarget destination: a stale "Plural" entry carrying the
+        // singular text must not be written over (or instead of) the real Singular entry.
+        int ResolveFieldOrdinal(int labeled, ulong source, HashSet<int> claimed)
         {
             if (ColumnHolds(labeled, source))
             {
@@ -338,7 +341,7 @@ public static class ExdPatcher
             var found = -1;
             for (var ordinal = 0; ordinal < columnSource.Length; ordinal++)
             {
-                if (!ColumnHolds(ordinal, source))
+                if (claimed.Contains(ordinal) || !ColumnHolds(ordinal, source))
                 {
                     continue;
                 }
@@ -381,13 +384,24 @@ public static class ExdPatcher
             }
         }
 
+        // Exact matches first: every entry whose own labelled column holds its source claims it,
+        // whatever the manifest order, before any drifted entry looks for a column.
+        var claimed = new HashSet<int>();
+        foreach (var (labeledOrdinal, replacement) in fieldCandidates)
+        {
+            if (!replacement.HasEmptySource && ColumnHolds(labeledOrdinal, replacement.Fingerprint))
+            {
+                claimed.Add(labeledOrdinal);
+            }
+        }
+
         var fieldTargets = new int[fieldCandidates.Count];
         for (var candidateIndex = 0; candidateIndex < fieldCandidates.Count; candidateIndex++)
         {
             var candidate = fieldCandidates[candidateIndex];
             fieldTargets[candidateIndex] = candidate.Replacement.HasEmptySource
                 ? candidate.LabeledOrdinal
-                : ResolveFieldOrdinal(candidate.LabeledOrdinal, candidate.Replacement.Fingerprint);
+                : ResolveFieldOrdinal(candidate.LabeledOrdinal, candidate.Replacement.Fingerprint, claimed);
         }
 
         // An empty-source field normally keeps its literal label. If that label was claimed by a
@@ -448,7 +462,9 @@ public static class ExdPatcher
         // as empty/garbage (observed: rows became blank when a field target missed).
         var fieldTargetedOffsets = new HashSet<int>();
 
-        var matchedSources = new HashSet<ulong>();
+        // What was really written, per translation and not per source: two entries can share a
+        // source and differ in target, and only the one that reached a column is applied.
+        var writtenTargets = new HashSet<(ulong Fingerprint, string Target)>();
         var rejectedSources = new Dictionary<ulong, string>();
         // Sized for the common case so the blob does not regrow as each string is appended.
         using var newBlob = new MemoryStream(Math.Max(0, stringLength) + 64);
@@ -493,9 +509,11 @@ public static class ExdPatcher
                         ?? rejectedSources.GetValueOrDefault(rep.Fingerprint)
                         ?? (currentRaw.Length == 0
                             ? "field column is empty; only an empty-source write-at-offset can fill it"
-                            // Same wording as the legacy content-match miss so the packager's
-                            // contamination guard counts a genuinely-absent source identically.
-                            : "source string not present in row string columns")));
+                            : claimed.Any(taken => ColumnHolds(taken, rep.Fingerprint))
+                                ? SupersededMissReason
+                                // Same wording as the legacy content-match miss so the packager's
+                                // contamination guard counts a genuinely-absent source identically.
+                                : "source string not present in row string columns")));
                 continue;
             }
 
@@ -503,7 +521,7 @@ public static class ExdPatcher
             newBlob.Write(newBytes);
             newBlob.WriteByte(0);
             BinaryPrimitives.WriteUInt32BigEndian(fixedData.AsSpan(columnOffset, 4), freshOffset);
-            matchedSources.Add(rep.Fingerprint);
+            writtenTargets.Add((rep.Fingerprint, rep.Target));
             appliedFieldTargets++;
 
             // Only an APPLIED field target owns its column; missed ones fall through to Phase B.
@@ -550,7 +568,7 @@ public static class ExdPatcher
                     if (RunPatchIsCoherent(currentRaw, translated))
                     {
                         newBytes = translated;
-                        matchedSources.Add(rep.Fingerprint);
+                        writtenTargets.Add((rep.Fingerprint, rep.Target));
                     }
                     else
                     {
@@ -602,7 +620,7 @@ public static class ExdPatcher
         var rowApplied = appliedFieldTargets + appliedEmptyWrites;
         foreach (var replacement in contentMatched)
         {
-            if (matchedSources.Contains(replacement.Fingerprint))
+            if (writtenTargets.Contains((replacement.Fingerprint, replacement.Target)))
             {
                 rowApplied++;
             }
@@ -610,7 +628,9 @@ public static class ExdPatcher
             {
                 missed.Add(new MissedReplacement(rowId, replacement.Field,
                     rejectedSources.GetValueOrDefault(replacement.Fingerprint)
-                        ?? "source string not present in row string columns"));
+                        ?? (writtenTargets.Any(done => done.Fingerprint == replacement.Fingerprint)
+                            ? SupersededMissReason
+                            : "source string not present in row string columns")));
             }
         }
 
@@ -628,6 +648,12 @@ public static class ExdPatcher
     /// <summary>Miss reason reported when a replacement targets a row id this page does not contain.
     /// It is a version difference, not a contaminated base, so the contamination guard ignores it.</summary>
     public const string AbsentRowMissReason = "row not present in this EXD page";
+
+    /// <summary>Miss reason reported when the row does hold the source, but the column holding it
+    /// went to another replacement of the same row (a stale field label, or two targets for one
+    /// source). The base is fine, so this is deliberately NOT the absent-source wording.</summary>
+    public const string SupersededMissReason =
+        "source column already taken by another replacement of this row; this target was not written";
 
     /// <summary>Miss reason reported when the post-patch run-aware verification rejects a patch.</summary>
     public const string StaleRunLengthMissReason =

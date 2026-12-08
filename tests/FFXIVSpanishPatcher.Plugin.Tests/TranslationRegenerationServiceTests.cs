@@ -91,6 +91,52 @@ public sealed class TranslationRegenerationServiceTests
     }
 
     [Fact]
+    public async Task Regeneration_WhileAnotherClientHoldsTheRoot_TouchesNothingAndRunsOnceItIsFree()
+    {
+        var modRoot = Path.Combine(Path.GetTempPath(), "ffxivspanish-lock-" + Guid.NewGuid().ToString("N"));
+        var staging = Path.Combine(modRoot, ".ffxivspanish-pipeline-staging");
+        var candidate = Path.Combine(modRoot, ".FFXIVSpanish.ffxivspanish-candidate-other");
+        Directory.CreateDirectory(staging);
+        Directory.CreateDirectory(candidate);
+        try
+        {
+            var fingerprint = Fingerprint();
+            var builder = new FakeBuilder(new PatchResult(PatchOutcome.Ok, "/candidate", new PatchStatistics()));
+            var installer = new FakeInstaller(new ModInstallResult(true, "ok", "FFXIVSpanish", fingerprint));
+            var service = new TranslationRegenerationService(
+                builder, installer, new Store(), new PluginConfiguration(), TimeSpan.FromMilliseconds(300));
+            var request = new TreeBuildRequest("/candidate", fingerprint);
+
+            ModInstallResult busy;
+            // The other client, mid-regeneration.
+            using (new FileStream(
+                Path.Combine(modRoot, ".ffxivspanish-regeneration.lock"),
+                FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+            {
+                busy = await service.RegenerateAsync(request, modRoot, true, TestContext.Current.CancellationToken);
+            }
+
+            Assert.False(busy.Succeeded);
+            Assert.True(busy.OtherClientBusy);
+            Assert.Equal(0, builder.Calls);
+            Assert.False(installer.WasCalled);
+            Assert.True(Directory.Exists(staging));
+            Assert.True(Directory.Exists(candidate));
+
+            // The other client is gone (finished or crashed): its leftovers are cleaned as before.
+            var free = await service.RegenerateAsync(request, modRoot, true, TestContext.Current.CancellationToken);
+
+            Assert.True(free.Succeeded);
+            Assert.False(Directory.Exists(staging));
+            Assert.False(Directory.Exists(candidate));
+        }
+        finally
+        {
+            Directory.Delete(modRoot, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task Installation_RecordsTheOwedActivationBeforeTheInstallerRuns()
     {
         var configuration = new PluginConfiguration();
@@ -158,7 +204,12 @@ public sealed class TranslationRegenerationServiceTests
 
     private sealed class FakeBuilder(PatchResult result) : ITranslationTreeBuilder
     {
-        public Task<PatchResult> BuildAsync(TreeBuildRequest request, CancellationToken cancellationToken) => Task.FromResult(result);
+        public int Calls { get; private set; }
+        public Task<PatchResult> BuildAsync(TreeBuildRequest request, CancellationToken cancellationToken)
+        {
+            Calls++;
+            return Task.FromResult(result);
+        }
     }
 
     private sealed class FakeInstaller(ModInstallResult? result = null) : IModInstaller

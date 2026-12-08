@@ -108,6 +108,8 @@ public sealed record ModInstallResult(
     string Message,
     string? ModDirectory = null,
     BuildFingerprint? PersistedFingerprint = null,
-    bool AdoptedExistingMod = false);
+    bool AdoptedExistingMod = false,
+    // Nothing was attempted: another game client holds the shared mod root. Not a failure.
+    bool OtherClientBusy = false);
 
 public sealed record GameDataBuildInput(string InstalledGameVersion, string CorpusSha256);

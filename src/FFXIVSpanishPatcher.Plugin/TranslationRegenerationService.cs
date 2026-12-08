@@ -7,11 +7,18 @@ public sealed class TranslationRegenerationService(
     ITranslationTreeBuilder treeBuilder,
     IModInstaller installer,
     IPluginConfigurationStore configurationStore,
-    PluginConfiguration configuration)
+    PluginConfiguration configuration,
+    TimeSpan? lockWait = null)
 {
     // Working directories the session creates inside Penumbra's mod root for one regeneration.
     internal const string CandidateInfix = ".ffxivspanish-candidate-";
     internal const string PipelineStagingDirectory = ".ffxivspanish-pipeline-staging";
+
+    // Two game clients share one Penumbra mod root, and with it the staging directory and the
+    // installed mod. Whoever holds this file open (no sharing) owns them for one regeneration; the
+    // system drops the handle with the process, so a crash never leaves the root locked.
+    internal const string LockFile = ".ffxivspanish-regeneration.lock";
+    private readonly TimeSpan lockWait = lockWait ?? TimeSpan.FromSeconds(10);
 
     public async Task<ModInstallResult> RegenerateAsync(
         TreeBuildRequest buildRequest,
@@ -19,6 +26,21 @@ public sealed class TranslationRegenerationService(
         bool enableInDefaultCollection,
         CancellationToken cancellationToken)
     {
+        // A root that does not exist yet holds nothing another client could be working on.
+        FileStream? rootLock = null;
+        if (Directory.Exists(modRootPath))
+        {
+            rootLock = await TryLockRootAsync(modRootPath, cancellationToken).ConfigureAwait(false);
+            if (rootLock is null)
+            {
+                // Before anything is touched: the other client's staging and candidate are its own.
+                return new ModInstallResult(
+                    false,
+                    "Otro cliente del juego está generando la traducción; se reintentará cuando termine.",
+                    OtherClientBusy: true);
+            }
+        }
+
         try
         {
             DeleteObsoleteRootArtifacts(modRootPath);
@@ -49,6 +71,30 @@ public sealed class TranslationRegenerationService(
             // The pipeline removes its own run from the staging directory; do not leave the empty
             // parent behind in the user's mod root.
             DeleteCandidateBestEffort(Path.Combine(modRootPath, PipelineStagingDirectory));
+            rootLock?.Dispose();
+        }
+    }
+
+    /// <summary>Null when another process still holds the root after <see cref="lockWait"/>.</summary>
+    private async Task<FileStream?> TryLockRootAsync(string modRootPath, CancellationToken cancellationToken)
+    {
+        var path = Path.Combine(modRootPath, LockFile);
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
+        while (true)
+        {
+            try
+            {
+                return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+            }
+            catch (IOException) when (Directory.Exists(modRootPath))
+            {
+                if (System.Diagnostics.Stopwatch.GetElapsedTime(started) >= lockWait)
+                {
+                    return null;
+                }
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(250), cancellationToken).ConfigureAwait(false);
         }
     }
 

@@ -1073,6 +1073,7 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
     {
         var attempted = false;
         var succeeded = false;
+        var otherClientBusy = false;
         try
         {
             var configuration = _configuration
@@ -1168,6 +1169,12 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
                         firstInstallation,
                         desiredAtStart,
                         configuration.ManagedModEnabled);
+                    if (install.OtherClientBusy)
+                    {
+                        // Nothing was touched, so there is nothing to restore and no error to show.
+                        return (new RegenerationExecution(install, false), PluginPhase.Ready, install.Message);
+                    }
+
                     if (!install.Succeeded || install.ModDirectory is not { } installedDirectory)
                     {
                         if (sessionWasValidated && _managedModDirectory is { } previousDirectory)
@@ -1207,6 +1214,7 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
 
             var result = execution.Install;
             succeeded = result.Succeeded;
+            otherClientBusy = result.OtherClientBusy;
 
             if (result.Succeeded && result.ModDirectory is { } directory)
             {
@@ -1258,7 +1266,8 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
                 _identity.Invalidate();
             }
 
-            if (attempted && !succeeded)
+            // Waiting for another client is not a failure: the next tick simply tries again.
+            if (attempted && !succeeded && !otherClientBusy)
             {
                 _automaticRegenerationPaused = true;
                 // A cancel or failure can land mid-install; read the real state back from Penumbra

@@ -42,6 +42,10 @@ public sealed class TextureDownloader(
 {
     public const int DefaultParallelism = 8;
     private const int Attempts = 4;
+
+    // This many files in a row that could not be had is an outage, not a missing file: asking for
+    // the hundreds that remain would only keep the caller waiting.
+    private const int OutageAfter = 8;
     private readonly Func<int, TimeSpan> retryDelay = retryDelay ?? (attempt => TimeSpan.FromSeconds(1 << (attempt - 1)));
     private readonly Lock storeGate = new();
 
@@ -64,10 +68,15 @@ public sealed class TextureDownloader(
                 return new TextureUpdateResult(TextureUpdateStatus.UnsupportedManifest, manifest, 0);
             }
 
-            missing = await SyncAsync(manifest, progress, cancellation).ConfigureAwait(false);
+            (missing, var outage) = await SyncAsync(manifest, progress, cancellation).ConfigureAwait(false);
             if (missing == 0)
             {
                 return new TextureUpdateResult(TextureUpdateStatus.Complete, manifest, 0);
+            }
+
+            if (outage)
+            {
+                break;      // a fresh manifest does not bring the network back
             }
         }
 
@@ -88,13 +97,13 @@ public sealed class TextureDownloader(
         }
     }
 
-    /// <summary>Returns how many textures are still missing afterwards.</summary>
-    private async Task<int> SyncAsync(TextureManifest manifest, IProgress<TextureDownloadProgress>? progress, CancellationToken cancellation)
+    /// <summary>Returns how many textures are still missing afterwards, and whether it gave up on the network.</summary>
+    private async Task<(int Missing, bool Outage)> SyncAsync(TextureManifest manifest, IProgress<TextureDownloadProgress>? progress, CancellationToken cancellation)
     {
         var delta = cache.Diff(manifest);
         cache.Remove(delta.ToDelete);
         cache.KeepDictionaries(manifest);
-        int done = 0, failed = 0;
+        int done = 0, failed = 0, unansweredInARow = 0;
         long bytesDone = 0;
 
         // Dictionaries first: a texture compressed against one is useless without it.
@@ -128,11 +137,22 @@ public sealed class TextureDownloader(
             new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, parallelism), CancellationToken = cancellation },
             async (entry, token) =>
             {
-                var bytes = entry.Dictionary is not null && unavailable.Contains(entry.Dictionary)
-                    ? null
-                    : await GetAsync("tex/" + entry.Path + ".zst", token).ConfigureAwait(false);
                 lock (storeGate)
                 {
+                    if (unansweredInARow >= OutageAfter)
+                    {
+                        failed++;
+                        return;
+                    }
+                }
+
+                var asked = entry.Dictionary is null || !unavailable.Contains(entry.Dictionary);
+                var bytes = asked ? await GetAsync("tex/" + entry.Path + ".zst", token).ConfigureAwait(false) : null;
+                lock (storeGate)
+                {
+                    // In order of completion: downloads already in flight when the count is reached
+                    // still finish, and any one that arrives resumes the rest.
+                    unansweredInARow = bytes is not null ? 0 : asked ? unansweredInARow + 1 : unansweredInARow;
                     if (bytes is not null && cache.Store(entry, bytes))
                     {
                         done++;
@@ -160,7 +180,7 @@ public sealed class TextureDownloader(
             }
         }
 
-        return failed;
+        return (failed, unansweredInARow >= OutageAfter);
     }
 
     /// <summary>GET with retries; null when the file cannot be had.</summary>
