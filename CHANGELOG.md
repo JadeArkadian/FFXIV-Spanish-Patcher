@@ -27,6 +27,23 @@ Resumen de todos los cambios relevantes del proyecto.
 - Casilla **Incluir texturas traducidas** en las opciones avanzadas, con botón para vaciar la caché.
 - Las categorías y la casilla de texturas quedan bloqueadas mientras se genera el mod.
 
+### Correcciones
+
+- Corregidos varios textos con condiciones internas del juego (por ejemplo, listas de objetos que
+  cambian según tu clase) que podían mostrarse mal o con datos equivocados.
+- Corregidos una decena de textos cuyo formato había quedado dañado al traducirlos, entre ellos
+  algunos mensajes del registro al obtener o comprar objetos.
+- Las columnas que deben quedarse en inglés a propósito ya no reciben traducción por error.
+- Plugin: jugar con dos clientes del juego a la vez ya no hace fallar la generación de la
+  traducción; el segundo espera a que termine el primero.
+- Plugin: un corte de red durante la descarga de texturas ya no deja la generación parada durante
+  minutos; se continúa con las texturas ya descargadas.
+
+### Traducción
+
+- Más textos repetidos del juego aparecen ahora traducidos.
+- Revisión de la traducción
+
 ## v0.6.5
 
 ### Correcciones
