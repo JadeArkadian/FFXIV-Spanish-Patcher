@@ -41,6 +41,9 @@ Resumen de todos los cambios relevantes del proyecto.
 
 ### Traducción
 
+- Dawntrail avanza del 6,2 % al **14,2 %**: **6.080/42.757 líneas traducidas**.
+- Recalculado el avance global del seguimiento: **709.619/749.998 líneas (94,6 %)** y
+  **6.473/7.024 hojas OK (92,2 %)**.
 - Más textos repetidos del juego aparecen ahora traducidos.
 - Revisión de la traducción
 
