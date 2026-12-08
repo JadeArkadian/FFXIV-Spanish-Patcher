@@ -543,7 +543,7 @@ internal sealed class TranslationManagerWindow : IDisposable
         }
 
         DrawTexturesCard(ui);
-        DrawAutomationCard();
+        DrawAutomationCard(ui);
         DrawCompatibilityCard();
     }
 
@@ -1033,7 +1033,7 @@ internal sealed class TranslationManagerWindow : IDisposable
         EndCard();
     }
 
-    private void DrawAutomationCard()
+    private void DrawAutomationCard(TranslationManagerUiSnapshot ui)
     {
         BeginCard();
         DrawCardTitle(FontAwesomeIcon.Cog, "Automatización");
@@ -1047,7 +1047,8 @@ internal sealed class TranslationManagerWindow : IDisposable
         if (_session.Configuration is { } configuration)
         {
             var autoRegeneration = configuration.AutoRegenerationEnabled;
-            ImGui.BeginDisabled(_session.IsConfigurationReadOnly);
+            // Not while a regeneration runs: it reads this setting to decide the mod's final state.
+            ImGui.BeginDisabled(_session.IsConfigurationReadOnly || ui.CanCancelRegeneration);
             if (DrawFramedCheckbox("Mantener la traducción instalada y actualizada automáticamente", ref autoRegeneration))
             {
                 _session.SetAutomaticRegeneration(autoRegeneration);

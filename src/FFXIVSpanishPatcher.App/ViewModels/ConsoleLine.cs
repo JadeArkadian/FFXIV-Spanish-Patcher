@@ -24,7 +24,8 @@ public sealed class ConsoleLine
         var timestamp = DateTime.Now.ToString("HH:mm:ss");
         TimestampText = $"[{timestamp}] ";
         ComponentText = $"[{pipelineEvent.Component}] ";
-        MessageText = pipelineEvent.Message;
+        // One event is one line: the view colours by line number.
+        MessageText = pipelineEvent.Message.ReplaceLineEndings(" ");
         var count = pipelineEvent.Count is { } value ? $" ({value})" : string.Empty;
 
         CountText = count;

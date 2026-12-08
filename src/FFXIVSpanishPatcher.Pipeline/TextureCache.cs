@@ -48,6 +48,13 @@ public sealed class TextureCache(string directory)
 
     private bool HasDictionary(string name) => dictionaries.ContainsKey(name) && File.Exists(DictionaryPath(name));
 
+    /// <summary>
+    /// The published entries a cache can ever hold. The rest are refused on arrival, so a
+    /// comparison of "published" against "cached" must leave them out or it never matches.
+    /// </summary>
+    public static IReadOnlyList<TextureManifestEntry> Storable(TextureManifest published) =>
+        [.. published.Textures.Where(t => IsSafe(t) && (t.Dictionary is null || published.DictionaryOf(t) is not null))];
+
     /// <summary>Compares the cache with what is published now.</summary>
     public TextureDelta Diff(TextureManifest published)
     {

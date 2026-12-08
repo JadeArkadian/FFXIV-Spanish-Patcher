@@ -33,7 +33,9 @@ jobs:
         run: ./.github/scripts/release/validate-tag.sh
 
   publish:
-    needs: validate-tag
+    # Waits for the plugin job because that is the one that runs tests, including the one that
+    # loads the real translation corpus. Nothing is published from a tag whose tests fail.
+    needs: [validate-tag, plugin]
     # Each RID publishes on its native operating system. The macOS bundle remains ad-hoc signed
     # (mandatory for arm64 to run at all, and removes the "damaged" Gatekeeper error).
     runs-on: ${{ matrix.os }}

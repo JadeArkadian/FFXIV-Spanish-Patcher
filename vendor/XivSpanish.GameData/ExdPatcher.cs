@@ -466,40 +466,21 @@ public static class ExdPatcher
             var currentRaw = ReadNulTerminatedBytes(stringArea, (int)oldOffset);
 
             byte[]? newBytes = null;
+            string? emptyWriteRefusal = null;
             if (currentRaw.Length == 0)
             {
                 // Empty column: write-at-offset. A non-empty source against an empty column has
                 // nothing to match, so only an empty (or matching-empty) source may write here.
-                if (rep.HasEmptySource)
+                if (rep.HasEmptySource
+                    && SeStringTree.TryTranslate(currentRaw, string.Empty, rep.Target, out var written, out emptyWriteRefusal))
                 {
-                    newBytes = Encoding.UTF8.GetBytes(rep.Target);
+                    newBytes = written;
                 }
             }
             else if (!rep.HasEmptySource && ColumnHolds(ordinal, rep.Fingerprint))
             {
                 // The column is the text this target translates: from here on it IS the source.
-                var source = ColumnSource(ordinal)!;
-                var segments = SeStringParser.Parse(currentRaw);
-                if (SeStringParser.TryReplace(segments, source, rep.Target, out var newSegments, out var reason))
-                {
-                    newBytes = GuardRunIntegrity(currentRaw, SeStringParser.Serialize(newSegments, terminate: false), rep, rejectedSources);
-                }
-                else if (SeStringParser.TryReplaceTokenized(segments, source, rep.Target, out var tokenSegments, out _))
-                {
-                    newBytes = GuardRunIntegrity(currentRaw, SeStringParser.Serialize(tokenSegments, terminate: false), rep, rejectedSources);
-                }
-                else if (SeStringTree.TryTranslate(currentRaw, source, rep.Target, out var runBytes, out _))
-                {
-                    // Run-aware path: matches a corpus source tokenized with run brackets and
-                    // recomputes every 0xFF run length on serialize (translating text inside a run
-                    // is structurally safe). Used for the Addon rows that carry length-prefixed runs.
-                    newBytes = runBytes;
-                }
-                else if (reason is "target token references do not match source"
-                    or "target control references do not match source")
-                {
-                    rejectedSources.TryAdd(rep.Fingerprint, reason);
-                }
+                newBytes = TranslateOrReject(currentRaw, ColumnSource(ordinal)!, rep, rejectedSources);
             }
 
             if (newBytes is null)
@@ -508,7 +489,8 @@ public static class ExdPatcher
                 // column, non-empty source absent from the column, or a rejected target). Leave
                 // the column pointing where it did and report a precise miss below.
                 missed.Add(new MissedReplacement(rowId, rep.Field,
-                    rejectedSources.GetValueOrDefault(rep.Fingerprint)
+                    emptyWriteRefusal
+                        ?? rejectedSources.GetValueOrDefault(rep.Fingerprint)
                         ?? (currentRaw.Length == 0
                             ? "field column is empty; only an empty-source write-at-offset can fill it"
                             // Same wording as the legacy content-match miss so the packager's
@@ -543,19 +525,13 @@ public static class ExdPatcher
         foreach (var oldOffset in referenced)
         {
             var currentRaw = ReadNulTerminatedBytes(stringArea, (int)oldOffset);
-            byte[] newBytes;
-
-            // With nothing to match, a plain ASCII string would be parsed into one literal and
-            // serialized back to the very same bytes: keep them as they are.
-            if (currentRaw.Length > 0 && (contentMatched.Count > 0 || !IsPlainAscii(currentRaw)))
+            // A string no replacement was made for keeps its bytes exactly as the game has them.
+            var newBytes = currentRaw;
+            if (currentRaw.Length > 0 && contentMatched.Count > 0)
             {
-                var segments = SeStringParser.Parse(currentRaw);
-                ulong? appliedSource = null;
-                byte[]? appliedBytes = null;
-
                 // Only a replacement made for this very string can apply: its text is the source.
                 string? source = null;
-                var fingerprint = contentMatched.Count > 0 ? FingerprintOf(currentRaw) : 0;
+                var fingerprint = FingerprintOf(currentRaw);
                 foreach (var rep in contentMatched)
                 {
                     if (rep.Fingerprint != fingerprint)
@@ -564,54 +540,25 @@ public static class ExdPatcher
                     }
 
                     source ??= SeStringTreeTokenizer.TokenizeRawText(currentRaw);
-                    if (SeStringParser.TryReplace(segments, source, rep.Target, out var newSegments, out var replaceReason))
+                    if (TranslateOrReject(currentRaw, source, rep, rejectedSources) is not { } translated)
                     {
-                        segments = newSegments;
-                        appliedSource = rep.Fingerprint;
-                        break; // Only apply the first matching replacement per string.
+                        continue;
                     }
 
-                    if (replaceReason is "target token references do not match source"
-                        or "target control references do not match source")
+                    // Defense in depth (Duty Finder crash class): a patch that desyncs a 0xFF run
+                    // is dropped, the string keeps its vanilla bytes and the miss is reported.
+                    if (RunPatchIsCoherent(currentRaw, translated))
                     {
-                        rejectedSources.TryAdd(rep.Fingerprint, replaceReason);
-                    }
-
-                    if (SeStringParser.TryReplaceTokenized(segments, source, rep.Target, out var tokenSegments, out _))
-                    {
-                        segments = tokenSegments;
-                        appliedSource = rep.Fingerprint;
-                        break;
-                    }
-
-                    if (SeStringTree.TryTranslate(currentRaw, source, rep.Target, out var runBytes, out _))
-                    {
-                        appliedBytes = runBytes;
-                        appliedSource = rep.Fingerprint;
-                        break;
-                    }
-                }
-
-                newBytes = appliedBytes ?? SeStringParser.Serialize(segments, terminate: false);
-
-                if (appliedSource is { } applied)
-                {
-                    if (RunPatchIsCoherent(currentRaw, newBytes))
-                    {
-                        matchedSources.Add(applied);
+                        newBytes = translated;
+                        matchedSources.Add(rep.Fingerprint);
                     }
                     else
                     {
-                        // Defense in depth (Duty Finder crash class): the flat-path patch desynced
-                        // a 0xFF run; revert this string to its vanilla bytes and report a miss.
-                        newBytes = currentRaw;
-                        rejectedSources.TryAdd(applied, StaleRunLengthMissReason);
+                        rejectedSources.TryAdd(rep.Fingerprint, StaleRunLengthMissReason);
                     }
+
+                    break; // Only apply the first matching replacement per string.
                 }
-            }
-            else
-            {
-                newBytes = currentRaw;
             }
 
             remap[oldOffset] = (uint)newBlob.Length;
@@ -638,8 +585,14 @@ public static class ExdPatcher
             if (emptyWrites.Count > 0 && ExdPage.NulTerminatedSpan(stringArea, (int)oldOffset).Length == 0)
             {
                 var write = emptyWrites.Dequeue();
+                if (!SeStringTree.TryTranslate([], string.Empty, write.Target, out var written, out var refusal))
+                {
+                    missed.Add(new MissedReplacement(rowId, write.Field, refusal ?? "target could not be written"));
+                    continue;
+                }
+
                 var freshOffset = (uint)newBlob.Length;
-                newBlob.Write(Encoding.UTF8.GetBytes(write.Target));
+                newBlob.Write(written);
                 newBlob.WriteByte(0);
                 BinaryPrimitives.WriteUInt32BigEndian(fixedData.AsSpan(columnOffset, 4), freshOffset);
                 appliedEmptyWrites++;
@@ -676,32 +629,34 @@ public static class ExdPatcher
     /// It is a version difference, not a contaminated base, so the contamination guard ignores it.</summary>
     public const string AbsentRowMissReason = "row not present in this EXD page";
 
-    /// <summary>Miss reason reported when the post-patch run-aware verification rejects a flat-path patch.</summary>
+    /// <summary>Miss reason reported when the post-patch run-aware verification rejects a patch.</summary>
     public const string StaleRunLengthMissReason =
         "patched bytes failed run-aware verification (stale 0xFF run-length prefix risk); row reverted to vanilla";
 
-    // Phase A wrapper: returns the patched bytes when the run-aware verification accepts them,
-    // null (→ precise miss) otherwise, recording the stale-run-length reason for the miss report.
-    private static byte[]? GuardRunIntegrity(
+    // The one write path: the run-aware tree. Returns the new bytes, or null after recording why
+    // the target was refused. A source that is simply not this string records nothing, so the miss
+    // keeps the "absent source" wording the contamination guard counts.
+    private static byte[]? TranslateOrReject(
         byte[] vanilla,
-        byte[] patched,
+        string source,
         StringReplacement rep,
         Dictionary<ulong, string> rejectedSources)
     {
-        if (RunPatchIsCoherent(vanilla, patched))
+        if (SeStringTree.TryTranslate(vanilla, source, rep.Target, out var translated, out var reason))
         {
-            return patched;
+            return translated;
         }
 
-        rejectedSources.TryAdd(rep.Fingerprint, StaleRunLengthMissReason);
+        if (reason != SeStringTree.SourceMismatchReason)
+        {
+            rejectedSources.TryAdd(rep.Fingerprint, reason ?? "target could not be written");
+        }
+
         return null;
     }
 
-    // Defense in depth for the stale run-length crash class (Duty Finder, Addon row 2513): the
-    // flat SeStringParser paths replay opaque payload bytes verbatim, INCLUDING any embedded 0xFF
-    // run-length prefix, so a literal change can desync the client's length-prefixed reader. After
-    // patching a 0xFF-bearing string via a flat path, re-parse the patched bytes with the
-    // run-aware tree and require that the result is structurally identical to the vanilla parse
+    // Defense in depth for the stale run-length crash class (Duty Finder, Addon row 2513): after
+    // patching a 0xFF-bearing string, re-parse the patched bytes with the run-aware tree and require that the result is structurally identical to the vanilla parse
     // (same payload tokens, order, run brackets and control bytes; only literals may differ) —
     // i.e. every run's declared length still delimits exactly its body. Fails safe: any parse
     // error or divergence rejects the patch and the row ships its vanilla bytes as a miss.

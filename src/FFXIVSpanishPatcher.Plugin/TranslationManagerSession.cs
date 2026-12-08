@@ -45,7 +45,7 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
     private readonly HttpClient _textureHttp = new()
     {
         Timeout = TimeSpan.FromSeconds(60),
-        MaxResponseContentBufferSize = TextureCodec.MaxDecompressedBytes,
+        MaxResponseContentBufferSize = TextureCodec.MaxDownloadBytes,
     };
     private readonly PluginTextureService _textures;
 
@@ -190,9 +190,7 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
     /// <summary>Probes Penumbra on the next framework tick with a fresh retry budget.</summary>
     public void RetryPenumbraNow()
     {
-        _penumbraRetryAttempt = 0;
-        _nextPenumbraRetryUtc = DateTime.UtcNow;
-        _penumbraRetryPending = true;
+        _penumbraRetry.Now(DateTime.UtcNow);
     }
 
     public void SetAutomaticRegeneration(bool enabled)
@@ -221,12 +219,6 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
         RefreshStartupWait(initialCheck: false);
         return true;
     }
-
-    private const int PenumbraRetryLimit = 8;
-
-    private const int PenumbraInitialRetryMilliseconds = 250;
-
-    private const int PenumbraMaximumRetryMilliseconds = 5000;
 
     internal const string PenumbraInternalName = "Penumbra";
 
@@ -282,11 +274,9 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
 
     private DateTime _nextStartupWaitCheckUtc;
 
-    private DateTime _nextPenumbraRetryUtc;
 
-    private int _penumbraRetryAttempt;
+    private readonly PenumbraRetrySchedule _penumbraRetry = new();
 
-    private bool _penumbraRetryPending;
 
     private string? _preparedSessionDirectory;
 
@@ -569,7 +559,7 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
             return;
         }
 
-        _penumbraRetryPending = false;
+        _penumbraRetry.Reconciling(restartRetryBudget);
         var reconciliationSucceeded = false;
         try
         {
@@ -640,15 +630,7 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
             Log.Warning(exception, "No se pudieron comprobar las categorías de Penumbra.");
         }
 
-        if (reconciliationSucceeded)
-        {
-            _penumbraRetryAttempt = 0;
-        }
-        else
-        {
-            // The count is kept across failures: resetting it here would retry forever.
-            SchedulePenumbraRetry(restartRetryBudget: false);
-        }
+        _penumbraRetry.Reconciled(DateTime.UtcNow, reconciliationSucceeded);
     }
 
     private void StartIdentityScan(string modRoot, string[] modDirectories)
@@ -803,10 +785,8 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
             RefreshStartupWait(initialCheck: false);
         }
 
-        if (_penumbraRetryPending && now >= _nextPenumbraRetryUtc)
+        if (_penumbraRetry.TryTake(now))
         {
-            _penumbraRetryPending = false;
-            _penumbraRetryAttempt++;
             var started = Stopwatch.GetTimestamp();
             var availability = _penumbra.ProbeAvailability();
             var probe = Stopwatch.GetElapsedTime(started);
@@ -823,25 +803,7 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
     }
 
     private void SchedulePenumbraRetry(bool restartRetryBudget)
-    {
-        if (restartRetryBudget)
-        {
-            _penumbraRetryAttempt = 0;
-        }
-
-        if (_penumbraRetryAttempt >= PenumbraRetryLimit)
-        {
-            _penumbraRetryPending = false;
-            return;
-        }
-
-        var exponent = Math.Min(_penumbraRetryAttempt, 5);
-        var delayMilliseconds = Math.Min(
-            PenumbraInitialRetryMilliseconds * (1 << exponent),
-            PenumbraMaximumRetryMilliseconds);
-        _nextPenumbraRetryUtc = DateTime.UtcNow.AddMilliseconds(delayMilliseconds);
-        _penumbraRetryPending = true;
-    }
+        => _penumbraRetry.Schedule(DateTime.UtcNow, restartRetryBudget);
 
     private void RecoverControllerAfterPenumbraWait()
     {
@@ -1053,7 +1015,8 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
 
     private bool TryActivateVerifiedSession()
     {
-        if (_regeneration?.Kind != RegenerationDecisionKind.UpToDate)
+        // Pending textures are optional extras: the installed tree still matches game and corpus.
+        if (_regeneration?.Kind is not (RegenerationDecisionKind.UpToDate or RegenerationDecisionKind.TexturesPending))
         {
             return true;
         }
@@ -1134,6 +1097,9 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
                 var download = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
                 Volatile.Write(ref _textureDownloadCancellation, download);
                 await _textures.DownloadAsync(message => _generationProgress = message, download.Token).ConfigureAwait(false);
+                // The cancel button keeps cancelling this source until the build takes over, so
+                // everything after the download must listen to it too.
+                cancellationToken = download.Token;
                 _texturesAttempted = true;
             }
 
@@ -1198,9 +1164,10 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
                         .ConfigureAwait(false);
                     // Read after the build, which can take minutes: the user may have switched
                     // the translation off meanwhile, and that choice must survive the install.
-                    var enableInDefaultCollection = firstInstallation
-                        ? desiredAtStart
-                        : configuration.ManagedModEnabled ?? desiredAtStart;
+                    var enableInDefaultCollection = ManagedModActivationPolicy.DesiredAfterInstall(
+                        firstInstallation,
+                        desiredAtStart,
+                        configuration.ManagedModEnabled);
                     if (!install.Succeeded || install.ModDirectory is not { } installedDirectory)
                     {
                         if (sessionWasValidated && _managedModDirectory is { } previousDirectory)

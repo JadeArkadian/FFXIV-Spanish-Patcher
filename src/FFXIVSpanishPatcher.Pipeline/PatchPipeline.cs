@@ -256,6 +256,8 @@ public sealed class PatchPipeline
             var broadcast = BuildBroadcastCatalog(entries, request.Statuses);
 
             // 5. Patch each page into an isolated per-run staging tree.
+            // A run that was killed never reached its own cleanup: its tree is still in here.
+            DeleteDirectoryBestEffort(request.StagingPath);
             var runStaging = Path.Combine(request.StagingPath, Guid.NewGuid().ToString("N"));
             var temporaryOutput = string.Empty;
             var missedAbsentSource = 0;
@@ -348,6 +350,31 @@ public sealed class PatchPipeline
                         $"SeString gate: {unsafeSeStringEntries} fila(s) omitida(s) por SeString incompatible. Se continúa con el resto.", PipelineLevel.Warning);
                 }
 
+                // 6. Guard over readable rows only. Missing sheets/pages never lower this rate. Before the
+                // empty-package check: a fully contaminated base applies nothing, and must say why.
+                var guard = ContaminationGuard.Evaluate(
+                    appliedWrites,
+                    missedAbsentSource,
+                    request.MinMatchRate,
+                    minVolume: 50);
+                if (guard.Contaminated)
+                {
+                    // Best effort keeps the pages that did match. With none, there is nothing to
+                    // keep, and "empty package" would hide the cause.
+                    if (request.CompatibilityMode == PatchCompatibilityMode.Strict || appliedWrites == 0)
+                    {
+                        Report(PipelineComponent.Pipeline,
+                            $"Base EXD contaminada o incompatible (coincidencia {guard.MatchRate:P1} < umbral {request.MinMatchRate:P1}). " +
+                            "Usa una instalación limpia del juego o confirma el modo de compatibilidad desde la aplicación.",
+                            PipelineLevel.Error);
+                        return PatchResult.Failure(PatchOutcome.Contaminated, Statistics(writer.FileCount));
+                    }
+
+                    Report(PipelineComponent.Pipeline,
+                        $"Compatibilidad best effort: coincidencia baja ({guard.MatchRate:P1}); se conservarán las páginas válidas.",
+                        PipelineLevel.Warning);
+                }
+
                 if (appliedWrites == 0 || writer.FileCount == 0)
                 {
                     if (gameReadErrors > 0 && gameReadErrors == pages.Count)
@@ -362,28 +389,6 @@ public sealed class PatchPipeline
                         "No se aplicó ninguna traducción; no se generará un paquete vacío.",
                         PipelineLevel.Error);
                     return PatchResult.Failure(PatchOutcome.NothingToPackage, Statistics(writer.FileCount));
-                }
-
-                // 6. Guard over readable rows only. Missing sheets/pages never lower this rate.
-                var guard = ContaminationGuard.Evaluate(
-                    appliedWrites,
-                    missedAbsentSource,
-                    request.MinMatchRate,
-                    minVolume: 50);
-                if (guard.Contaminated)
-                {
-                    if (request.CompatibilityMode == PatchCompatibilityMode.Strict)
-                    {
-                        Report(PipelineComponent.Pipeline,
-                            $"Base EXD contaminada o incompatible (coincidencia {guard.MatchRate:P1} < umbral {request.MinMatchRate:P1}). " +
-                            "Usa una instalación limpia del juego o confirma el modo de compatibilidad desde la aplicación.",
-                            PipelineLevel.Error);
-                        return PatchResult.Failure(PatchOutcome.Contaminated, Statistics(writer.FileCount));
-                    }
-
-                    Report(PipelineComponent.Pipeline,
-                        $"Compatibilidad best effort: coincidencia baja ({guard.MatchRate:P1}); se conservarán las páginas válidas.",
-                        PipelineLevel.Warning);
                 }
 
                 AddTextures(request, backend, writer, (component, message, level, count) => Report(component, message, level, count));

@@ -296,6 +296,7 @@ public sealed class MainViewModelValidationTests
         var root = Path.Combine(Path.GetTempPath(), "ffxivsp-app-game-" + Guid.NewGuid().ToString("N"));
         var game = Path.Combine(root, "game");
         Directory.CreateDirectory(Path.Combine(game, "sqpack", "ffxiv"));
+        File.WriteAllBytes(Path.Combine(game, "sqpack", "ffxiv", "000000.win32.index"), []);
         File.WriteAllText(Path.Combine(game, "ffxivgame.ver"), version + Environment.NewLine);
         return new TempInstall(root);
     }

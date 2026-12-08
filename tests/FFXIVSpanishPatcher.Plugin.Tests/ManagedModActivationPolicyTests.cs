@@ -6,6 +6,14 @@ namespace FFXIVSpanishPatcher.Plugin.Tests;
 public sealed class ManagedModActivationPolicyTests
 {
     [Theory]
+    [InlineData(false, true, false, false)]     // switched off while it was building
+    [InlineData(false, false, true, true)]      // switched on while it was building
+    [InlineData(false, true, null, true)]       // no choice recorded: what the build started with
+    [InlineData(true, true, false, true)]       // first installation ignores a stale choice
+    public void AfterInstall_TheChoiceMadeDuringTheBuildWins(bool first, bool atStart, bool? persistedNow, bool expected)
+        => Assert.Equal(expected, ManagedModActivationPolicy.DesiredAfterInstall(first, atStart, persistedNow));
+
+    [Theory]
     [InlineData(null, null)]
     [InlineData(false, false)]
     public void FirstInstallation_IsEnabledRegardlessOfStaleState(bool? current, bool? persisted)

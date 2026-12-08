@@ -66,6 +66,7 @@ public sealed class MainViewModelTextureTests : IDisposable
     {
         var game = Path.Combine(root, "game");
         Directory.CreateDirectory(Path.Combine(game, "sqpack", "ffxiv"));
+        File.WriteAllBytes(Path.Combine(game, "sqpack", "ffxiv", "000000.win32.index"), []);
         File.WriteAllText(Path.Combine(game, "ffxivgame.ver"), "2026.11.03.0000.0000" + Environment.NewLine);
         var viewModel = new MainViewModel(
             new NullShell(),

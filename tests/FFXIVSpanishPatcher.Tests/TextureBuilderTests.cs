@@ -418,6 +418,34 @@ public class TextureBuilderTests
         Assert.Equal(published, File.ReadAllBytes(dictionaryFile));
     }
 
+    // "New style, new name": the published files still name the old dictionary, which is gone.
+    [Fact]
+    public void Export_ARenamedDictionaryIsRebuiltUnderItsNewName()
+    {
+        using var fixture = new ExportFixture();
+        Directory.CreateDirectory(fixture.Out);
+        var config = Path.Combine(fixture.Out, "dictionaries.json");
+        File.WriteAllText(config, """[{ "name": "duty-1", "prefixes": ["ui/icon/124000/"] }]""");
+        fixture.Run();
+        var plain = fixture.Manifest().Textures.ToDictionary(t => t.Path, t => TextureCodec.Decompress(File.ReadAllBytes(fixture.Published(t.Path)), null));
+        fixture.Run();
+        Assert.All(fixture.Manifest().Textures, t => Assert.Equal("duty-1", t.Dictionary));
+
+        File.WriteAllText(config, """[{ "name": "duty-2", "prefixes": ["ui/icon/124000/"] }]""");
+        File.Delete(Path.Combine(fixture.Out, "dict", "duty-1.zst"));
+        fixture.Run();
+        fixture.Run();
+
+        var manifest = fixture.Manifest();
+        Assert.Equal("duty-2", Assert.Single(manifest.Dictionaries!).Name);
+        var dictionary = TextureCodec.Decompress(File.ReadAllBytes(Path.Combine(fixture.Out, "dict", "duty-2.zst")), null);
+        Assert.All(manifest.Textures, t =>
+        {
+            Assert.Equal("duty-2", t.Dictionary);
+            Assert.Equal(plain[t.Path], TextureCodec.Decompress(File.ReadAllBytes(fixture.Published(t.Path)), dictionary));
+        });
+    }
+
     private static byte[] SmallPsd(PsdImage image)
     {
         // Same writer as SyntheticPsd, for an image of another size.

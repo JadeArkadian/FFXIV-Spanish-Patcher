@@ -443,8 +443,10 @@ public sealed class DalamudPenumbraService
                && property.ValueKind == JsonValueKind.True;
     }
 
+    // The root Inspect reports on comes first, so the plugin is installed where Penumbra was found
+    // and not in a leftover root that merely has a config file.
     private string? FindConfigPath()
-        => CandidateRoots().Select(root => ConfigCandidates(root).FirstOrDefault(File.Exists))
+        => Inspect().ConfigPath ?? CandidateRoots().Select(root => ConfigCandidates(root).FirstOrDefault(File.Exists))
             .FirstOrDefault(path => path is not null);
 
     private IEnumerable<string> CandidateRoots()

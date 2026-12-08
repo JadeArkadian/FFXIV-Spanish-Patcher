@@ -117,6 +117,21 @@ public sealed class PluginTextureServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Check_APublishedEntryTheCacheRefuses_IsNotAPendingDownloadForever()
+    {
+        server.Publish(("ui/a.tex", "a"), ("exd/addon_0_en.exd", "b"));
+        using var service = Create();
+        service.Initialize();
+        await service.DownloadAsync(null, None);
+
+        service.StartCheck();
+        await service.Running;
+
+        Assert.Equal(TextureStatusKind.Ready, service.Status.Kind);
+        Assert.Equal(service.PublishedSetId, service.SetId);
+    }
+
+    [Fact]
     public async Task Check_WithAnUpToDateCache_AnnouncesNothing()
     {
         server.Publish(("ui/a.tex", "a"));

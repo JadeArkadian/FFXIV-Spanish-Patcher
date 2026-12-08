@@ -112,6 +112,12 @@ public sealed class TextureDownloader(
             }
         }
 
+        // A texture naming a dictionary the manifest does not list could never be read: count it
+        // as failed instead of storing a file the cache would then hide.
+        unavailable.UnionWith(delta.ToDownload
+            .Where(texture => texture.Dictionary is not null && manifest.DictionaryOf(texture) is null)
+            .Select(texture => texture.Dictionary!));
+
         cache.Flush();
         progress?.Report(new TextureDownloadProgress(0, delta.ToDownload.Count, 0, delta.DownloadBytes));
         const int FlushEvery = 128;

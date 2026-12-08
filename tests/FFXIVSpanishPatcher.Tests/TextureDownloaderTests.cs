@@ -249,6 +249,21 @@ public sealed class TextureDownloaderTests : IDisposable
     }
 
     [Fact]
+    public async Task Update_ATextureWhoseDictionaryTheManifestDoesNotListIsNotStored()
+    {
+        var needs = server.Publish("ui/a.tex", "a") with { Dictionary = "zone-1" };
+        var plain = server.Publish("ui/c.tex", "ccc");
+        server.PublishManifest(needs, plain);
+        var (downloader, cache) = Create();
+
+        var result = await downloader.UpdateAsync(cancellation: TestContext.Current.CancellationToken);
+
+        Assert.Equal(TextureUpdateStatus.Incomplete, result.Status);
+        Assert.Equal(["ui/c.tex"], cache.Entries().Select(t => t.Path));
+        Assert.DoesNotContain("tex/ui/a.tex.zst", server.Requests);
+    }
+
+    [Fact]
     public async Task Update_AnUnknownSchemaDownloadsNothing()
     {
         server.Files["manifest.json"] = """{"schema": 99, "textures": []}"""u8.ToArray();

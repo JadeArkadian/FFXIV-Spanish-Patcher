@@ -142,7 +142,7 @@ public sealed class PluginTextureService(string cacheDirectory, HttpClient http,
             ReadCache(cache);
             if (result.Manifest is { IsSupported: true } manifest)
             {
-                _publishedSetId = Identify(manifest.Textures);
+                _publishedSetId = Identify(TextureCache.Storable(manifest));
             }
 
             if (result.Status == TextureUpdateStatus.Complete)
@@ -209,7 +209,7 @@ public sealed class PluginTextureService(string cacheDirectory, HttpClient http,
                 return;
             }
 
-            var published = Identify(manifest.Textures);
+            var published = Identify(TextureCache.Storable(manifest));
             _publishedSetId = published;
             if (StringComparer.Ordinal.Equals(published, _setId))
             {

@@ -67,9 +67,10 @@ public static class TextureExporter
                         {
                             tex = TextureCodec.Decompress(File.ReadAllBytes(file), dictionaries.Content(entry!.Dictionary));
                         }
-                        catch (ZstdSharp.ZstdException)
+                        catch (Exception error) when (error is ZstdSharp.ZstdException or InvalidDataException)
                         {
-                            // An interrupted run left a file the manifest no longer describes: encode it again.
+                            // An interrupted run left a file the manifest no longer describes, or its
+                            // dictionary was renamed or removed: encode it again.
                         }
                     }
 
@@ -90,10 +91,11 @@ public static class TextureExporter
             {
                 failed++;
                 log($"SKIP {error.Message}");
-                // A source that fails keeps whatever was published for it before.
+                // A source that fails keeps whatever was published for it before, unless its
+                // dictionary is gone: no reader could open that file again.
                 foreach (var path in targets)
                 {
-                    if (!current.ContainsKey(path) && known.TryGetValue(path, out var entry))
+                    if (!current.ContainsKey(path) && known.TryGetValue(path, out var entry) && dictionaries.Has(entry.Dictionary))
                     {
                         current[path] = entry;
                     }

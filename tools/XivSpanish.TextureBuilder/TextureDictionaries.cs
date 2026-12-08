@@ -79,9 +79,15 @@ public sealed class TextureDictionaries : IDisposable
         return compressor.Wrap(tex).ToArray();
     }
 
-    /// <summary>Manifest entries of the dictionaries these textures reference.</summary>
+    /// <summary>
+    /// Manifest entries of the dictionaries these textures reference. A texture kept from an earlier
+    /// export may name a dictionary that is gone; readers treat such a texture as unavailable.
+    /// </summary>
     public IReadOnlyList<TextureDictionaryEntry> Used(IEnumerable<TextureManifestEntry> textures) =>
-        [.. textures.Select(t => t.Dictionary).OfType<string>().Distinct().Select(name => ready[name].Entry)];
+        [.. textures.Select(t => t.Dictionary).OfType<string>().Distinct().Where(ready.ContainsKey).Select(name => ready[name].Entry)];
+
+    /// <summary>True when a texture that names this dictionary can still be read.</summary>
+    public bool Has(string? name) => name is null || ready.ContainsKey(name);
 
     public void Dispose()
     {
@@ -111,9 +117,11 @@ public sealed class TextureDictionaries : IDisposable
                 {
                     tex = TextureCodec.Decompress(File.ReadAllBytes(FileOf(outDir, texture)), set.Content(texture.Dictionary));
                 }
-                catch (ZstdSharp.ZstdException)
+                catch (Exception e) when (e is ZstdSharp.ZstdException or InvalidDataException)
                 {
-                    continue;       // a file an interrupted run left unreadable is no sample; the export encodes it again
+                    // A file an interrupted run left unreadable, or one that names a dictionary
+                    // that was renamed away, is no sample; the export encodes it again.
+                    continue;
                 }
 
                 if (content.Length + tex.Length > TextureCodec.MaxDictionaryBytes)

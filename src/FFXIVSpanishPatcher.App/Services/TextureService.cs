@@ -28,7 +28,7 @@ public sealed class GitHubTextureService(AppBuildInfo buildInfo, string? cachePa
     private static readonly HttpClient Client = new()
     {
         Timeout = TimeSpan.FromSeconds(60),
-        MaxResponseContentBufferSize = TextureCodec.MaxDecompressedBytes,
+        MaxResponseContentBufferSize = TextureCodec.MaxDownloadBytes,
     };
 
     public string CachePath { get; } = cachePath ?? Path.Combine(

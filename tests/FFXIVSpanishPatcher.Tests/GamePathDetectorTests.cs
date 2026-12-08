@@ -68,6 +68,22 @@ public sealed class GamePathDetectorTests
         => Assert.False(GamePathDetector.IsValid(path));
 
     [Fact]
+    public void IsValid_AFolderThatOnlyHasAnFfxivChildIsNotTheGame()
+    {
+        // The launcher's own directory looks like this: ~/.xlcore/ffxiv.
+        var launcher = Path.Combine(Path.GetTempPath(), "ffxivsp-launcher-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(launcher, "ffxiv"));
+        try
+        {
+            Assert.False(GamePathDetector.IsValid(launcher));
+        }
+        finally
+        {
+            Directory.Delete(launcher, recursive: true);
+        }
+    }
+
+    [Fact]
     public void TryReadGameVersion_ReadsFromValidInstallRoot()
     {
         using var install = TempGameInstall();
@@ -111,6 +127,7 @@ public sealed class GamePathDetectorTests
         var game = Path.Combine(root, "game");
         var sqpack = Path.Combine(game, "sqpack");
         Directory.CreateDirectory(Path.Combine(sqpack, "ffxiv"));
+        File.WriteAllBytes(Path.Combine(sqpack, "ffxiv", "000000.win32.index"), []);
         File.WriteAllText(Path.Combine(game, "ffxivgame.ver"), GameVersion + Environment.NewLine);
         return new TempInstall(root, sqpack);
     }

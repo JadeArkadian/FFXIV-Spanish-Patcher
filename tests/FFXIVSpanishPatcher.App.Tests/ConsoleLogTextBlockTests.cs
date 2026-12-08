@@ -215,4 +215,14 @@ public sealed class ConsoleLogTextBlockTests
                 PipelineLevel.Ok)));
         }
     }
+
+    // The view colours by line number, so a message must never add a line of its own.
+    [Fact]
+    public void ConsoleLine_AMessageWithALineBreakStaysOnOneLine()
+    {
+        var line = new ConsoleLine(new PipelineEvent(PipelineComponent.Pipeline, "primera\r\nsegunda\ntercera"));
+
+        Assert.DoesNotContain('\n', line.Text);
+        Assert.Contains("primera segunda tercera", line.Text);
+    }
 }

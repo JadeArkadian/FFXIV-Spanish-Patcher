@@ -11,6 +11,14 @@ public static class ManagedModActivationPolicy
             ? true
             : persistedState ?? currentPenumbraState ?? true;
 
+    /// <summary>
+    /// State to leave the mod in once its files are replaced. A build can take minutes, and the
+    /// user may switch the translation off meanwhile: that newer choice wins over the one read
+    /// when the build started. A first installation has no earlier choice to honour.
+    /// </summary>
+    public static bool DesiredAfterInstall(bool firstInstallation, bool desiredAtStart, bool? persistedNow)
+        => firstInstallation ? desiredAtStart : persistedNow ?? desiredAtStart;
+
     /// <summary>Checks the verified persistent state that Penumbra can apply during game startup.</summary>
     public static bool IsSessionStateApplied(CategorySyncSnapshot snapshot, bool desiredEnabled)
         => snapshot.SessionActivationAllowed

@@ -20,6 +20,12 @@ public static class TextureCodec
     /// </summary>
     public const int MaxDecompressedBytes = 64 * 1024 * 1024;
 
+    /// <summary>
+    /// Most bytes one HTTP response may buffer. Published files are compressed and the largest is
+    /// under 4 MiB; several download at once, so this stays well below the decompressed cap.
+    /// </summary>
+    public const int MaxDownloadBytes = 16 * 1024 * 1024;
+
     /// <summary>Slow to write, as fast as any level to read back.</summary>
     private const int Level = 19;
 

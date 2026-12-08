@@ -67,6 +67,7 @@ public static class GameLocator
 
         return candidates.FirstOrDefault(candidate =>
             Directory.Exists(candidate)
-            && Directory.Exists(Path.Combine(candidate, "ffxiv")));
+            // The index, not just the folder: a launcher directory also has an "ffxiv" child.
+            && File.Exists(Path.Combine(candidate, "ffxiv", "000000.win32.index")));
     }
 }

@@ -603,13 +603,12 @@ public sealed class PatchPipelineTests : IDisposable
     }
 
     [Fact]
-    public void Run_UntranslatedRowWithAnUnreadablePayload_DoesNotStopTheRun()
+    public void Run_UntranslatedRowWithADamagedPayload_DoesNotStopTheRun()
     {
-        // A macro whose string expression declares a negative length: the tree parser cannot
-        // read it. Nothing translates row 7, so the row is left alone and the page is packaged.
+        // A macro whose string expression declares a negative length. Nothing translates row 7,
+        // so the row is left alone and the page is packaged.
         // No zero byte: the column is NUL-terminated.
         byte[] unreadable = [.. "Hi "u8, 0x02, 0x08, 0x07, 0xFF, 0xFE, 0x80, 0x01, 0x01, 0x01, 0x03];
-        Assert.ThrowsAny<Exception>(() => SeStringTreeTokenizer.TokenizeRawText(unreadable));
         var source = new FakeExdSource()
             .AddPage(ExdPath, SyntheticExd.BuildExdRaw(
             [
@@ -628,9 +627,6 @@ public sealed class PatchPipelineTests : IDisposable
 
         Assert.Equal(PatchOutcome.Ok, result.Outcome);
         Assert.Equal(1, result.Applied);
-        Assert.Contains(events, e =>
-            e.Level == PipelineLevel.Debug
-            && e.Message.Contains("payload ilegible", StringComparison.Ordinal));
         using var archive = ZipFile.OpenRead(result.OutputPath!);
         var patched = ExdRowReader.ReadRawStrings(ReadExdEntryBytes(archive, ExdPath), 4, [0]);
         Assert.Equal(unreadable, patched.Single(row => row.RowId == 7u).Raw);
@@ -869,6 +865,29 @@ public sealed class PatchPipelineTests : IDisposable
         => new FakeExdSource()
             .AddPage(ExdPath, SyntheticExd.BuildExd([(1u, "Present")]))
             .AddLayout("Addon", new ExdLayout(4, [0], 1));
+
+    // Best effort is what the plugin always runs with, and its log keeps errors only.
+    [Theory]
+    [InlineData(PatchCompatibilityMode.Strict)]
+    [InlineData(PatchCompatibilityMode.BestEffortVersionMismatch)]
+    public void Run_NothingMatches_IsReportedAsContaminatedNotAsEmpty(PatchCompatibilityMode mode)
+    {
+        var pipeline = new PatchPipeline(
+            new ListTranslationSource([.. DriftedManifest().Skip(1)]),
+            new FakePatchBackendFactory(BuildSingleRowSource()));
+        var events = new List<PipelineEvent>();
+        var leftover = Path.Combine(Request().StagingPath, "killed-run");
+        Directory.CreateDirectory(leftover);
+
+        var result = pipeline.Run(
+            Request() with { CompatibilityMode = mode },
+            new SyncProgress<PipelineEvent>(events.Add),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(PatchOutcome.Contaminated, result.Outcome);
+        Assert.Contains(events, e => e.Level == PipelineLevel.Error && e.Message.Contains("contaminada", StringComparison.Ordinal));
+        Assert.False(Directory.Exists(leftover));
+    }
 
     private static IReadOnlyList<TranslationEntry> DriftedManifest()
     {

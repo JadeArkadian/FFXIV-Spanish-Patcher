@@ -83,6 +83,9 @@ public static class SeStringTree
     /// construction. Returns the bytes WITHOUT the trailing NUL (the blob writer adds its own).
     /// Fails safe (false) when the tokenized source does not match or the target cannot be rebuilt.
     /// </summary>
+    /// <summary>Reason given when the string is not the one the replacement was made for.</summary>
+    public const string SourceMismatchReason = "tokenized source does not match the row's run-aware tokenized string";
+
     public static bool TryTranslate(byte[] vanilla, string source, string target, out byte[] result, out string? reason)
     {
         result = vanilla;
@@ -92,7 +95,7 @@ public static class SeStringTree
         var tok = SeStringTreeTokenizer.Tokenize(tree);
         if (!string.Equals(tok.Text, source, StringComparison.Ordinal))
         {
-            reason = "tokenized source does not match the row's run-aware tokenized string";
+            reason = SourceMismatchReason;
             return false;
         }
 
@@ -370,6 +373,8 @@ public static class SeStringTree
             if ((mask & 0b0100) != 0) { if (j >= bytes.Length) { return false; } value |= bytes[j++] << 16; }
             if ((mask & 0b0010) != 0) { if (j >= bytes.Length) { return false; } value |= bytes[j++] << 8; }
             if ((mask & 0b0001) != 0) { if (j >= bytes.Length) { return false; } value |= bytes[j++]; }
+            // A top value byte of 0x80 or more makes the length negative: a damaged string.
+            if (value < 0) { return false; }
             length = value;
             bodyStart = j;
             return true;

@@ -17,6 +17,18 @@ public sealed class PluginPackageTests
         Assert.NotNull(Assembly.Load("XivSpanish.Packaging"));
     }
 
+    // The release workflow only runs this project's tests, so this is what stops a tag from
+    // shipping a corpus the pipeline can no longer read.
+    [Fact]
+    public void EmbeddedCorpus_LoadsWithTheShippedReader()
+    {
+        var entries = EmbeddedTranslationSource
+            .FromAssemblyResource(typeof(PluginLoadProbe).Assembly, "FFXIVSpanishTranslationManager.translations.dat")
+            .Load();
+
+        Assert.NotEmpty(entries);
+    }
+
     [Fact]
     public void ReleasePackage_HasManifestPluginAndResourcesWithoutDalamudSharedAssemblies()
     {
