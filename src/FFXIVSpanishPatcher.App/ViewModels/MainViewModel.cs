@@ -495,7 +495,14 @@ public partial class MainViewModel : ObservableObject
         RefreshTextureCache();
     }
 
-    private static string Megabytes(long bytes) => $"{bytes / 1048576.0:N1} MB";
+    // The interface is Spanish whatever the system language is, so the number is written the Spanish way too.
+    private static readonly System.Globalization.NumberFormatInfo SpanishNumbers = new()
+    {
+        NumberDecimalSeparator = ",",
+        NumberGroupSeparator = ".",
+    };
+
+    private static string Megabytes(long bytes) => (bytes / 1048576.0).ToString("N1", SpanishNumbers) + " MB";
 
     [RelayCommand(CanExecute = nameof(CanGenerate))]
     private async Task GenerateModAsync()

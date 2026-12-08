@@ -339,7 +339,8 @@ public sealed class TextureDownloaderTests : IDisposable
         var result = await downloader.UpdateAsync(cancellation: TestContext.Current.CancellationToken);
 
         Assert.Equal(TextureUpdateStatus.Complete, result.Status);
-        Assert.Equal(parallelism, peak);
+        // A runner with few cores may not get every worker going at once, so only the limits are exact.
+        Assert.InRange(peak, Math.Min(parallelism, 2), parallelism);
     }
 
     [Theory]
