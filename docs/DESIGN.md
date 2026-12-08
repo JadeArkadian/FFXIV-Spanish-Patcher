@@ -205,13 +205,13 @@ interlineado son reproducibles en Windows, Linux y macOS aunque el sistema no te
 
 La vista contiene:
 
-- cabecera con logo centrado, edición ARR e indicadores `Preparación → Generando → Resultado`;
+- cabecera con logo centrado, «Edición Dawntrail» e indicadores `Preparación → Generando → Resultado`;
 - comprobaciones de juego, versión, corpus y Penumbra;
 - categorías avanzadas en cinco columnas y dos filas;
 - casilla «Incluir texturas traducidas», marcada como novedad, y botón para vaciar la caché, visible
   solo cuando hay algo descargado;
 - aviso persistente y modal para version mismatch;
-- hito ARR e historial Markdown;
+- hito «Empieza Dawntrail», con un icono por expansión de ARR a Dawntrail, e historial Markdown;
 - estado listo/progreso/resultado;
 - consola grande de ancho completo;
 - pie con salida, corpus y estado.

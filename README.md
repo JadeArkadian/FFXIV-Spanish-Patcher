@@ -65,6 +65,7 @@ traducibles exactas.
 | --- | ---: | --- |
 | Avance total por líneas | 709.619/749.998 (94,6%) | ![94,6%](https://geps.dev/progress/94.6?barColor=7ee787) |
 | Hojas OK | 6.473/7.024 (92,2%) | ![92,2%](https://geps.dev/progress/92.2?barColor=7ee787) |
+| Rótulos traducidos (texturas) | 341/3.169 (10,8%) | ![10,8%](https://geps.dev/progress/10.8?barColor=da3633) |
 
 El desglose por expansión agrupa misiones, cinemáticas y conversaciones con NPC. La interfaz, los
 objetos, el combate, los sistemas y el contenido narrativo que abarca varias expansiones se reúnen

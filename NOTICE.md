@@ -17,6 +17,8 @@ This project does not include, distribute, sell, or provide Final Fantasy XIV ga
 
 The application is intended to operate only on files from a user's own local Final Fantasy XIV installation.
 
+This covers the application and the plugin. The optional translated textures are artwork recreated by this project, not game files, and are hosted in a separate repository; see "Translated Textures" below.
+
 The project does not provide access to Final Fantasy XIV, does not bypass game ownership, does not bypass subscriptions, does not bypass authentication, and does not bypass any licensing restrictions.
 
 ## No Modification of the Original Installation
@@ -39,6 +41,11 @@ Translated textures are optional and disabled by default. They are not included 
 or in the plugin: when the user enables them, they are downloaded from a separate data repository,
 [FFXIV-Spanish-Textures](https://github.com/JadeArkadian/FFXIV-Spanish-Textures), and stored in a
 local cache that the user can empty at any time. That repository carries its own notice.
+
+The textures are recreations made by this project so that labels the game draws as images can be
+shown in Spanish. They are not covered by the MIT License and are not published under any open
+license. The names, logos and design elements they recreate remain the property of Square Enix.
+Rights holders can request removal by opening an issue in that repository.
 
 ## Third-Party Tools and Dependencies
 

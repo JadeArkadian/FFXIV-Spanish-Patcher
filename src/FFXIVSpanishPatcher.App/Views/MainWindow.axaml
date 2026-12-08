@@ -354,13 +354,13 @@
                   <RotateTransform Angle="45"/>
                 </Border.RenderTransform>
               </Border>
-              <TextBlock Grid.Column="1" Text="Edición Endwalker"
+              <TextBlock Grid.Column="1" Text="Edición Dawntrail"
                          Foreground="{StaticResource Gold}"
                          FontSize="13"
                          FontWeight="SemiBold"/>
               <TextBlock Grid.Column="2"
-                         Text="· Traducción en curso sobre ARR, Heavensward, Stormblood y Shadowbringers completos"
-                         ToolTip.Tip="Traducción en curso sobre ARR, Heavensward, Stormblood y Shadowbringers completos"
+                         Text="· ARR, Heavensward, Stormblood, Shadowbringers y Endwalker completos"
+                         ToolTip.Tip="ARR, Heavensward, Stormblood, Shadowbringers y Endwalker completos"
                          TextTrimming="CharacterEllipsis"
                          Foreground="#C8D5E6"
                          FontSize="13"/>
@@ -795,15 +795,20 @@
                       <Image x:Name="MilestoneEndwalkerIcon" Source="/Assets/ew-icon.png"
                              ToolTip.Tip="Endwalker" Stretch="Uniform"/>
                     </Border>
+                    <Border Width="36" Height="36" Padding="3" CornerRadius="9"
+                            Background="#24121E30" BorderBrush="#4AE8A24A" BorderThickness="1">
+                      <Image x:Name="MilestoneDawntrailIcon" Source="/Assets/dt-icon.png"
+                             ToolTip.Tip="Dawntrail" Stretch="Uniform"/>
+                    </Border>
                   </StackPanel>
                 </Grid>
-                <TextBlock x:Name="MilestoneTitle" Text="Empieza Endwalker."
+                <TextBlock x:Name="MilestoneTitle" Text="Empieza Dawntrail."
                            Foreground="{StaticResource Text}"
                            FontFamily="{StaticResource DisplayFont}"
                            FontSize="27"
                            FontWeight="Normal"
                            LetterSpacing="-0.3"/>
-                <TextBlock Text="Con Shadowbringers ya completo, arranca la traducción de Endwalker. Y la traducción estrena plugin de Dalamud: se instala y se actualiza sola desde dentro del juego."
+                <TextBlock Text="Con Endwalker ya completo, arranca la traducción de Dawntrail. Y llegan los primeros rótulos traducidos: los nombres de zonas y mazmorras que aparecen en pantalla."
                            Foreground="{StaticResource Muted}"
                            FontSize="12"
                            LineHeight="17"

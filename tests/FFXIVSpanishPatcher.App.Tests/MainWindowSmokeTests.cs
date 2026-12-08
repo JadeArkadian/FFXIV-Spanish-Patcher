@@ -129,18 +129,19 @@ public class MainWindowSmokeTests
         Assert.NotNull(window.FindControl<ConsoleLogTextBlock>("ConsoleText"));
         Assert.Contains(
             window.GetVisualDescendants().OfType<TextBlock>(),
-            textBlock => textBlock.Text == "Edición Endwalker");
+            textBlock => textBlock.Text == "Edición Dawntrail");
         Assert.DoesNotContain(
             window.GetVisualDescendants().OfType<TextBlock>(),
-            textBlock => textBlock.Text == "Edición Shadowbringers");
+            textBlock => textBlock.Text == "Edición Endwalker");
         Assert.Equal(
-            "Empieza Endwalker.",
+            "Empieza Dawntrail.",
             window.FindControl<TextBlock>("MilestoneTitle")?.Text);
         Assert.NotNull(window.FindControl<Image>("MilestoneArrIcon")?.Source);
         Assert.NotNull(window.FindControl<Image>("MilestoneHeavenswardIcon")?.Source);
         Assert.NotNull(window.FindControl<Image>("MilestoneStormbloodIcon")?.Source);
         Assert.NotNull(window.FindControl<Image>("MilestoneShadowbringersIcon")?.Source);
         Assert.NotNull(window.FindControl<Image>("MilestoneEndwalkerIcon")?.Source);
+        Assert.NotNull(window.FindControl<Image>("MilestoneDawntrailIcon")?.Source);
         Assert.NotNull(window.FindControl<Button>("PluginInvite")?.Command);
         AssertVerticallyAligned(
             window,

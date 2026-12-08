@@ -1,5 +1,35 @@
 # Hitos de traducción
 
+## v0.7.0 — Empieza Dawntrail y llegan los rótulos traducidos
+
+**Endwalker** se suma a las expansiones completas y **arranca Dawntrail**: **6.080/42.757 líneas
+(14,2 %)** de la expansión ya están en castellano, con las misiones tribales al completo y los
+primeros tramos de la historia principal.
+
+Esta versión estrena además la **localización de rótulos**: las imágenes con texto que el juego
+muestra al entrar en una zona o en una mazmorra. El primer lote cubre **341 rótulos de zonas,
+mazmorras y combates** de los 3.169 que tiene el juego (10,8 %). Es una opción aparte, desactivada
+por defecto: actívala con **Incluir texturas traducidas** en las opciones avanzadas del patcher o
+con la tarjeta **Descarga de texturas** del plugin.
+
+| Área | Estado |
+| --- | --- |
+| A Realm Reborn, Heavensward, Stormblood y Shadowbringers | Completos y revisados |
+| Endwalker | Completo (47.184/47.184 líneas) |
+| Misiones tribales de Dawntrail | Completas (3.735/3.735 líneas) |
+| Historia principal de Dawntrail | Empieza la traducción (1.900/32.303 líneas) |
+| Cinemáticas de Dawntrail | Empieza la traducción (276/5.998 líneas) |
+| Rótulos de zonas, mazmorras y combates | Primer lote: 341 de 3.169 |
+
+El avance global alcanza **709.619/749.998 líneas traducibles (94,6 %)** y **6.473/7.024 hojas
+completadas (92,2 %)**.
+
+### Qué viene después
+
+- Historia principal de *Dawntrail* y el resto de su contenido.
+- Más rótulos: avisos dorados de sistema, títulos de jefe y creación de personaje.
+- Revisión continua de terminología y coherencia entre expansiones.
+
 ## v0.6.0 — Plugin de Dalamud y arranque de Endwalker
 
 La traducción estrena **plugin de Dalamud**. **FFXIV Spanish Translation Manager** genera la

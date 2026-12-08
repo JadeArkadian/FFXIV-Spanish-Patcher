@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using FFXIVSpanishPatcher.App.Services;
 using FFXIVSpanishPatcher.App.ViewModels;
@@ -81,7 +82,7 @@ public sealed class MainWindowTextureLayoutTests
             $"content {scroll.Extent.Height:F0} px in a {scroll.Viewport.Height:F0} px viewport");
         if (Environment.GetEnvironmentVariable("FFXIVSP_TEXTURE_SCREENSHOT") is { Length: > 0 } path)
         {
-            window.CaptureRenderedFrame()!.Save(Path.Combine(path, (advancedOpen ? "open" : "closed") + (smallestWindow ? "-min" : string.Empty) + ".png"));
+            window.CaptureRenderedFrame()!.Save(Path.Combine(path, (advancedOpen ? "open" : "closed") + (smallestWindow ? "-min" : string.Empty) + ".png"), PngBitmapEncoderOptions.Default);
         }
 
         window.Close();
