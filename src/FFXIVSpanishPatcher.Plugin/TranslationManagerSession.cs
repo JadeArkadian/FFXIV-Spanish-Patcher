@@ -1134,7 +1134,9 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
             var treeBuilder = new PipelineTreeBuilder(
                 pipeline,
                 request => BuildPatchRequest(request, availability.ModDirectory!, metadata, textureCachePath),
-                new LatestPipelineMessage(message => _generationProgress = message));
+                new LatestPipelineMessage(
+                    message => _generationProgress = message,
+                    error => Log.Error("Pipeline: {Message}", error)));
             // During a guaranteed Boot load Dalamud is deliberately holding the framework thread
             // until this method returns. Penumbra is already Ready, so its synchronous IPC must run
             // on this load worker; queueing it to Framework would deadlock startup. Every later write
@@ -1262,11 +1264,19 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
         }
     }
 
-    /// <summary>Publishes the newest user-facing pipeline step for the status card.</summary>
-    private sealed class LatestPipelineMessage(Action<string> publish) : IProgress<PipelineEvent>
+    /// <summary>
+    /// Publishes the newest user-facing pipeline step for the status card. Errors also go to the
+    /// log: the card keeps only the last message, and the failure result carries just an outcome.
+    /// </summary>
+    private sealed class LatestPipelineMessage(Action<string> publish, Action<string> logError) : IProgress<PipelineEvent>
     {
         public void Report(PipelineEvent value)
         {
+            if (value.Level == PipelineLevel.Error)
+            {
+                logError(value.Message);
+            }
+
             if (value.Level != PipelineLevel.Debug)
             {
                 publish(value.Message);
