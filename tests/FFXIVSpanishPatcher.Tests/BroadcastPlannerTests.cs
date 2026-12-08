@@ -321,4 +321,66 @@ public sealed class BroadcastPlannerTests
 
         Assert.Empty(decisions);
     }
+
+    private static BroadcastColumn Plain(uint row, string field, string text)
+        => new(row, field, text, HasPayload: false, RawHash: "RAW-" + text);
+
+    [Fact]
+    public void Decide_FillsAnotherFieldOfTheSheet_WhenTheSourceHasOneTarget()
+    {
+        // Mount 26: Singular is translated; Plural holds the same text and has no entry of its own.
+        var catalog = new BroadcastCatalog();
+        catalog.Add("Mount", "Singular", "cavalry elbst", "elbst de caballería");
+
+        var decision = BroadcastPlanner.Decide(catalog, "Mount", Plain(26, "Plural", "cavalry elbst"));
+
+        Assert.Equal("elbst de caballería", decision?.Target);
+        Assert.Equal("Plural", decision?.ReplacementField);
+    }
+
+    [Fact]
+    public void Decide_DoesNotFillAnotherField_WhenFieldsDisagree()
+    {
+        var catalog = new BroadcastCatalog();
+        catalog.Add("Mount", "Singular", "elbst", "elbst");
+        catalog.Add("Mount", "Name", "elbst", "Elbst");
+
+        Assert.Null(BroadcastPlanner.Decide(catalog, "Mount", Plain(26, "Plural", "elbst")));
+    }
+
+    [Fact]
+    public void Decide_DoesNotFillAColumnTheCorpusListsWithoutApproving()
+    {
+        var catalog = new BroadcastCatalog();
+        catalog.Add("MKDSupportJob", "Name", "Knight", "Caballero");
+        catalog.AddNotPackaged(new TranslationEntry
+        {
+            Source = "Knight",
+            Status = "rejected",
+            SourceKey = new TranslationSourceKey { Sheet = "MKDSupportJob", RowId = 1, Field = "NameEnglish" },
+        });
+
+        Assert.Null(BroadcastPlanner.Decide(catalog, "MKDSupportJob", Plain(1, "NameEnglish", "Knight")));
+        Assert.Equal("Caballero", BroadcastPlanner.Decide(catalog, "MKDSupportJob", Plain(1, "Other", "Knight"))?.Target);
+    }
+
+    [Fact]
+    public void PlanPayloadSiblings_AReplacementForAnotherFieldDoesNotBlockTheRow()
+    {
+        var columns = new[]
+        {
+            new BroadcastColumn(111, "Text", PayloadSource, HasPayload: true, RawHash: "RAW-A"),
+            new BroadcastColumn(196, "Text", PayloadSource, HasPayload: true, RawHash: "RAW-A"),
+        };
+
+        var decisions = BroadcastPlanner.PlanPayloadSiblings(
+            columns,
+            new Dictionary<uint, IReadOnlyList<StringReplacement>>
+            {
+                [111] = [new StringReplacement(PayloadSource, PayloadTarget, "Text")],
+                [196] = [new StringReplacement("Name", "Nombre", "Name")],
+            });
+
+        Assert.Equal(196u, Assert.Single(decisions).RowId);
+    }
 }

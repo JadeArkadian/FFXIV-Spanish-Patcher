@@ -440,8 +440,10 @@ apuntando al asset versionado.
 
 ## Datos
 
-`translations.dat` contiene solo filas empaquetables (`approved`/`gold`, target no vacío y source key
-útil). `recommended-game-version.txt` y `translation-milestones.md` se embeben como recursos.
+`translations.dat` contiene las filas empaquetables (`approved`/`gold`, target no vacío y source key
+útil) y unas pocas filas de guarda: filas no aprobadas, sin target, cuyo texto sí está aprobado en
+otra columna de su hoja. Impiden que el pipeline rellene esa columna con la traducción de la otra
+(`MKDSupportJob.NameEnglish` sigue en inglés aunque `Name` esté traducido). `recommended-game-version.txt` y `translation-milestones.md` se embeben como recursos.
 
 El blob no lleva el texto inglés de cada fila, sino su huella: los primeros 48 bits del SHA-256 del
 texto (`SourceFingerprint`). El texto ya está en el juego del usuario, así que el patcher lo lee de

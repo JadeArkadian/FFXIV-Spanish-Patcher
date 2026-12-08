@@ -116,6 +116,7 @@ internal static class Program
         }
 
         var packageable = new List<TranslationEntry>();
+        var notPackaged = new List<TranslationEntry>();
         var byStatus = new SortedDictionary<string, int>(StringComparer.Ordinal);
         int droppedStatus = 0, droppedIncomplete = 0;
 
@@ -150,6 +151,7 @@ internal static class Program
                 if (!PackageableEntry.HasStatus(entry, PackageableEntry.DefaultStatuses))
                 {
                     droppedStatus++;
+                    notPackaged.Add(entry);
                     continue;
                 }
 
@@ -162,6 +164,24 @@ internal static class Program
                 packageable.Add(entry);
             }
         }
+
+        // A row the corpus lists without approving still ships, with no target, when its text is
+        // approved in another column of its sheet: it stops the pipeline from filling that column
+        // from the approved one (MKDSupportJob.NameEnglish stays English while Name is translated).
+        var approved = packageable
+            .Select(entry => (entry.SourceKey!.Sheet.ToUpperInvariant(), entry.Fingerprint))
+            .ToHashSet();
+        var guards = notPackaged
+            .Where(entry => entry.SourceKey is { } key
+                && !string.IsNullOrWhiteSpace(key.Field)
+                && approved.Contains((key.Sheet.ToUpperInvariant(), entry.Fingerprint)))
+            .ToList();
+        foreach (var guard in guards)
+        {
+            guard.Target = string.Empty;
+        }
+
+        packageable.AddRange(guards);
 
         // Source fingerprints, then one JSON line per row (UTF-8, no BOM), Zstandard-compressed at level 19.
         using var payload = new MemoryStream();
@@ -179,7 +199,7 @@ internal static class Program
         var sizeMb = new FileInfo(output).Length / (1024.0 * 1024.0);
         var detail = string.Join(", ", byStatus.OrderByDescending(p => p.Value).Select(p => $"{p.Key}={p.Value}"));
         Console.WriteLine(
-            $"Wrote {output}: {packageable.Count} packageable entries ({sizeMb:0.00} MB compressed) from " +
+            $"Wrote {output}: {packageable.Count - guards.Count} packageable entries + {guards.Count} guard rows ({sizeMb:0.00} MB compressed) from " +
             $"{files.Count} files; dropped {droppedStatus} by status + {droppedIncomplete} " +
             $"empty-target/incomplete-key. Corpus by status: {detail}.");
         return 0;

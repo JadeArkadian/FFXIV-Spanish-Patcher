@@ -747,6 +747,7 @@ public sealed class PatchPipeline
         {
             if (!PackageableEntry.IsPackageable(entry, statuses))
             {
+                broadcast.AddNotPackaged(entry);
                 continue;
             }
 

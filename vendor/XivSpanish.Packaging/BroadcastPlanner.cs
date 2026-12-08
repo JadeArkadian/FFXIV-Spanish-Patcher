@@ -34,6 +34,22 @@ public sealed class BroadcastCatalog
     private readonly Dictionary<string, Dictionary<string, FieldTargets>> _targets =
         new(StringComparer.OrdinalIgnoreCase);
 
+    // (sheet, field, source) of entries the corpus lists but does not package (rejected...).
+    private readonly HashSet<(string Sheet, string Field, ulong Source)> _notPackaged = [];
+
+    /// <summary>
+    /// Records an entry that is not packaged, so the cross-field fallback of <see cref="Resolve"/>
+    /// never translates a column the corpus lists but did not approve (MKDSupportJob.NameEnglish
+    /// is rejected on purpose while Name, with the same text, is approved).
+    /// </summary>
+    public void AddNotPackaged(TranslationEntry entry)
+    {
+        if (entry.SourceKey is { } key && !string.IsNullOrWhiteSpace(key.Sheet) && !string.IsNullOrWhiteSpace(key.Field))
+        {
+            _notPackaged.Add((key.Sheet.ToUpperInvariant(), key.Field, entry.Fingerprint));
+        }
+    }
+
     public void Add(TranslationEntry entry)
     {
         var key = entry.SourceKey ?? throw new ArgumentException("Entry has no source key.", nameof(entry));
@@ -103,14 +119,41 @@ public sealed class BroadcastCatalog
             return exact;
         }
 
-        if (allowAnyField
-            && field.Length > 0
-            && TryResolveField(byField, string.Empty, source, plainText, out var anyField))
+        if (!allowAnyField || field.Length == 0)
+        {
+            return null;
+        }
+
+        if (TryResolveField(byField, string.Empty, source, plainText, out var anyField))
         {
             return anyField;
         }
 
-        return null;
+        // The corpus stores each source once, so a column of another field holding the same text
+        // (Mount 26: Singular and Plural are both "cavalry elbst") has no entry of its own. Use the
+        // source's target when it is the ONLY one across all fields of the sheet, aimed at this column.
+        if (_notPackaged.Contains((sheet.ToUpperInvariant(), field, source)))
+        {
+            return null;
+        }
+
+        string? single = null;
+        foreach (var other in byField.Keys)
+        {
+            if (!TryResolveField(byField, other, source, plainText, out var resolved))
+            {
+                continue;
+            }
+
+            if (resolved is null || (single is not null && single != resolved.Target))
+            {
+                return null;
+            }
+
+            single = resolved.Target;
+        }
+
+        return single is null ? null : new BroadcastTarget(single, field);
     }
 
     private static bool TryResolveField(
@@ -263,9 +306,12 @@ public static class BroadcastPlanner
         var decisions = new List<PayloadSiblingDecision>();
         foreach (var column in columnList)
         {
+            // Skip only a row that already has a replacement for THIS field (or a field-less one,
+            // which matches any column); a replacement for another field must not block it.
             if (!column.HasPayload
                 || column.Field.Length == 0
-                || explicitReplacements.ContainsKey(column.RowId))
+                || (explicitReplacements.TryGetValue(column.RowId, out var existing)
+                    && existing.Any(item => item.Field is null || item.Field == column.Field)))
             {
                 continue;
             }

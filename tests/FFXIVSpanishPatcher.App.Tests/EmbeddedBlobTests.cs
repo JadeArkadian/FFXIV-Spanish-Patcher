@@ -32,16 +32,24 @@ public class EmbeddedBlobTests
         var entries = source.Load();
 
         Assert.NotEmpty(entries);
-        // Every shipped row must be packageable: the build script already filtered to approved+gold.
-        Assert.All(entries, e => Assert.True(PackageableEntry.IsPackageable(e, PackageableEntry.DefaultStatuses)));
-        // The projection kept the fields the pipeline reads.
+        // A shipped row is packageable, or a guard: a row the corpus lists without approving,
+        // with no target, that stops its column from being filled from another one.
         Assert.All(entries, e =>
         {
-            Assert.False(string.IsNullOrEmpty(e.Target));
             Assert.NotNull(e.SourceKey);
             Assert.False(string.IsNullOrWhiteSpace(e.SourceKey!.Sheet));
             Assert.True(e.SourceKey.RowId.HasValue);
+            if (PackageableEntry.HasStatus(e, PackageableEntry.DefaultStatuses))
+            {
+                Assert.False(string.IsNullOrEmpty(e.Target));
+            }
+            else
+            {
+                Assert.Equal(string.Empty, e.Target);
+                Assert.False(string.IsNullOrWhiteSpace(e.SourceKey.Field));
+            }
         });
+        Assert.Contains(entries, e => PackageableEntry.IsPackageable(e, PackageableEntry.DefaultStatuses));
         // Sanity: the big post-Sprint-2 sheet survived the round-trip.
         Assert.Contains(entries, e => string.Equals(e.SourceKey!.Sheet, "Item", System.StringComparison.OrdinalIgnoreCase));
     }
