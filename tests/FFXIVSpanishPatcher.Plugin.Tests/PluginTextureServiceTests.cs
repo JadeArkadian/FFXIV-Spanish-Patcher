@@ -54,6 +54,19 @@ public sealed class PluginTextureServiceTests : IDisposable
     private static readonly CancellationToken None = CancellationToken.None;
 
     [Fact]
+    public async Task ACancelledDownload_Throws_AndDoesNotStayWorking()
+    {
+        server.Publish(("ui/a.tex", "a"));
+        using var service = Create();
+        service.Initialize();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => service.DownloadAsync(null, new CancellationToken(canceled: true)));
+
+        Assert.Equal(TextureStatusKind.Problem, service.Status.Kind);
+    }
+
+    [Fact]
     public void ANewService_KnowsNothingAndHasNoCache()
     {
         using var service = Create();

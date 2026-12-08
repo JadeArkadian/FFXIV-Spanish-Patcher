@@ -159,6 +159,13 @@ public sealed class PluginTextureService(string cacheDirectory, HttpClient http,
             });
             return false;
         }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+            // Leave "Working" behind: nobody else resets the status of an abandoned download.
+            ReadCache(cache);
+            Say(TextureStatusKind.Problem, "Descarga de texturas cancelada; se conservan las ya descargadas.");
+            throw;
+        }
         catch (Exception exception) when (exception is IOException or HttpRequestException or UnauthorizedAccessException)
         {
             ReadCache(cache);

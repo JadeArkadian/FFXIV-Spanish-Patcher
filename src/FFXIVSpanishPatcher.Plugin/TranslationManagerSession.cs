@@ -176,7 +176,11 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
 
     public IReadOnlyList<PluginEvent> DrainEvents() => _controller.DrainEvents();
 
-    public void CancelActiveOperation() => _controller.CancelActiveOperation();
+    public void CancelActiveOperation()
+    {
+        Volatile.Read(ref _textureDownloadCancellation)?.Cancel();
+        _controller.CancelActiveOperation();
+    }
 
     /// <summary>Probes Penumbra on the next framework tick with a fresh retry budget.</summary>
     public void RetryPenumbraNow()
@@ -282,6 +286,9 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
     private string? _preparedSessionDirectory;
 
     private Task? _regenerationTask;
+    // The texture download runs before the controller's exclusive operation, whose token does not
+    // exist yet. Never disposed: the window may cancel it at any moment, and it holds no resources.
+    private CancellationTokenSource? _textureDownloadCancellation;
     private Task? _identityScan;
     private (CategorySyncStatus Status, string Message)? _lastCategoryLog;
     // Dalamud warns at 50 ms; logging from 15 ms shows where the time goes before it gets there.
@@ -1110,7 +1117,11 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
             // cache has and a later regeneration brings the rest.
             if (configuration.IncludeTextures && marshalPenumbraToFrameworkThread)
             {
-                await _textures.DownloadAsync(message => _generationProgress = message, cancellationToken).ConfigureAwait(false);
+                // Checking already here: it is what shows the progress and the cancel button.
+                _controller.TryTransition(PluginPhase.Checking, "Descargando texturas.");
+                var download = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                Volatile.Write(ref _textureDownloadCancellation, download);
+                await _textures.DownloadAsync(message => _generationProgress = message, download.Token).ConfigureAwait(false);
                 _texturesAttempted = true;
             }
 
@@ -1236,10 +1247,18 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
         }
         catch (OperationCanceledException)
         {
+            // Refused when the controller's own operation already recorded the cancel; needed when
+            // it lands earlier, during the texture download.
+            _controller.TryTransition(PluginPhase.Cancelled, "Operación cancelada.");
+            // Same as a cancelled build: automatic triggers wait until the user asks again.
+            _automaticRegenerationPaused = true;
             Log.Information("La regeneración fue cancelada.");
         }
         catch (Exception exception)
         {
+            // Refused unless the failure came before the controller's operation, which would
+            // otherwise leave the phase in Checking with nothing running.
+            _controller.TryTransition(PluginPhase.ErrorRecoverable, "La regeneración falló; puede reintentarse.", exception);
             Log.Error(exception, "La regeneración de la traducción falló.");
         }
         finally
