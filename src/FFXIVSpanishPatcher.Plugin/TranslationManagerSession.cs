@@ -41,7 +41,12 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
             PluginTextureService.PublishedRepository);
     }
 
-    private readonly HttpClient _textureHttp = new() { Timeout = TimeSpan.FromSeconds(60) };
+    // Bodies are buffered whole before their size is checked against the manifest: cap them.
+    private readonly HttpClient _textureHttp = new()
+    {
+        Timeout = TimeSpan.FromSeconds(60),
+        MaxResponseContentBufferSize = TextureCodec.MaxDecompressedBytes,
+    };
     private readonly PluginTextureService _textures;
 
     /// <summary>What is known about the textures, for the window.</summary>
@@ -565,7 +570,6 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
         }
 
         _penumbraRetryPending = false;
-        _penumbraRetryAttempt = 0;
         var reconciliationSucceeded = false;
         try
         {
@@ -636,8 +640,13 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
             Log.Warning(exception, "No se pudieron comprobar las categorías de Penumbra.");
         }
 
-        if (!reconciliationSucceeded)
+        if (reconciliationSucceeded)
         {
+            _penumbraRetryAttempt = 0;
+        }
+        else
+        {
+            // The count is kept across failures: resetting it here would retry forever.
             SchedulePenumbraRetry(restartRetryBudget: false);
         }
     }
@@ -973,7 +982,10 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
         try
         {
             var snapshot = await Framework.Run(() => _categories.SetModEnabled(directory, enabled)).ConfigureAwait(false);
-            var applied = ManagedModActivationPolicy.IsSessionStateApplied(snapshot, enabled);
+            // Switching off needs no validated session; switching on does.
+            var applied = enabled
+                ? ManagedModActivationPolicy.IsSessionStateApplied(snapshot, enabled)
+                : snapshot.ModEnabled == false;
             if (applied && _configuration is { } configuration && _configurationStore is { } store)
             {
                 configuration.ManagedModEnabled = enabled;
@@ -1162,7 +1174,8 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
                     : Task.FromResult(ipc());
             var installer = new ModInstaller(registry, new DalamudPluginDiagnosticLogger(Log));
             var service = new TranslationRegenerationService(treeBuilder, installer, configurationStore, configuration);
-            var enableInDefaultCollection = ManagedModActivationPolicy.DesiredAfterRegeneration(
+            var firstInstallation = configuration.LastSuccessfulFingerprint is null;
+            var desiredAtStart = ManagedModActivationPolicy.DesiredAfterRegeneration(
                 configuration.LastSuccessfulFingerprint,
                 _categories.Snapshot.ModEnabled,
                 configuration.ManagedModEnabled);
@@ -1183,6 +1196,11 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
                         enableInDefaultCollection: false,
                         cancellationToken)
                         .ConfigureAwait(false);
+                    // Read after the build, which can take minutes: the user may have switched
+                    // the translation off meanwhile, and that choice must survive the install.
+                    var enableInDefaultCollection = firstInstallation
+                        ? desiredAtStart
+                        : configuration.ManagedModEnabled ?? desiredAtStart;
                     if (!install.Succeeded || install.ModDirectory is not { } installedDirectory)
                     {
                         if (sessionWasValidated && _managedModDirectory is { } previousDirectory)

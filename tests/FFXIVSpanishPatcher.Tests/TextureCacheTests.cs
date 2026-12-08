@@ -74,6 +74,7 @@ public sealed class TextureCacheTests : IDisposable
     [InlineData("/abs/outside.tex")]
     [InlineData("C:/outside.tex")]
     [InlineData("ui\\outside.tex")]
+    [InlineData("exd/addon_0_en.exd")]      // safe, but not a texture: the manifest may only replace textures
     public void Store_APathThatLeavesTheCacheIsRefusedAndNeverAskedFor(string path)
     {
         var (entry, bytes) = Texture(path, "x");

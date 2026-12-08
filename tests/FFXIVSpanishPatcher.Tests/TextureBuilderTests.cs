@@ -354,6 +354,16 @@ public class TextureBuilderTests
     }
 
     [Fact]
+    public void Decompress_AFileThatExpandsPastTheCapIsRefused()
+    {
+        using var compressor = new Compressor(1);
+        var bomb = compressor.Wrap(new byte[TextureCodec.MaxDecompressedBytes + 1]).ToArray();
+
+        Assert.True(bomb.Length < 64 * 1024);
+        Assert.ThrowsAny<ZstdException>(() => TextureCodec.Decompress(bomb, null));
+    }
+
+    [Fact]
     public void Export_AFileTheManifestNoLongerDescribesIsEncodedAgain()
     {
         using var fixture = new ExportFixture();

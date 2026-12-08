@@ -13,6 +13,13 @@ public static class TextureCodec
     /// <summary>Largest dictionary, decompressed, that still leaves room in the window for a texture.</summary>
     public const int MaxDictionaryBytes = 24 * 1024 * 1024;
 
+    /// <summary>
+    /// Most a published file may decompress to. The files come from the network and a frame can
+    /// declare any size, which the reader would allocate up front; the largest real texture is
+    /// about a third of this.
+    /// </summary>
+    public const int MaxDecompressedBytes = 64 * 1024 * 1024;
+
     /// <summary>Slow to write, as fast as any level to read back.</summary>
     private const int Level = 19;
 
@@ -44,6 +51,6 @@ public static class TextureCodec
             decompressor.LoadDictionary(dictionary);
         }
 
-        return decompressor.Unwrap(data).ToArray();
+        return decompressor.Unwrap(data, MaxDecompressedBytes).ToArray();
     }
 }

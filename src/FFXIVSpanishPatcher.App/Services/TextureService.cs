@@ -24,7 +24,12 @@ public interface ITextureService
 /// <summary>Texture cache under the user's local application data, fed from the GitHub repository.</summary>
 public sealed class GitHubTextureService(AppBuildInfo buildInfo, string? cachePath = null) : ITextureService
 {
-    private static readonly HttpClient Client = new() { Timeout = TimeSpan.FromSeconds(60) };
+    // Bodies are buffered whole before their size is checked against the manifest: cap them.
+    private static readonly HttpClient Client = new()
+    {
+        Timeout = TimeSpan.FromSeconds(60),
+        MaxResponseContentBufferSize = TextureCodec.MaxDecompressedBytes,
+    };
 
     public string CachePath { get; } = cachePath ?? Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),

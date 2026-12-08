@@ -1071,7 +1071,7 @@ public sealed class PatchPipeline
                         decompressors[key] = decompressor;
                     }
 
-                    writer.AddTexture(entry.Path, decompressor.Unwrap(File.ReadAllBytes(cache.FilePath(entry.Path))).ToArray());
+                    writer.AddTexture(entry.Path, decompressor.Unwrap(File.ReadAllBytes(cache.FilePath(entry.Path)), TextureCodec.MaxDecompressedBytes).ToArray());
                 }
                 catch (Exception error) when (error is ZstdSharp.ZstdException or IOException)
                 {

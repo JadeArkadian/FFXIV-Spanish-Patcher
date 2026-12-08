@@ -79,6 +79,20 @@ public sealed class CategorySyncServiceTests
     }
 
     [Fact]
+    public async Task DisableThenEnableBeforeValidation_IsStillRejected()
+    {
+        var transport = new FakeTransport { Enabled = true };
+        await using var service = CreateService(transport);
+        service.PrepareSession("FFXIVSpanish", configuredDesiredState: null);
+
+        service.SetModEnabled("FFXIVSpanish", enabled: false);
+        var snapshot = service.SetModEnabled("FFXIVSpanish", enabled: true);
+
+        Assert.Equal(CategorySyncStatus.WriteRejected, snapshot.Status);
+        Assert.False(transport.Enabled);
+    }
+
+    [Fact]
     public async Task RejectedPersistentActivation_LeavesPreviousStateUntouched()
     {
         var transport = new FakeTransport { Enabled = false, SetEnabledResult = 20 };

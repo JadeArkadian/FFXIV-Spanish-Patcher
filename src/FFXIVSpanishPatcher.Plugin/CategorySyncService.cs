@@ -314,7 +314,6 @@ public sealed class CategorySyncService : IAsyncDisposable
                     });
                 }
 
-                _sessionActivationAllowed = true;
                 return Refresh(modDirectory);
             }
             finally

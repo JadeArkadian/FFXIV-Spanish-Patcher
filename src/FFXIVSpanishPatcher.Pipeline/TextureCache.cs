@@ -95,8 +95,11 @@ public sealed class TextureCache(string directory)
         return true;
     }
 
+    // Only textures: the manifest must not be able to replace any other game file, nor collide
+    // with a translated EXD page.
     private static bool IsSafe(TextureManifestEntry texture) =>
-        GamePath.IsSafe(texture.Path) && (texture.Dictionary is null || GamePath.IsSafeName(texture.Dictionary));
+        GamePath.IsSafe(texture.Path) && texture.Path.EndsWith(".tex", StringComparison.Ordinal)
+        && (texture.Dictionary is null || GamePath.IsSafeName(texture.Dictionary));
 
     private static void WriteWhole(string target, byte[] bytes)
     {
