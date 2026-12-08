@@ -316,7 +316,7 @@ public static class SheetStringFieldResolver
                 continue;
             }
 
-            values[ordinal] = row.ReadStringColumn(i).ExtractText();
+            values[ordinal] = row.ReadStringColumn(i).ToString();
             ordinal++;
         }
 
