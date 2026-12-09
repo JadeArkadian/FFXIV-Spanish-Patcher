@@ -33,6 +33,9 @@ Resumen de todos los cambios relevantes del proyecto.
   cambian según tu clase) que podían mostrarse mal o con datos equivocados.
 - Corregidos una decena de textos cuyo formato había quedado dañado al traducirlos, entre ellos
   algunos mensajes del registro al obtener o comprar objetos.
+- Corregidos objetos de misión que seguían mostrando su nombre en inglés aunque estaban
+  traducidos, como la **Piedra del Valor** («Stone of Courage») de la misión de lancero de nivel 10
+  «El valor de la piedra».
 - Las columnas que deben quedarse en inglés a propósito ya no reciben traducción por error.
 - Plugin: jugar con dos clientes del juego a la vez ya no hace fallar la generación de la
   traducción; el segundo espera a que termine el primero.

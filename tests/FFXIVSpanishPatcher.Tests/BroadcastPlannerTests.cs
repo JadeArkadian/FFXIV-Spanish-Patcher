@@ -339,6 +339,21 @@ public sealed class BroadcastPlannerTests
     }
 
     [Fact]
+    public void Decide_FillsEventItemName_WhenItHoldsTheSameTextAsSingular()
+    {
+        // EventItem 2000102: Name (what the game shows) equals Singular, so the corpus lists only
+        // Singular and Plural. Up to v0.6.5 Name stayed in English ("Stone of Courage").
+        var catalog = new BroadcastCatalog();
+        catalog.Add("EventItem", "Singular", "Stone of Courage", "Piedra del Valor");
+        catalog.Add("EventItem", "Plural", "Stones of Courage", "Piedras del Valor");
+
+        var decision = BroadcastPlanner.Decide(catalog, "EventItem", Plain(2000102, "Name", "Stone of Courage"));
+
+        Assert.Equal("Piedra del Valor", decision?.Target);
+        Assert.Equal("Name", decision?.ReplacementField);
+    }
+
+    [Fact]
     public void Decide_DoesNotFillAnotherField_WhenFieldsDisagree()
     {
         var catalog = new BroadcastCatalog();
