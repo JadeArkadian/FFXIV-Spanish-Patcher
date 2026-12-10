@@ -322,6 +322,126 @@ public sealed class BroadcastPlannerTests
         Assert.Empty(decisions);
     }
 
+    [Fact]
+    public void PlanPayloadSiblings_TakesATwinFromAnotherPageOfTheSheet()
+    {
+        // Row 111 is translated on another page; this page only has its twin, row 3196.
+        var sheet = new PayloadSignatureCatalog();
+        sheet.Record(
+            [new BroadcastColumn(111, "Text", PayloadSource, HasPayload: true, RawHash: "RAW-A")],
+            new Dictionary<uint, IReadOnlyList<StringReplacement>>
+            {
+                [111] = [new StringReplacement(PayloadSource, PayloadTarget, "Text")],
+            });
+
+        var decisions = BroadcastPlanner.PlanPayloadSiblings(
+            [new BroadcastColumn(3196, "Text", PayloadSource, HasPayload: true, RawHash: "RAW-A")],
+            new Dictionary<uint, IReadOnlyList<StringReplacement>>(),
+            sheet);
+
+        var decision = Assert.Single(decisions);
+        Assert.Equal(3196u, decision.RowId);
+        Assert.Equal(PayloadTarget, decision.Replacement.Target);
+        Assert.True(decision.FromOtherPage);
+    }
+
+    [Fact]
+    public void PlanPayloadSiblings_ATwinOnThePageWins_OverTheSheet()
+    {
+        // The page decides on its own exactly as before: the sheet is only asked for a signature
+        // the page lacks, even when another page translated the same bytes another way.
+        // Another reviewed translation of the same bytes; the trailing space is enough to differ.
+        const string otherTarget = PayloadTarget + " ";
+        var sheet = new PayloadSignatureCatalog();
+        sheet.Record(
+            [new BroadcastColumn(5111, "Text", PayloadSource, HasPayload: true, RawHash: "RAW-A")],
+            new Dictionary<uint, IReadOnlyList<StringReplacement>>
+            {
+                [5111] = [new StringReplacement(PayloadSource, otherTarget, "Text")],
+            });
+
+        var decisions = BroadcastPlanner.PlanPayloadSiblings(
+            [
+                new BroadcastColumn(111, "Text", PayloadSource, HasPayload: true, RawHash: "RAW-A"),
+                new BroadcastColumn(196, "Text", PayloadSource, HasPayload: true, RawHash: "RAW-A"),
+            ],
+            new Dictionary<uint, IReadOnlyList<StringReplacement>>
+            {
+                [111] = [new StringReplacement(PayloadSource, PayloadTarget, "Text")],
+            },
+            sheet);
+
+        var decision = Assert.Single(decisions);
+        Assert.Equal(196u, decision.RowId);
+        Assert.Equal(PayloadTarget, decision.Replacement.Target);
+        Assert.False(decision.FromOtherPage);
+    }
+
+    [Fact]
+    public void PayloadSignatureCatalog_DisablesASignatureThePagesTranslateDifferently()
+    {
+        // Another reviewed translation of the same bytes; the trailing space is enough to differ.
+        const string otherTarget = PayloadTarget + " ";
+        var sheet = new PayloadSignatureCatalog();
+        foreach (var (row, target) in new[] { (111u, PayloadTarget), (5111u, otherTarget) })
+        {
+            sheet.Record(
+                [new BroadcastColumn(row, "Text", PayloadSource, HasPayload: true, RawHash: "RAW-A")],
+                new Dictionary<uint, IReadOnlyList<StringReplacement>>
+                {
+                    [row] = [new StringReplacement(PayloadSource, target, "Text")],
+                });
+        }
+
+        var decisions = BroadcastPlanner.PlanPayloadSiblings(
+            [new BroadcastColumn(3196, "Text", PayloadSource, HasPayload: true, RawHash: "RAW-A")],
+            new Dictionary<uint, IReadOnlyList<StringReplacement>>(),
+            sheet);
+
+        Assert.Empty(decisions);
+    }
+
+    [Fact]
+    public void PayloadSignatureCatalog_NeverRecordsATargetThatBreaksThePayload()
+    {
+        var sheet = new PayloadSignatureCatalog();
+        sheet.Record(
+            [new BroadcastColumn(111, "Text", PayloadSource, HasPayload: true, RawHash: "RAW-A")],
+            new Dictionary<uint, IReadOnlyList<StringReplacement>>
+            {
+                [111] = [new StringReplacement(PayloadSource, "Volver al aeterito?", "Text")],
+            });
+
+        var decisions = BroadcastPlanner.PlanPayloadSiblings(
+            [new BroadcastColumn(3196, "Text", PayloadSource, HasPayload: true, RawHash: "RAW-A")],
+            new Dictionary<uint, IReadOnlyList<StringReplacement>>(),
+            sheet);
+
+        Assert.Empty(decisions);
+    }
+
+    [Fact]
+    public void PlanPayloadSiblings_FromTheSheet_StillSkipsARowListedForThatField()
+    {
+        var sheet = new PayloadSignatureCatalog();
+        sheet.Record(
+            [new BroadcastColumn(111, "Text", PayloadSource, HasPayload: true, RawHash: "RAW-A")],
+            new Dictionary<uint, IReadOnlyList<StringReplacement>>
+            {
+                [111] = [new StringReplacement(PayloadSource, PayloadTarget, "Text")],
+            });
+
+        var decisions = BroadcastPlanner.PlanPayloadSiblings(
+            [new BroadcastColumn(3196, "Text", PayloadSource, HasPayload: true, RawHash: "RAW-A")],
+            new Dictionary<uint, IReadOnlyList<StringReplacement>>
+            {
+                [3196] = [new StringReplacement("something else", "otra cosa", "Text")],
+            },
+            sheet);
+
+        Assert.Empty(decisions);
+    }
+
     private static BroadcastColumn Plain(uint row, string field, string text)
         => new(row, field, text, HasPayload: false, RawHash: "RAW-" + text);
 
