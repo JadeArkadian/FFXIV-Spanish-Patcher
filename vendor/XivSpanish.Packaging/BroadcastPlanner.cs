@@ -217,13 +217,45 @@ public sealed class BroadcastCatalog
 
 public sealed record BroadcastTarget(string Target, string Field);
 
+/// <summary>
+/// The reviewed payload replacements of a whole sheet, keyed like the page-local signatures of
+/// <see cref="BroadcastPlanner.PlanPayloadSiblings"/>: field and raw byte hash. The pipeline fills
+/// it from every page of a sheet before patching any, so a duplicate on one page can take the
+/// translation of its byte-identical twin on another page (Item: grade 4 skybuilders' materials
+/// whose twins sit on another page stayed in English). A signature whose explicit rows disagree on
+/// the target is disabled for other pages; a page's own twin still wins.
+/// </summary>
+public sealed class PayloadSignatureCatalog
+{
+    private readonly Dictionary<(string Field, string RawHash), StringReplacement?> _signatures = new();
+
+    /// <summary>Signatures recorded so far, ambiguous ones included.</summary>
+    public int Count => _signatures.Count;
+
+    /// <summary>
+    /// Records one page's explicit replacements, keeping only targets payload-compatible with their
+    /// source. Not thread-safe: the pipeline records pages one at a time.
+    /// </summary>
+    public void Record(
+        IEnumerable<BroadcastColumn> columns,
+        IReadOnlyDictionary<uint, IReadOnlyList<StringReplacement>> explicitReplacements)
+        => BroadcastPlanner.RecordPayloadSignatures(
+            columns as IReadOnlyList<BroadcastColumn> ?? columns.ToList(),
+            explicitReplacements,
+            _signatures);
+
+    internal bool TryGet((string Field, string RawHash) key, out StringReplacement? replacement)
+        => _signatures.TryGetValue(key, out replacement);
+}
+
 public static class BroadcastPlanner
 {
     /// <summary>
     /// Broadcast decision for a payload-bearing duplicate row: apply the representative row's
     /// reviewed <see cref="Replacement"/> (its source fingerprint and target) to <see cref="RowId"/>.
+    /// <see cref="FromOtherPage"/> marks a representative found on another page of the sheet.
     /// </summary>
-    public sealed record PayloadSiblingDecision(uint RowId, StringReplacement Replacement);
+    public sealed record PayloadSiblingDecision(uint RowId, StringReplacement Replacement, bool FromOtherPage = false);
 
     /// <summary>
     /// Plans payload broadcast for byte-identical duplicate rows the manifest does not list.
@@ -249,15 +281,71 @@ public static class BroadcastPlanner
     /// same field and raw bytes but disagree on the target, the signature is disabled (null) so no
     /// ambiguous payload is broadcast.
     /// </para>
+    /// <para>
+    /// <paramref name="sheetSignatures"/>, when given, holds the same signatures for every page of
+    /// the sheet. It is consulted only for a signature this page does not have, so a decision the
+    /// page can make on its own never changes; it only reaches duplicates whose twin is elsewhere.
+    /// </para>
     /// </summary>
     public static IReadOnlyList<PayloadSiblingDecision> PlanPayloadSiblings(
         IEnumerable<BroadcastColumn> columns,
-        IReadOnlyDictionary<uint, IReadOnlyList<StringReplacement>> explicitReplacements)
+        IReadOnlyDictionary<uint, IReadOnlyList<StringReplacement>> explicitReplacements,
+        PayloadSignatureCatalog? sheetSignatures = null)
     {
         var columnList = columns as IReadOnlyList<BroadcastColumn> ?? columns.ToList();
 
         // (Field, RawHash) -> reviewed replacement to broadcast; null once the target is ambiguous.
         var bySignature = new Dictionary<(string Field, string RawHash), StringReplacement?>();
+        RecordPayloadSignatures(columnList, explicitReplacements, bySignature);
+
+        if (bySignature.Count == 0 && (sheetSignatures is null || sheetSignatures.Count == 0))
+        {
+            return [];
+        }
+
+        var decisions = new List<PayloadSiblingDecision>();
+        foreach (var column in columnList)
+        {
+            // Skip only a row that already has a replacement for THIS field (or a field-less one,
+            // which matches any column); a replacement for another field must not block it.
+            if (!column.HasPayload
+                || column.Field.Length == 0
+                || (explicitReplacements.TryGetValue(column.RowId, out var existing)
+                    && existing.Any(item => item.Field is null || item.Field == column.Field)))
+            {
+                continue;
+            }
+
+            var key = (column.Field, column.RawHash);
+            if (bySignature.TryGetValue(key, out var replacement))
+            {
+                if (replacement is not null)
+                {
+                    decisions.Add(new PayloadSiblingDecision(column.RowId, replacement));
+                }
+            }
+            else if (sheetSignatures is not null
+                     && sheetSignatures.TryGet(key, out var shared)
+                     && shared is not null)
+            {
+                decisions.Add(new PayloadSiblingDecision(column.RowId, shared, FromOtherPage: true));
+            }
+        }
+
+        return decisions;
+    }
+
+    /// <summary>
+    /// Records into <paramref name="bySignature"/> the reviewed replacement of every explicitly
+    /// translated payload column, keyed by field and raw hash; a key whose replacements disagree
+    /// on the target becomes null. Shared by the page-local and the sheet-wide signatures, so the
+    /// two can never apply different rules.
+    /// </summary>
+    internal static void RecordPayloadSignatures(
+        IReadOnlyList<BroadcastColumn> columnList,
+        IReadOnlyDictionary<uint, IReadOnlyList<StringReplacement>> explicitReplacements,
+        Dictionary<(string Field, string RawHash), StringReplacement?> bySignature)
+    {
         foreach (var column in columnList)
         {
             if (!column.HasPayload
@@ -297,33 +385,6 @@ public static class BroadcastPlanner
                 }
             }
         }
-
-        if (bySignature.Count == 0)
-        {
-            return [];
-        }
-
-        var decisions = new List<PayloadSiblingDecision>();
-        foreach (var column in columnList)
-        {
-            // Skip only a row that already has a replacement for THIS field (or a field-less one,
-            // which matches any column); a replacement for another field must not block it.
-            if (!column.HasPayload
-                || column.Field.Length == 0
-                || (explicitReplacements.TryGetValue(column.RowId, out var existing)
-                    && existing.Any(item => item.Field is null || item.Field == column.Field)))
-            {
-                continue;
-            }
-
-            if (bySignature.TryGetValue((column.Field, column.RawHash), out var replacement)
-                && replacement is not null)
-            {
-                decisions.Add(new PayloadSiblingDecision(column.RowId, replacement));
-            }
-        }
-
-        return decisions;
     }
 
     /// <summary>

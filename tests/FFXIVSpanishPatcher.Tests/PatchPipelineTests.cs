@@ -572,6 +572,84 @@ public sealed class PatchPipelineTests : IDisposable
     }
 
     [Fact]
+    public void Run_UnlistedPayloadRow_TakesItsByteIdenticalTwinsTranslationFromAnotherPage()
+    {
+        // Row 998 is translated on the first page; row 1999, the same bytes on the second page,
+        // is not listed. Each page only saw its own rows, so 1999 shipped in English (Item: the
+        // grade 4 skybuilders' materials). Row 2000 only makes the second page one to patch.
+        const string SecondPage = "exd/addon_1000_en.exd";
+        byte[] payloadRow = [.. "Line"u8, 0x02, 0x10, 0x01, 0x03, .. "two"u8];
+        var source = new FakeExdSource()
+            .AddPage(ExdPath, SyntheticExd.BuildExdRaw([(998u, [payloadRow])], fixedSize: 4))
+            .AddPage(SecondPage, SyntheticExd.BuildExdRaw(
+            [
+                (1999u, [payloadRow]),
+                (2000u, ["Independent Arms Mender"u8.ToArray()]),
+            ], fixedSize: 4))
+            .AddLayout("Addon", new ExdLayout(4, [0], 1))
+            .AddFieldNames("Addon", "Text");
+        List<TranslationEntry> entries =
+        [
+            Approved("Addon", 998u, "Text", ExdPath, "Line<NewLine>two", "Línea<NewLine>dos"),
+            Approved("Addon", 2000u, "Text", SecondPage, "Independent Arms Mender", "Armero independiente"),
+        ];
+        var pipeline = new PatchPipeline(new ListTranslationSource(entries), new FakePatchBackendFactory(source));
+        var events = new List<PipelineEvent>();
+
+        var result = pipeline.Run(
+            Request() with { DebugLogging = true },
+            new SyncProgress<PipelineEvent>(events.Add),
+            TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success);
+        Assert.Equal(3, result.Applied);
+        using var archive = ZipFile.OpenRead(result.OutputPath!);
+        var patched = ExdRowReader.ReadRawStrings(ReadExdEntryBytes(archive, SecondPage), 4, [0]);
+        byte[] expected = [.. "Línea"u8, 0x02, 0x10, 0x01, 0x03, .. "dos"u8];
+        Assert.Equal(expected, patched.Single(row => row.RowId == 1999u).Raw);
+        Assert.Contains(events, e =>
+            e.Level == PipelineLevel.Debug
+            && e.Message.Contains(SecondPage, StringComparison.Ordinal)
+            && e.Message.Contains("1 de otras páginas", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Run_TwinsOnTwoPagesThatDisagree_LeaveAThirdPagesTwinInEnglish()
+    {
+        // The same bytes are translated two ways on two pages: no single translation to reuse, so
+        // the unlisted twin on a third page keeps the game's text, as an ambiguous twin within a
+        // page does.
+        const string SecondPage = "exd/addon_1000_en.exd";
+        const string ThirdPage = "exd/addon_2000_en.exd";
+        byte[] payloadRow = [.. "Line"u8, 0x02, 0x10, 0x01, 0x03, .. "two"u8];
+        var source = new FakeExdSource()
+            .AddPage(ExdPath, SyntheticExd.BuildExdRaw([(998u, [payloadRow])], fixedSize: 4))
+            .AddPage(SecondPage, SyntheticExd.BuildExdRaw([(1998u, [payloadRow])], fixedSize: 4))
+            .AddPage(ThirdPage, SyntheticExd.BuildExdRaw(
+            [
+                (2999u, [payloadRow]),
+                (3000u, ["Independent Arms Mender"u8.ToArray()]),
+            ], fixedSize: 4))
+            .AddLayout("Addon", new ExdLayout(4, [0], 1))
+            .AddFieldNames("Addon", "Text");
+        List<TranslationEntry> entries =
+        [
+            Approved("Addon", 998u, "Text", ExdPath, "Line<NewLine>two", "Línea<NewLine>dos"),
+            Approved("Addon", 1998u, "Text", SecondPage, "Line<NewLine>two", "Renglón<NewLine>dos"),
+            Approved("Addon", 3000u, "Text", ThirdPage, "Independent Arms Mender", "Armero independiente"),
+        ];
+        var pipeline = new PatchPipeline(new ListTranslationSource(entries), new FakePatchBackendFactory(source));
+
+        var result = pipeline.Run(Request(), cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success);
+        Assert.Equal(3, result.Applied);
+        using var archive = ZipFile.OpenRead(result.OutputPath!);
+        var patched = ExdRowReader.ReadRawStrings(ReadExdEntryBytes(archive, ThirdPage), 4, [0]);
+        Assert.Equal(payloadRow, patched.Single(row => row.RowId == 2999u).Raw);
+    }
+
+    [Fact]
     public void Run_WriteIntoABlankColumn_WithAnInvalidMacro_IsLeftOut()
     {
         // Row 2 is blank in the game, so its entry has no source to compare: the target alone

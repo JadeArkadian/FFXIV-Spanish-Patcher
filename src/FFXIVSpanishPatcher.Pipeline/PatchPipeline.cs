@@ -255,6 +255,12 @@ public sealed class PatchPipeline
             // 4. Broadcast table: approved target per sheet+field+source (ambiguous source -> null).
             var broadcast = BuildBroadcastCatalog(entries, request.Statuses);
 
+            // 4b. Payload twins across pages. A page only sees its own translated rows, so a
+            // duplicate whose byte-identical twin is translated on another page of the sheet stayed
+            // in English. Read before any page is patched, from the same gate-approved rows each
+            // page uses on its own; single-page sheets need nothing beyond what the page sees.
+            var payloadCatalogs = BuildPayloadSignatureCatalogs(backend.BaseSource, pages, workers, cancellationToken);
+
             // 5. Patch each page into an isolated per-run staging tree.
             // A run that was killed never reached its own cleanup: its tree is still in here.
             DeleteDirectoryBestEffort(request.StagingPath);
@@ -283,7 +289,11 @@ public sealed class PatchPipeline
                     .AsOrdered()
                     .WithDegreeOfParallelism(workers)
                     .WithCancellation(cancellationToken)
-                    .Select(work => PatchPage(work, broadcast, request.DebugLogging));
+                    .Select(work => PatchPage(
+                        work,
+                        broadcast,
+                        payloadCatalogs.GetValueOrDefault(work.Page.Sheet),
+                        request.DebugLogging));
 
                 foreach (var work in patchedPages)
                 {
@@ -549,9 +559,104 @@ public sealed class PatchPipeline
         return work;
     }
 
+    /// <summary>
+    /// The payload signatures of every sheet with more than one page to patch, recorded from each
+    /// page's explicit rows by the same rule <see cref="PatchPage"/> applies to its own signatures.
+    /// Reads go one page at a time, like the main pass.
+    /// </summary>
+    private static Dictionary<string, PayloadSignatureCatalog> BuildPayloadSignatureCatalogs(
+        IBaseExdSource source,
+        IReadOnlyDictionary<string, PagePatch> pages,
+        int workers,
+        CancellationToken cancellationToken)
+    {
+        var catalogs = new Dictionary<string, PayloadSignatureCatalog>(StringComparer.OrdinalIgnoreCase);
+        var multiPage = pages
+            .GroupBy(pair => pair.Value.Sheet, StringComparer.OrdinalIgnoreCase)
+            .Where(group => group.Count() > 1)
+            .SelectMany(group => group)
+            .ToList();
+        if (multiPage.Count == 0)
+        {
+            return catalogs;
+        }
+
+        IEnumerable<PageWork> ReadPages()
+        {
+            foreach (var (exdPath, page) in multiPage)
+            {
+                yield return ReadPage(source, exdPath, page);
+            }
+        }
+
+        var signed = Partitioner
+            .Create(ReadPages(), EnumerablePartitionerOptions.NoBuffering)
+            .AsParallel()
+            .AsOrdered()
+            .WithDegreeOfParallelism(workers)
+            .WithCancellation(cancellationToken)
+            .Select(work => (work.Page, Signatures: PayloadRows(work)));
+        foreach (var (page, signatures) in signed)
+        {
+            if (signatures is not { } rows)
+            {
+                continue;
+            }
+
+            if (!catalogs.TryGetValue(page.Sheet, out var catalog))
+            {
+                catalog = new PayloadSignatureCatalog();
+                catalogs[page.Sheet] = catalog;
+            }
+
+            catalog.Record(rows.Columns, rows.Explicit);
+        }
+
+        return catalogs;
+    }
+
+    /// <summary>
+    /// One page's columns and its explicit rows. <see cref="PayloadSignatureCatalog.Record"/> keeps
+    /// only the targets compatible with their source, the check that also guards the page's own
+    /// signatures. Null for a page the main pass will skip or report, so it adds nothing here and
+    /// its problem is told once, by the main pass.
+    /// </summary>
+    private static (IReadOnlyList<BroadcastColumn> Columns, IReadOnlyDictionary<uint, IReadOnlyList<StringReplacement>> Explicit)?
+        PayloadRows(PageWork work)
+    {
+        if (work.Skip is not null || work.Failure is not null)
+        {
+            return null;
+        }
+
+        try
+        {
+            var columns = ReadBroadcastColumns(
+                work.Raw!,
+                work.Layout.FixedDataSize,
+                work.Layout.StringColumnOffsets,
+                work.FieldNames!,
+                out _);
+            return (columns, work.Page.ToReplacements());
+        }
+        catch (InvalidDataException)
+        {
+            return null;
+        }
+        finally
+        {
+            work.Raw = null;
+        }
+    }
+
     /// <summary>Broadcasts and patches one page. Runs on a worker thread, so it touches nothing but
-    /// its own <paramref name="work"/> and the read-only <paramref name="broadcast"/> catalog.</summary>
-    private static PageWork PatchPage(PageWork work, BroadcastCatalog broadcast, bool debugLogging)
+    /// its own <paramref name="work"/> and the read-only <paramref name="broadcast"/> and
+    /// <paramref name="sheetSignatures"/> catalogs.</summary>
+    private static PageWork PatchPage(
+        PageWork work,
+        BroadcastCatalog broadcast,
+        PayloadSignatureCatalog? sheetSignatures,
+        bool debugLogging)
     {
         if (work.Skip is not null || work.Failure is not null)
         {
@@ -640,6 +745,7 @@ public sealed class PatchPipeline
 
             var broadcasted = 0;
             var payloadBroadcasted = 0;
+            var otherPageBroadcasted = 0;
             foreach (var column in broadcastColumns)
             {
                 var decision = BroadcastPlanner.Decide(broadcast, page.Sheet, column);
@@ -661,22 +767,29 @@ public sealed class PatchPipeline
             // sheet-wide catalog: every base row byte-identical to an explicitly-translated payload
             // row receives that row's reviewed replacement. This closes the gap that left duplicate
             // payload rows (e.g. Addon 196, a byte-identical twin of the translated row 111)
-            // showing vanilla English.
+            // showing vanilla English. A twin on another page of the sheet counts too, through
+            // the sheet's signatures, whenever this page has no twin of its own.
             foreach (var sibling in BroadcastPlanner.PlanPayloadSiblings(
                          broadcastColumns,
-                         page.ToReplacements()))
+                         page.ToReplacements(),
+                         sheetSignatures))
             {
                 if (page.Add(sibling.RowId, sibling.Replacement, Conflict))
                 {
                     broadcasted++;
                     payloadBroadcasted++;
+                    if (sibling.FromOtherPage)
+                    {
+                        otherPageBroadcasted++;
+                    }
                 }
             }
 
             if (broadcasted > 0)
             {
+                var otherPages = otherPageBroadcasted > 0 ? $", {otherPageBroadcasted} de otras páginas" : string.Empty;
                 Debug(
-                    $"broadcast {exdPath}: +{broadcasted} duplicados ({payloadBroadcasted} payload-safe)",
+                    $"broadcast {exdPath}: +{broadcasted} duplicados ({payloadBroadcasted} payload-safe{otherPages})",
                     broadcasted);
             }
 
