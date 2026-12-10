@@ -22,10 +22,15 @@ jobs:
         with:
           global-json-file: global.json
 
-      # The plugin projects compile against Dalamud's own assemblies; see the script for why the
-      # release track floats.
+      # The plugin projects compile against Dalamud's own assemblies, from a pinned distribution;
+      # see the script for why and how to move the pin.
       - name: Download Dalamud reference assemblies
         run: ./.github/scripts/ci/setup-dalamud.sh
+
+      # Fails when Dalamud's release track reaches a new API level, warns when only the build is
+      # newer than the pin.
+      - name: Check the Dalamud pin
+        run: ./.github/scripts/ci/check-dalamud-pin.sh
 
       - name: Restore
         run: dotnet restore

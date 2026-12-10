@@ -259,18 +259,31 @@ No commitear fixtures de FFXIV reales. Si un test necesita EXD, construirlo en c
 
 ## Releases
 
-Los tags validos son `vX.Y.Z` con cada numero `0..999`. El workflow:
+Los tags validos son `vX.Y.Z` con cada numero `0..999` y deben apuntar a un commit que ya este en
+`main`: la release rechaza cualquier otro. El workflow:
 
+- pasa la suite completa (`dotnet test` de toda la solucion) antes de publicar nada;
 - publica `win-x64` nativamente desde Windows y `linux-x64` desde Ubuntu;
 - publica `osx-arm64` desde macOS;
 - monta `.app` en macOS, incluye `icon.icns` y firma ad-hoc;
-- adjunta zips a GitHub Release;
-- compila el plugin Dalamud con la misma version, pasa sus tests contra ese build y adjunta
-  `FFXIVSpanishTranslationManager-X.Y.Z.zip` a la misma release;
+- compila el plugin Dalamud con la misma version y pasa sus tests contra ese build;
+- adjunta a la GitHub Release, de una vez y solo cuando todo lo anterior ha ido bien, los zips del
+  patcher y `FFXIVSpanishTranslationManager-X.Y.Z.zip`;
+- sube Linux y macOS a Nexus Mods despues de la release de GitHub;
 - cuando todos los assets estan adjuntos, commitea `dalamud/pluginmaster.json` en `main` apuntando
   a ese ZIP versionado (repo custom de Dalamud). Ese archivo lo escribe solo la release: no editarlo
   a mano salvo para revertir una publicacion;
 - inyecta version, `RepositorySlug` y URLs de latest release en assembly metadata.
+
+Permisos: por defecto todo el workflow tiene token de solo lectura y los checkouts no guardan
+credenciales. Solo escriben los jobs `release` (adjunta artifacts) y `pluginmaster` (commitea), y
+ninguno compila ni ejecuta tests. No dar `contents: write` a un job que compile, teste o empaquete.
+
+Dalamud de referencia: `.github/scripts/ci/setup-dalamud.sh` lo fija a un commit de
+`goatcorp/dalamud-distrib` y comprueba el hash del zip; el script explica como mover el pin.
+`check-dalamud-pin.sh` avisa en CI si va por detras y falla si Dalamud cambia de nivel de API.
+`Lumina` y `Lumina.Excel` siguen a ese Dalamud (el plugin se ejecuta contra su copia): no pasar de
+sus versiones; Dependabot no las sube y `PluginPackageTests` lo comprueba.
 
 ## No hacer
 
