@@ -489,8 +489,19 @@ La publicación usa trimming completo y rootea `Lumina`/`Lumina.Excel`, porque s
 generada mediante reflexión. Cambiar dependencias o roots exige ejecutar los binarios publicados.
 
 El plugin usa `Dalamud.NET.Sdk` y compila contra los ensamblados de Dalamud que encuentra en
-`DALAMUD_HOME` o en la instalación local de XIVLauncher. Son solo referencia de compilación; CI los
-descarga de la distribución oficial y nunca se redistribuyen.
+`DALAMUD_HOME` o en la instalación local de XIVLauncher. Son solo referencia de compilación y nunca
+se redistribuyen. CI los descarga de la distribución oficial fijada a un commit concreto y comprueba
+el hash del zip antes de abrirlo, porque los tests del plugin cargan ese `Dalamud.dll`. Un paso
+aparte compara el pin con lo publicado: avisa si va por detrás y falla si cambia el nivel de API.
+
+`Lumina` y `Lumina.Excel` siguen a ese Dalamud, no a NuGet. El ZIP del plugin no los lleva y en el
+juego se ejecuta contra la copia de Dalamud, así que compilar contra una versión más nueva dejaría
+pasar una API que esa copia no tiene. `PluginPackageTests` falla si la versión compilada supera la
+de Dalamud.
+
+La release solo da permiso de escritura a los dos jobs que no compilan: el que adjunta los assets,
+todos a la vez cuando el resto ha terminado, y el que publica `dalamud/pluginmaster.json`. Antes
+comprueba que el tag apunta a un commit de la rama principal y pasa la suite completa.
 
 RIDs de release:
 

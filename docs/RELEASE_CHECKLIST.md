@@ -16,6 +16,10 @@
 - [ ] Ejecutar `dotnet restore`.
 - [ ] Comprobar que la auditoría NuGet no informa de vulnerabilidades conocidas.
 - [ ] Mantener acciones de GitHub fijadas por SHA con versión legible en comentario.
+- [ ] Dalamud fijado en `.github/scripts/ci/setup-dalamud.sh` igual que la versión publicada (CI
+  avisa si va por detrás y falla si Dalamud cambia de nivel de API).
+- [ ] `Lumina` y `Lumina.Excel` como mucho en las versiones que trae ese Dalamud; Dependabot no las
+  sube y `PluginPackageTests` falla si se pasan.
 
 ## Validación automática
 
@@ -114,4 +118,6 @@ Después del tag:
   `docs/PATCHER_FAQ.md`, `docs/COMPATIBILITY.md`, `docs/TRANSLATION_MILESTONES.md`,
   `CONTRIBUTING.md`, `NOTICE.md` y `AGENTS.md`.
 - [ ] Obtener aprobación explícita de la versión.
-- [ ] Crear el commit/tag final y verificar los assets publicados.
+- [ ] Fusionar en `main` y crear el tag sobre ese commit: la release rechaza un tag que apunte a un
+  commit fuera de `main`.
+- [ ] Verificar los assets publicados.
