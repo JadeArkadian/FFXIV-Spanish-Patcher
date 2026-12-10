@@ -254,20 +254,22 @@ public sealed class PluginTextureServiceTests : IDisposable
     }
 
     [Fact]
-    public void Planner_NewPublishedTextures_RegenerateAutomatically()
+    public void Planner_TexturesAlreadyCachedAtLoad_RegenerateAutomatically()
     {
-        var decision = RegenerationPlanner.Decide(Fingerprint("set-2"), Fingerprint("set-1"), autoRegenerationEnabled: true, installationMissing: false);
+        var decision = RegenerationPlanner.Decide(
+            Fingerprint("set-2"), Fingerprint("set-1"), autoRegenerationEnabled: true, installationMissing: false, texturesReady: true);
 
         Assert.Equal(RegenerationDecisionKind.RegenerationRequired, decision.Kind);
     }
 
     [Theory]
-    [InlineData("set-2", false)]                 // automatic regeneration switched off
-    [InlineData("", true)]                       // textures switched off
-    [InlineData(TextureSetPlan.Pending, true)]   // nothing known about the published set yet
-    public void Planner_TexturesAlone_WaitForTheUser(string desiredSet, bool autoRegenerationEnabled)
+    [InlineData(true, false)]    // found or fetched with the game running: the next load applies them
+    [InlineData(false, true)]    // automatic regeneration switched off
+    [InlineData(false, false)]
+    public void Planner_TexturesAlone_WaitForTheUser(bool autoRegenerationEnabled, bool texturesReady)
     {
-        var decision = RegenerationPlanner.Decide(Fingerprint(desiredSet), Fingerprint("set-1"), autoRegenerationEnabled, installationMissing: false);
+        var decision = RegenerationPlanner.Decide(
+            Fingerprint("set-2"), Fingerprint("set-1"), autoRegenerationEnabled, installationMissing: false, texturesReady);
 
         Assert.Equal(RegenerationDecisionKind.TexturesPending, decision.Kind);
         Assert.False(decision.RequiresBuild);

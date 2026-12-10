@@ -25,7 +25,8 @@ public static class RegenerationPlanner
         BuildFingerprint desired,
         BuildFingerprint? previous,
         bool autoRegenerationEnabled,
-        bool installationMissing)
+        bool installationMissing,
+        bool texturesReady = false)
     {
         if (previous is null)
         {
@@ -48,16 +49,15 @@ public static class RegenerationPlanner
                 "La traducción instalada coincide con el juego, el corpus y el plugin actuales.");
         }
 
-        // Textures alone start a build only when the user keeps the mod updated automatically and
-        // a published set is known to fetch. Switching them off, or a set not read yet (offline),
-        // waits for the user: neither is worth a rebuild and a restart on its own.
-        if (desired.DiffersOnlyInTexturesFrom(previous)
-            && (!autoRegenerationEnabled
-                || desired.TextureSetId.Length == 0
-                || desired.TextureSetId == TextureSetPlan.Pending))
+        // Textures alone start a build only when they are ready: already in the cache when the
+        // plugin loaded. Ones found or fetched later wait for the next load or for the user, so a
+        // running game is never rebuilt, and asked to restart, behind the user's back.
+        if (desired.DiffersOnlyInTexturesFrom(previous) && !(autoRegenerationEnabled && texturesReady))
         {
             return new RegenerationDecision(RegenerationDecisionKind.TexturesPending,
-                "Las texturas incluidas han cambiado; regenera la traducción para aplicarlas.");
+                autoRegenerationEnabled && desired.TextureSetId.Length > 0
+                    ? "Hay texturas nuevas; se aplicarán en el próximo arranque del juego. Regenera la traducción para aplicarlas ya."
+                    : "Las texturas incluidas han cambiado; regenera la traducción para aplicarlas.");
         }
 
         return autoRegenerationEnabled

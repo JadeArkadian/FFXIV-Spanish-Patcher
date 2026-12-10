@@ -392,10 +392,12 @@ automática hasta que el usuario actúe.
 
 El fingerprint incluye también `TextureSetId`, que identifica el conjunto de texturas que debe
 llevar el mod (vacío si la opción está apagada). Una diferencia **solo** en ese campo arranca una
-regeneración automática cuando la automática está activada y se conoce un conjunto publicado que
-descargar. Si la automática está desactivada, la opción se acaba de apagar o aún no se ha leído el
-manifiesto, el planificador devuelve `TexturesPending` y espera al usuario. Al marcar la casilla, el
-plugin lee el manifiesto para mostrar cuántas texturas y megabytes faltan. La descarga es el primer paso de la
+regeneración automática únicamente si la automática está activada y esas texturas ya estaban en la
+caché al cargar el plugin. En cualquier otro caso el planificador devuelve `TexturesPending`: con la
+automática activada, las texturas publicadas que falten se descargan una vez por sesión en segundo
+plano, sin regenerar, y la siguiente carga las aplica; así el juego en marcha nunca se regenera ni
+pide reinicio sin que el usuario lo provoque. Al marcar la casilla, el
+plugin lee el manifiesto para mostrar cuántas texturas y megabytes faltan. La descarga es también el primer paso de la
 regeneración, salvo en la de la carga temprana, que retiene el arranque del juego y usa lo que ya
 haya en la caché. Si la descarga queda incompleta, el plugin regenera con lo que tiene y lo avisa.
 

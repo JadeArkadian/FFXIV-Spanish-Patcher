@@ -121,9 +121,10 @@ su versión en castellano. Está desactivada por defecto.
 - Al marcar la casilla, el gestor consulta qué hay publicado y muestra cuántas texturas y cuántos
   megabytes faltan.
 - Con **Mantener la traducción instalada y actualizada automáticamente** activado, el gestor
-  descarga por su cuenta las texturas nuevas o modificadas y regenera el mod, tanto al marcar la
-  casilla como cuando se publican texturas nuevas. Al terminar avisa de que hay que reiniciar el
-  juego.
+  descarga por su cuenta, en segundo plano, las texturas nuevas o modificadas, tanto al marcar la
+  casilla como cuando se publican texturas nuevas. No regenera en ese momento ni pide reiniciar:
+  el mod se regenera solo en el siguiente arranque del juego, antes de que continúe. Si las quieres
+  ya, pulsa **Regenerar traducción**.
 - Con esa opción desactivada, la descarga ocurre cuando pulsas **Regenerar traducción**.
 - Siempre baja primero lo que falta o ha cambiado y después genera el mod. Lo ya descargado no se
   vuelve a bajar.
@@ -149,8 +150,8 @@ Con la opción desactivada, el gestor avisa de que hay una actualización pendie
 pulses **Regenerar traducción**.
 
 Las texturas siguen la misma opción: si **Incluir texturas traducidas** está marcada y hay texturas
-nuevas o modificadas publicadas, el gestor las descarga y regenera el mod con el juego ya en marcha,
-sin retrasar el arranque. Desmarcar la casilla no regenera nada por sí solo.
+nuevas o modificadas publicadas, el gestor las descarga con el juego ya en marcha y regenera el mod
+en el siguiente arranque. Desmarcar la casilla no regenera nada por sí solo.
 
 Las traducciones nuevas llegan con las actualizaciones del plugin, que instala Dalamud como las de
 cualquier otro.

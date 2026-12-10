@@ -57,14 +57,25 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
     public long TextureCacheBytes => _textures.CacheBytes;
 
     private bool _texturesAttempted;
+
+    // Set once this session has fetched textures in the background: they wait for the next load.
+    private volatile bool _texturesFetchedInBackground;
+
+    private Task _backgroundTextureDownload = Task.CompletedTask;
+
+    /// <summary>True while the cache holds, since the plugin loaded, the textures the mod should carry.</summary>
+    private bool TexturesReady => !_texturesFetchedInBackground
+        && _textures.SetId.Length > 0
+        && StringComparer.Ordinal.Equals(_currentFingerprint?.TextureSetId, _textures.SetId);
     private int _textureRecheckPending;
 
     private string DesiredTextureSetId => TextureSetPlan.Desired(
         _configuration?.IncludeTextures == true, _texturesAttempted, _textures.SetId, _textures.PublishedSetId);
 
     /// <summary>
-    /// Ticking the option downloads nothing and starts no build. It only changes what the installed
-    /// mod should carry; the planner then waits for the user to regenerate, and that downloads.
+    /// Ticking the option starts no build. It changes what the installed mod should carry and reads
+    /// the manifest; with automatic regeneration on, what is missing is then fetched in the
+    /// background and applied by the next load, or sooner if the user regenerates.
     /// </summary>
     public void SetIncludeTextures(bool include)
     {
@@ -119,6 +130,48 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
 
         RefreshRegenerationDecision();
         TryStartAutomaticRegeneration();
+        TryStartBackgroundTextureDownload();
+    }
+
+    /// <summary>
+    /// Fetches newly published textures without building: the next load finds them in the cache
+    /// and regenerates before the game continues. Once per session, so a download that cannot
+    /// complete is not retried in a loop.
+    /// </summary>
+    private void TryStartBackgroundTextureDownload()
+    {
+        if (_regeneration?.Kind != RegenerationDecisionKind.TexturesPending
+            || _configuration is not { AutoRegenerationEnabled: true, IncludeTextures: true }
+            || _texturesAttempted
+            || !_backgroundTextureDownload.IsCompleted
+            || _regenerationTask is { IsCompleted: false }
+            || _textures.PublishedSetId is not { } published
+            || StringComparer.Ordinal.Equals(published, _textures.SetId))
+        {
+            return;
+        }
+
+        _texturesAttempted = true;
+        _texturesFetchedInBackground = true;
+        Log.Information("Se descargan en segundo plano las texturas nuevas; se aplicarán en la próxima carga.");
+        // The session-lifetime token: disposal cancels it and then waits for this task.
+        var cancellationToken = _pluginUpdateCheckCancellation.Token;
+        _backgroundTextureDownload = Task.Run(async () =>
+        {
+            try
+            {
+                await _textures.DownloadAsync(null, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception exception)
+            {
+                Log.Warning(exception, "No se pudieron descargar las texturas en segundo plano.");
+            }
+
+            Interlocked.Exchange(ref _textureRecheckPending, 1);
+        }, CancellationToken.None);
     }
 
     private IDalamudPluginInterface PluginInterface => _dalamud.PluginInterface;
@@ -387,7 +440,8 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
             fingerprint,
             _configuration.LastSuccessfulFingerprint,
             _configuration.AutoRegenerationEnabled,
-            _managedInstallationMissing);
+            _managedInstallationMissing,
+            TexturesReady);
         Log.Information("Regeneración: {Decision}. {Message}", _regeneration.Kind, _regeneration.Message);
         if (ownsFrameworkThread
             && AutomaticRegenerationPolicy.ShouldCompleteBeforeGameLoad(
@@ -472,6 +526,7 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
             await updateCheck.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         }
 
+        await _backgroundTextureDownload.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         _pluginUpdateCheckCancellation.Dispose();
         _textures.Dispose();
         await _textures.Running.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
@@ -1064,7 +1119,8 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
             fingerprint,
             configuration.LastSuccessfulFingerprint,
             configuration.AutoRegenerationEnabled,
-            _managedInstallationMissing);
+            _managedInstallationMissing,
+            TexturesReady);
     }
 
     private async Task RegenerateAsync(
@@ -1093,6 +1149,8 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
             // cache has and a later regeneration brings the rest.
             if (configuration.IncludeTextures && marshalPenumbraToFrameworkThread)
             {
+                // Two downloads must not write the same cache; the second then finds little left.
+                await _backgroundTextureDownload.ConfigureAwait(false);
                 // Checking already here: it is what shows the progress and the cancel button.
                 _controller.TryTransition(PluginPhase.Checking, "Descargando texturas.");
                 var download = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
