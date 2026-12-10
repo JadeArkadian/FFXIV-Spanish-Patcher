@@ -32,10 +32,16 @@ internal static class Program
             {
                 "sync" => Sync(args[1..]),
                 "build" => Build(args[1..]),
+                "overlay" => Overlay(args[1..]),
                 _ => Usage(),
             };
         }
         catch (BlobBuilderError error)
+        {
+            Console.Error.WriteLine(error.Message);
+            return 1;
+        }
+        catch (InvalidDataException error)
         {
             Console.Error.WriteLine(error.Message);
             return 1;
@@ -46,9 +52,51 @@ internal static class Program
     {
         Console.Error.WriteLine(
             "usage: blob-builder <command>\n" +
-            "  sync   [--upstream DIR] [--build]   copy raw corpus from upstream FFXIV-Spanish\n" +
-            "  build  [--source DIR] [--output FILE] [--game-version FILE]  regenerate data/translations.dat (Zstandard)");
+            "  sync    [--upstream DIR] [--build]   copy raw corpus from upstream FFXIV-Spanish\n" +
+            "  build   [--source DIR] [--output FILE] [--game-version FILE]  regenerate data/translations.dat (Zstandard)\n" +
+            "  overlay [--blob FILE] [--dir DIR] [--output FILE]   apply this fork's reviewed rows (data/translations/overlay) to the blob");
         return 2;
+    }
+
+    /// <summary>
+    /// Applies <c>data/translations/overlay/*.jsonl</c> to the blob in place. Idempotent: run it
+    /// again after taking a new blob from upstream.
+    /// </summary>
+    private static int Overlay(string[] args)
+    {
+        var repoRoot = FindRepoRoot();
+        var blob = OptionValue(args, "--blob") ?? Path.Combine(repoRoot.FullName, "data", "translations.dat");
+        var directory = OptionValue(args, "--dir") ?? Path.Combine(repoRoot.FullName, "data", "translations", "overlay");
+        var output = OptionValue(args, "--output") ?? blob;
+        if (!File.Exists(blob))
+        {
+            throw new BlobBuilderError($"Blob not found: {blob}. Run `git lfs pull` first.");
+        }
+
+        if (!Directory.Exists(directory))
+        {
+            throw new BlobBuilderError($"Overlay directory not found: {directory}");
+        }
+
+        var overlay = TranslationOverlay.ReadDirectory(directory);
+        var corpus = TranslationBlobFile.Read(blob);
+        var (entries, report) = TranslationOverlay.Apply(corpus, overlay);
+        foreach (var warning in report.Warnings)
+        {
+            Console.Error.WriteLine("warning: " + warning);
+        }
+
+        if (report.Added == 0 && report.Replaced == 0 && Path.GetFullPath(output) == Path.GetFullPath(blob))
+        {
+            Console.WriteLine($"Overlay already applied: {report.Unchanged} row(s) unchanged; {blob} left as it was.");
+            return 0;
+        }
+
+        TranslationBlobFile.Write(output, entries);
+        Console.WriteLine(
+            $"Wrote {output}: {entries.Count} rows; overlay added {report.Added}, replaced {report.Replaced}, " +
+            $"left {report.Unchanged} unchanged ({overlay.Count} overlay rows).");
+        return 0;
     }
 
     private static int Sync(string[] args)
