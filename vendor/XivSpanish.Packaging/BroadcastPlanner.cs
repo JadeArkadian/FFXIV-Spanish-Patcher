@@ -222,8 +222,8 @@ public sealed record BroadcastTarget(string Target, string Field);
 /// <see cref="BroadcastPlanner.PlanPayloadSiblings"/>: field and raw byte hash. The pipeline fills
 /// it from every page of a sheet before patching any, so a duplicate on one page can take the
 /// translation of its byte-identical twin on another page (Item: grade 4 skybuilders' materials
-/// whose twins sit on another page stayed in English). The same rule applies as within a page: a
-/// signature whose explicit rows disagree on the target, on any page, is disabled.
+/// whose twins sit on another page stayed in English). A signature whose explicit rows disagree on
+/// the target is disabled for other pages; a page's own twin still wins.
 /// </summary>
 public sealed class PayloadSignatureCatalog
 {
@@ -233,8 +233,8 @@ public sealed class PayloadSignatureCatalog
     public int Count => _signatures.Count;
 
     /// <summary>
-    /// Records one page's explicit, gate-approved replacements. Not thread-safe: the pipeline
-    /// records pages one at a time.
+    /// Records one page's explicit replacements, keeping only targets payload-compatible with their
+    /// source. Not thread-safe: the pipeline records pages one at a time.
     /// </summary>
     public void Record(
         IEnumerable<BroadcastColumn> columns,

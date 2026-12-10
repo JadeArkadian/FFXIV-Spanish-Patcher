@@ -561,8 +561,8 @@ public sealed class PatchPipeline
 
     /// <summary>
     /// The payload signatures of every sheet with more than one page to patch, recorded from each
-    /// page's explicit rows that pass the SeString gate: what <see cref="PatchPage"/> itself would
-    /// record for that page. Reads go one page at a time, like the main pass.
+    /// page's explicit rows by the same rule <see cref="PatchPage"/> applies to its own signatures.
+    /// Reads go one page at a time, like the main pass.
     /// </summary>
     private static Dictionary<string, PayloadSignatureCatalog> BuildPayloadSignatureCatalogs(
         IBaseExdSource source,
@@ -595,7 +595,7 @@ public sealed class PatchPipeline
             .AsOrdered()
             .WithDegreeOfParallelism(workers)
             .WithCancellation(cancellationToken)
-            .Select(work => (work.Page, Signatures: GatedPayloadRows(work)));
+            .Select(work => (work.Page, Signatures: PayloadRows(work)));
         foreach (var (page, signatures) in signed)
         {
             if (signatures is not { } rows)
@@ -616,12 +616,13 @@ public sealed class PatchPipeline
     }
 
     /// <summary>
-    /// One page's columns and the explicit rows the SeString gate lets through, exactly as
-    /// <see cref="PatchPage"/> filters them; null for a page the main pass will skip or report, so
-    /// it adds nothing here and its problem is told once, by the main pass.
+    /// One page's columns and its explicit rows. <see cref="PayloadSignatureCatalog.Record"/> keeps
+    /// only the targets compatible with their source, the check that also guards the page's own
+    /// signatures. Null for a page the main pass will skip or report, so it adds nothing here and
+    /// its problem is told once, by the main pass.
     /// </summary>
     private static (IReadOnlyList<BroadcastColumn> Columns, IReadOnlyDictionary<uint, IReadOnlyList<StringReplacement>> Explicit)?
-        GatedPayloadRows(PageWork work)
+        PayloadRows(PageWork work)
     {
         if (work.Skip is not null || work.Failure is not null)
         {
@@ -636,22 +637,7 @@ public sealed class PatchPipeline
                 work.Layout.StringColumnOffsets,
                 work.FieldNames!,
                 out _);
-            var byRow = columns.ToLookup(column => column.RowId);
-            var gated = new Dictionary<uint, IReadOnlyList<StringReplacement>>();
-            foreach (var (rowId, replacements) in work.Page.ToReplacements())
-            {
-                var kept = replacements
-                    .Where(replacement => !byRow[rowId].Any(column =>
-                        column.Fingerprint == replacement.Fingerprint
-                        && ManifestSeStringGate.Check(column.Source, replacement.Target) is not null))
-                    .ToList();
-                if (kept.Count > 0)
-                {
-                    gated[rowId] = kept;
-                }
-            }
-
-            return (columns, gated);
+            return (columns, work.Page.ToReplacements());
         }
         catch (InvalidDataException)
         {

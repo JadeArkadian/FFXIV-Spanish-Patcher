@@ -459,11 +459,9 @@ comparación es siempre de la columna entera, nunca de una parte. De esa huella 
 El broadcast de un texto con macros es más estricto: solo copia una traducción a una fila con
 exactamente los mismos bytes que una fila traducida de forma explícita, en el mismo campo. Cada
 página usa primero sus propias filas. Si no tiene gemela traducida, consulta las firmas de las
-demás páginas de su hoja (`PayloadSignatureCatalog`), que una pasada previa recoge con el mismo gate
-SeString antes de parchear ninguna página. Una firma traducida de dos formas, en cualquier página,
-no se copia. Así se tradujeron 587 cadenas que antes salían en inglés, como las descripciones de
-los materiales de grado 4 de los constructores celestes, cuya gemela estaba en otra página de
-`Item`.
+demás páginas de su hoja (`PayloadSignatureCatalog`), que una pasada previa recoge con la misma
+comprobación SeString que usa la página, antes de parchear ninguna. Una firma traducida de dos
+formas en páginas distintas no se copia a otras páginas; dentro de su página manda la gemela propia.
 
 Sin el texto, el blob pasa de 29,9 a 19,5 MiB. La huella no baja de 48 bits porque el broadcast
 compara cientos de millones de pares por generación: con 32 saldría una traducción equivocada cada
