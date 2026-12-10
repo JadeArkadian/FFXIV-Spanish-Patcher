@@ -37,6 +37,27 @@ upstream FFXIV-Spanish/data/translations/jsonl
   -> publish
 ```
 
+## Capa de correcciones (`overlay/`)
+
+- **`data/translations/overlay/*.jsonl`** (versionado): filas revisadas que se aplican **encima**
+  del blob sin tener el corpus. Cada línea es una fila completa: `sourceKey` (hoja, fila y campo),
+  `sourceFingerprint` (12 dígitos hexadecimales, la misma huella que guarda el blob, tomada del juego
+  al traducir), `target`, `status` (`approved` o `gold`) y una `note` para quien revise. **No lleva
+  el texto inglés**, igual que el blob: si un parche cambia ese texto, la fila se queda en inglés en
+  vez de traducirse mal.
+- Una fila de la capa sustituye a la del corpus con la misma hoja, fila y campo, o se añade si no
+  existe. Aplicarla dos veces no cambia nada:
+
+  ```
+  dotnet run --project tools/XivSpanish.BlobBuilder -- overlay
+  ```
+
+  Hay que volver a ejecutarlo cada vez que `translations.dat` llegue nuevo desde upstream. El
+  comando avisa si el corpus traduce ya otra fuente para una fila de la capa (el texto del juego
+  cambió): entonces hay que revisar esa fila.
+- Es un puente, no un segundo corpus: lo ideal es que cada fila acabe en el corpus de
+  **FFXIV-Spanish** y se borre de aquí.
+
 Atajo: `dotnet run --project tools/XivSpanish.BlobBuilder -- sync --build` hace ambos pasos. Actualizar
 la traducción = re-correr esto + re-publicar (la App vuelve a embeber el blob nuevo). CI (F7) no
 reconstruye el blob: usa `data/translations.dat` y `data/recommended-game-version.txt` ya versionados.
