@@ -391,10 +391,11 @@ Cambiar categorías no altera el fingerprint. Una regeneración cancelada o fall
 automática hasta que el usuario actúe.
 
 El fingerprint incluye también `TextureSetId`, que identifica el conjunto de texturas que debe
-llevar el mod (vacío si la opción está apagada). Una diferencia **solo** en ese campo nunca arranca
-una regeneración automática: el planificador devuelve `TexturesPending` y espera al usuario, de modo
-que marcar la casilla no descarga nada por su cuenta. Al marcarla, el plugin lee únicamente el
-manifiesto para mostrar cuántas texturas y megabytes faltan. La descarga es el primer paso de la
+llevar el mod (vacío si la opción está apagada). Una diferencia **solo** en ese campo arranca una
+regeneración automática cuando la automática está activada y se conoce un conjunto publicado que
+descargar. Si la automática está desactivada, la opción se acaba de apagar o aún no se ha leído el
+manifiesto, el planificador devuelve `TexturesPending` y espera al usuario. Al marcar la casilla, el
+plugin lee el manifiesto para mostrar cuántas texturas y megabytes faltan. La descarga es el primer paso de la
 regeneración, salvo en la de la carga temprana, que retiene el arranque del juego y usa lo que ya
 haya en la caché. Si la descarga queda incompleta, el plugin regenera con lo que tiene y lo avisa.
 

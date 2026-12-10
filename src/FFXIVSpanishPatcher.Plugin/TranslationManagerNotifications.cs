@@ -2,11 +2,14 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.ImGuiNotification;
 using Dalamud.Interface.Textures;
+using Dalamud.Interface;
 
 namespace FFXIVSpanishPatcher.Plugin;
 
 /// <summary>
-/// Dalamud notifications raised while the window may be closed. Clicking one opens the window.
+/// Dalamud notifications raised while the window may be closed. Each one asks the user to do
+/// something, so none expires or hides with the game UI: it stays until clicked or dismissed.
+/// Clicking one opens the window, or the plugin installer for an update.
 /// </summary>
 internal sealed class TranslationManagerNotifications(DalamudServices dalamud, Action openWindow)
 {
@@ -33,7 +36,7 @@ internal sealed class TranslationManagerNotifications(DalamudServices dalamud, A
             DalamudStartupWaitStatus.RestartRequired => ("Reinicio necesario", NotificationType.Warning),
             _ => ("No se pudo verificar Dalamud", NotificationType.Error),
         };
-        Show(title, snapshot.Message, type, TimeSpan.FromSeconds(12));
+        Show(title, snapshot.Message, type, openWindow);
     }
 
     public void ShowTranslationRestart()
@@ -43,25 +46,22 @@ internal sealed class TranslationManagerNotifications(DalamudServices dalamud, A
             "Reinicio necesario",
             "La traducción ya está preparada en Penumbra. Reinicia el juego para cargar sus textos desde el inicio.",
             NotificationType.Warning,
-            TimeSpan.FromSeconds(12));
+            openWindow);
     }
 
-    /// <summary>
-    /// Raised once per load, at startup. It stays up longer than the others because it appears
-    /// while the game is still showing its opening screens.
-    /// </summary>
+    /// <summary>Raised once per load, at startup. Clicking it goes straight to the update.</summary>
     public void ShowPluginUpdate(Version installed, Version published)
     {
         _pluginUpdate?.DismissNow();
         _pluginUpdate = Show(
             "Nueva versión disponible",
             $"Hay una versión nueva del gestor de traducción: {PluginUpdateCheck.Display(published)} "
-            + $"(tienes la {PluginUpdateCheck.Display(installed)}). Actualízala desde /xlplugins.",
-            NotificationType.Info,
-            TimeSpan.FromSeconds(20));
+            + $"(tienes la {PluginUpdateCheck.Display(installed)}). Haz clic aquí para actualizarla.",
+            NotificationType.Warning,
+            () => dalamud.PluginInterface.OpenPluginInstallerTo(PluginInstallerOpenKind.UpdateablePlugins));
     }
 
-    private IActiveNotification Show(string title, string content, NotificationType type, TimeSpan duration)
+    private IActiveNotification Show(string title, string content, NotificationType type, Action onClick)
     {
         var notification = dalamud.NotificationManager.AddNotification(new Notification
         {
@@ -71,11 +71,13 @@ internal sealed class TranslationManagerNotifications(DalamudServices dalamud, A
             Icon = new CrystalNotificationIcon(dalamud.TextureProvider.GetFromManifestResource(
                 typeof(Plugin).Assembly,
                 "FFXIVSpanishTranslationManager.logo-git.png")),
-            InitialDuration = duration,
+            InitialDuration = TimeSpan.MaxValue,
+            // The update notice appears over the opening screens, where the game UI counts as hidden.
+            RespectUiHidden = false,
         });
         notification.Click += _ =>
         {
-            openWindow();
+            onClick();
             notification.DismissNow();
         };
         return notification;

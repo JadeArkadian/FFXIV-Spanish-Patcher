@@ -48,8 +48,13 @@ public static class RegenerationPlanner
                 "La traducción instalada coincide con el juego, el corpus y el plugin actuales.");
         }
 
-        // Textures alone never start a build: downloading them waits for the user to regenerate.
-        if (desired.DiffersOnlyInTexturesFrom(previous))
+        // Textures alone start a build only when the user keeps the mod updated automatically and
+        // a published set is known to fetch. Switching them off, or a set not read yet (offline),
+        // waits for the user: neither is worth a rebuild and a restart on its own.
+        if (desired.DiffersOnlyInTexturesFrom(previous)
+            && (!autoRegenerationEnabled
+                || desired.TextureSetId.Length == 0
+                || desired.TextureSetId == TextureSetPlan.Pending))
         {
             return new RegenerationDecision(RegenerationDecisionKind.TexturesPending,
                 "Las texturas incluidas han cambiado; regenera la traducción para aplicarlas.");
@@ -57,7 +62,7 @@ public static class RegenerationPlanner
 
         return autoRegenerationEnabled
             ? new RegenerationDecision(RegenerationDecisionKind.RegenerationRequired,
-                "El juego, el corpus o el plugin han cambiado; se regenerará la traducción.")
+                "El juego, el corpus, el plugin o las texturas han cambiado; se regenerará la traducción.")
             : new RegenerationDecision(RegenerationDecisionKind.AutoRegenerationDisabled,
                 "Hay una actualización disponible, pero la regeneración automática está desactivada.");
     }

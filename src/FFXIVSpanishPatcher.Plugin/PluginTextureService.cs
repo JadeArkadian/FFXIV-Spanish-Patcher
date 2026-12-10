@@ -220,7 +220,7 @@ public sealed class PluginTextureService(string cacheDirectory, HttpClient http,
             var pending = cache.Diff(manifest);
             _status = new TextureStatus(
                 TextureStatusKind.UpdateAvailable,
-                $"Descarga pendiente: {pending.ToDownload.Count:N0} texturas ({Megabytes(pending.DownloadBytes)}). Pulsa «Regenerar traducción» para descargarlas e incluirlas.");
+                $"Descarga pendiente: {pending.ToDownload.Count:N0} texturas ({Megabytes(pending.DownloadBytes)}). Se descargan e incluyen al regenerar la traducción.");
             Interlocked.Exchange(ref _changed, 1);
         }
         catch (OperationCanceledException)

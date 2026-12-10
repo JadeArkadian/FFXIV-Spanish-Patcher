@@ -253,12 +253,21 @@ public sealed class PluginTextureServiceTests : IDisposable
         Assert.True(Fingerprint(string.Empty).RequiresRegenerationComparedTo(Fingerprint("set-1")));     // textures switched off
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void Planner_TexturesAlone_WaitForTheUser(bool autoRegenerationEnabled)
+    [Fact]
+    public void Planner_NewPublishedTextures_RegenerateAutomatically()
     {
-        var decision = RegenerationPlanner.Decide(Fingerprint("set-2"), Fingerprint("set-1"), autoRegenerationEnabled, installationMissing: false);
+        var decision = RegenerationPlanner.Decide(Fingerprint("set-2"), Fingerprint("set-1"), autoRegenerationEnabled: true, installationMissing: false);
+
+        Assert.Equal(RegenerationDecisionKind.RegenerationRequired, decision.Kind);
+    }
+
+    [Theory]
+    [InlineData("set-2", false)]                 // automatic regeneration switched off
+    [InlineData("", true)]                       // textures switched off
+    [InlineData(TextureSetPlan.Pending, true)]   // nothing known about the published set yet
+    public void Planner_TexturesAlone_WaitForTheUser(string desiredSet, bool autoRegenerationEnabled)
+    {
+        var decision = RegenerationPlanner.Decide(Fingerprint(desiredSet), Fingerprint("set-1"), autoRegenerationEnabled, installationMissing: false);
 
         Assert.Equal(RegenerationDecisionKind.TexturesPending, decision.Kind);
         Assert.False(decision.RequiresBuild);
