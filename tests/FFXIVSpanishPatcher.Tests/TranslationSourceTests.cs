@@ -1,5 +1,4 @@
 using System.Text;
-using System.Text.Json;
 using FFXIVSpanishPatcher.Pipeline;
 using XivSpanish.Translation;
 using Xunit;
@@ -33,39 +32,105 @@ public sealed class TranslationSourceTests : IDisposable
         var loaded = new ListTranslationSource(entries).Load();
 
         Assert.Single(loaded);
-        Assert.Equal("only", loaded[0].Source);
+        Assert.Same(entries[0], loaded[0]);
+    }
+
+    /// <summary>The blob as XivSpanish.BlobBuilder writes it: a Zstandard-compressed TranslationBlob.</summary>
+    private static byte[] Blob(params TranslationEntry[] entries)
+    {
+        using var payload = new MemoryStream();
+        TranslationBlob.Write(payload, entries);
+        using var compressor = new Compressor();
+        return compressor.Wrap(payload.ToArray()).ToArray();
     }
 
     [Fact]
-    public void EmbeddedTranslationSource_LoadsZstandardJsonl()
+    public void EmbeddedTranslationSource_LoadsTheBlob_WithEachRowsSourceFingerprint()
     {
-        // Mirrors the XivSpanish.BlobBuilder blob format: Zstandard of newline-delimited TranslationEntry JSON.
-        var jsonl = string.Join('\n',
-            JsonSerializer.Serialize(new TranslationEntry { Source = "A", Target = "a", Status = TranslationEntryStatus.Approved }),
-            JsonSerializer.Serialize(new TranslationEntry { Source = "B", Target = "b", Status = TranslationEntryStatus.Approved }));
+        var blob = Blob(
+            new TranslationEntry { Source = "A", Target = "a", Status = TranslationEntryStatus.Approved },
+            new TranslationEntry { Source = "B", Target = "b", Status = TranslationEntryStatus.Approved });
 
-        using var compressor = new Compressor();
-        var blob = compressor.Wrap(Encoding.UTF8.GetBytes(jsonl)).ToArray();
         var loaded = new EmbeddedTranslationSource(() => new MemoryStream(blob)).Load();
 
         Assert.Equal(2, loaded.Count);
         Assert.Equal("a", loaded[0].Target);
         Assert.Equal("b", loaded[1].Target);
+        Assert.Equal(SourceFingerprint.Of("A"), loaded[0].Fingerprint);
+        Assert.Equal(SourceFingerprint.Of("B"), loaded[1].Fingerprint);
+    }
+
+    [Fact]
+    public void Blob_CarriesTheFingerprintOfTheSource_NeverItsText()
+    {
+        // A raw corpus line, as the blob builder reads it from upstream.
+        var entry = JsonlSerialization.Deserialize(
+            """{"source":"Healing Magic Potency","target":"Potencia de magia curativa","status":"approved","sourceKey":{"sheet":"Addon","rowId":262,"field":"Text"}}""")!;
+        using var payload = new MemoryStream();
+
+        TranslationBlob.Write(payload, [entry]);
+
+        Assert.Equal(SourceFingerprint.Of("Healing Magic Potency"), entry.Fingerprint);
+        var written = Encoding.Latin1.GetString(payload.ToArray());
+        Assert.Contains("Potencia de magia curativa", written);
+        Assert.DoesNotContain("Healing", written);
+        Assert.DoesNotContain("\"source\"", written);
+    }
+
+    [Fact]
+    public void EmbeddedTranslationSource_ABlobInAnotherFormat_IsReportedAsInvalidData()
+    {
+        // The format before fingerprints: Zstandard of bare JSON lines.
+        using var compressor = new Compressor();
+        var blob = compressor.Wrap("""{"source":"A","target":"a","status":"approved"}"""u8.ToArray()).ToArray();
+
+        Assert.Throws<InvalidDataException>(() => new EmbeddedTranslationSource(() => new MemoryStream(blob)).Load());
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(1)]
+    public void EmbeddedTranslationSource_RowsThatDoNotMatchTheFingerprints_AreInvalidData(int extraRows)
+    {
+        // One row off and every later translation would sit under its neighbour's fingerprint.
+        TranslationEntry[] entries =
+        [
+            new() { Source = "A", Target = "a", Status = TranslationEntryStatus.Approved },
+            new() { Source = "B", Target = "b", Status = TranslationEntryStatus.Approved },
+        ];
+        using var payload = new MemoryStream();
+        TranslationBlob.Write(payload, entries);
+        var bytes = payload.ToArray();
+        var lastLine = Array.LastIndexOf(bytes, (byte)'\n', bytes.Length - 2) + 1;
+        byte[] damaged = extraRows < 0 ? bytes[..lastLine] : [.. bytes, .. bytes[lastLine..]];
+        using var compressor = new Compressor();
+        var blob = compressor.Wrap(damaged).ToArray();
+
+        Assert.Throws<InvalidDataException>(() => new EmbeddedTranslationSource(() => new MemoryStream(blob)).Load());
+    }
+
+    [Fact]
+    public void EmbeddedTranslationSource_AnImpossibleRowCount_IsInvalidDataBeforeAnythingIsReserved()
+    {
+        using var compressor = new Compressor();
+        // 100 million rows: a count the format allows but no corpus reaches.
+        var blob = compressor.Wrap([.. "XSB2"u8, 0x00, 0xE1, 0xF5, 0x05]).ToArray();
+
+        Assert.Throws<InvalidDataException>(() => new EmbeddedTranslationSource(() => new MemoryStream(blob)).Load());
     }
 
     [Fact]
     public void EmbeddedTranslationSource_SharesRepeatedKeyStrings()
     {
-        static string Row(uint rowId) => JsonSerializer.Serialize(new TranslationEntry
+        static TranslationEntry Row(uint rowId) => new()
         {
             Source = $"Source {rowId}",
             Target = $"Destino {rowId}",
             Status = TranslationEntryStatus.Approved,
             SourceKey = new TranslationSourceKey { Sheet = "Addon", RowId = rowId, Field = "Text", ExdPath = "exd/addon_0_en.exd" },
-        });
+        };
 
-        using var compressor = new Compressor();
-        var blob = compressor.Wrap(Encoding.UTF8.GetBytes(Row(1) + "\n" + Row(2))).ToArray();
+        var blob = Blob(Row(1), Row(2));
         var loaded = new EmbeddedTranslationSource(() => new MemoryStream(blob)).Load();
 
         Assert.Equal(2, loaded.Count);
@@ -77,19 +142,15 @@ public sealed class TranslationSourceTests : IDisposable
     }
 
     [Fact]
-    public void EmbeddedTranslationSource_FromFileLoadsZstandardJsonl()
+    public void EmbeddedTranslationSource_FromFileLoadsTheBlob()
     {
         var path = Path.Combine(_temp, "translations.dat");
-        using (var compressor = new Compressor())
+        File.WriteAllBytes(path, Blob(new TranslationEntry
         {
-            var json = JsonSerializer.Serialize(new TranslationEntry
-            {
-                Source = "External",
-                Target = "Lateral",
-                Status = TranslationEntryStatus.Approved,
-            });
-            File.WriteAllBytes(path, compressor.Wrap(Encoding.UTF8.GetBytes(json)).ToArray());
-        }
+            Source = "External",
+            Target = "Lateral",
+            Status = TranslationEntryStatus.Approved,
+        }));
 
         var loaded = EmbeddedTranslationSource.FromFile(path).Load();
 

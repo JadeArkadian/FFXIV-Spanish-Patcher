@@ -100,8 +100,9 @@ internal static class MarkdownAvaloniaRenderer
                     codeRun.Foreground = Accent;
                     target.Add(codeRun);
                     break;
-                case LineBreakInline:
-                    target.Add(new LineBreak());
+                case LineBreakInline lineBreak:
+                    // A line end inside a paragraph is only where the source file wraps.
+                    target.Add(lineBreak.IsHard ? new LineBreak() : StyledRun(" ", inherited));
                     break;
                 case EmphasisInline emphasis:
                     var style = inherited;

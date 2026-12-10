@@ -22,6 +22,12 @@ public sealed record TokenizedSeString(string Text, IReadOnlyList<TokenOccurrenc
 public sealed record TokenOccurrence(string Token, byte[] Bytes);
 
 /// <summary>
+/// One known baliza reference located inside tokenized text: its exact character span and its
+/// base token name (without the <c>#N</c> disambiguation suffix).
+/// </summary>
+public sealed record SeTokenSpan(int Start, int Length, string BaseName);
+
+/// <summary>
 /// Converts parsed <see cref="SeStringSegment"/> lists into a reversible tokenized text form
 /// and back. Each <see cref="SeStringSegment.Payload"/> becomes a friendly token (baliza) so
 /// that manifest <c>source</c>/<c>target</c> strings can carry payloads as plain text, while
@@ -163,110 +169,14 @@ public static class SeStringTokenizer
     }
 
     /// <summary>
-    /// Rebuilds a segment list from a tokenized <paramref name="text"/> and a token map.
-    /// At each '&lt;' the text is matched against the known token strings (whose keys include the
-    /// closing '&gt;', so the match is unambiguous); literal "&lt;&lt;" is un-escaped to "&lt;". Each
-    /// token is replaced by the original payload bytes from the matching <see cref="TokenOccurrence"/>.
-    ///
-    /// Fails (returns false) when a referenced token has no mapping, when a token in the map
-    /// is dropped or duplicated by the text, or when a stray '&lt;' remains — never
-    /// emits a corrupt or ambiguous result.
+    /// Locates known baliza references in tokenized text (escaped literal "&lt;&lt;" is never matched) and returns
+    /// their exact character spans plus the base token name (no <c>#N</c> suffix). Lets
+    /// text-level analyses (e.g. the BatchVerify EN-leak gate) mask payload tokens without
+    /// reimplementing token syntax outside GameData.
     /// </summary>
-    /// <param name="text">Tokenized text (e.g. a translated target carrying balizas).</param>
-    /// <param name="tokens">The token map produced for the original string.</param>
-    /// <param name="segments">Output: rebuilt literal/payload segments.</param>
-    /// <param name="reason">Output: failure reason, null on success.</param>
-    public static bool TryDetokenize(
-        string text,
-        IReadOnlyList<TokenOccurrence> tokens,
-        out List<SeStringSegment> segments,
-        out string? reason)
+    public static IReadOnlyList<SeTokenSpan> FindTokenSpans(string text)
     {
-        segments = new List<SeStringSegment>();
-        reason = null;
-
-        // Map token string -> bytes. A token string may legitimately appear once per unique
-        // token (names are made unique with #N), so duplicates in the map are a contract break.
-        var byToken = new Dictionary<string, byte[]>(StringComparer.Ordinal);
-        foreach (var occurrence in tokens)
-        {
-            if (!byToken.TryAdd(occurrence.Token, occurrence.Bytes))
-            {
-                reason = $"duplicate token '{occurrence.Token}' in map";
-                return false;
-            }
-        }
-
-        var used = new HashSet<string>(StringComparer.Ordinal);
-        var literal = new StringBuilder();
-        var i = 0;
-
-        while (i < text.Length)
-        {
-            var c = text[i];
-            if (c != TokenOpen)
-            {
-                literal.Append(c);
-                i++;
-                continue;
-            }
-
-            // c == '<'. Either an escaped literal "<<" or the start of a token.
-            if (i + 1 < text.Length && text[i + 1] == TokenOpen)
-            {
-                literal.Append(TokenOpen);
-                i += 2;
-                continue;
-            }
-
-            // Try to match the longest known token at this position.
-            var matched = MatchTokenAt(text, i, byToken.Keys);
-            if (matched is null)
-            {
-                reason = $"unmapped or stray '<' at index {i} in target";
-                return false;
-            }
-
-            // Flush any pending literal run (un-escaping already handled above).
-            if (literal.Length > 0)
-            {
-                segments.Add(new SeStringSegment.Literal(literal.ToString()));
-                literal.Clear();
-            }
-
-            if (!used.Add(matched))
-            {
-                reason = $"token '{matched}' used more than once in target";
-                return false;
-            }
-
-            segments.Add(new SeStringSegment.Payload(byToken[matched]));
-            i += matched.Length;
-        }
-
-        if (literal.Length > 0)
-        {
-            segments.Add(new SeStringSegment.Literal(literal.ToString()));
-        }
-
-        // Every payload from the source must be accounted for; dropping one would silently
-        // lose a macro (e.g. a player-name placeholder) and corrupt the displayed string.
-        if (used.Count != byToken.Count)
-        {
-            reason = $"target uses {used.Count} of {byToken.Count} source tokens";
-            return false;
-        }
-
-        return true;
-    }
-
-    /// <summary>
-    /// Finds known baliza references in tokenized text, ignoring escaped literal "&lt;&lt;".
-    /// </summary>
-    public static IReadOnlyList<string> FindTokenReferences(string text)
-    {
-        // Most text carries no token: the list is only created for the first one found.
-        List<string>? references = null;
+        var spans = new List<SeTokenSpan>();
 
         for (var i = 0; i < text.Length; i++)
         {
@@ -290,31 +200,13 @@ public static class SeStringTokenizer
             var body = text[(i + 1)..close];
             if (IsKnownTokenBody(body))
             {
-                (references ??= []).Add(text[i..(close + 1)]);
+                var hash = body.IndexOf('#', StringComparison.Ordinal);
+                spans.Add(new SeTokenSpan(i, close - i + 1, hash < 0 ? body : body[..hash]));
                 i = close;
             }
         }
 
-        return references ?? (IReadOnlyList<string>)[];
-    }
-
-    /// <summary>
-    /// Finds non-whitespace C0 control bytes that leaked into tokenized text and must be
-    /// preserved with the surrounding macro bytes.
-    /// </summary>
-    public static IReadOnlyList<char> FindUnsafeControlReferences(string text)
-    {
-        List<char>? references = null;
-        foreach (var c in text)
-        {
-            if ((c <= '\x08' || c is '\x0B' or '\x0C' || (c >= '\x0E' && c <= '\x1F'))
-                && c != '\0')
-            {
-                (references ??= []).Add(c);
-            }
-        }
-
-        return references ?? (IReadOnlyList<char>)[];
+        return spans;
     }
 
     private static bool IsKnownTokenBody(string body)

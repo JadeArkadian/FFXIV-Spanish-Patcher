@@ -1,0 +1,21 @@
+<!-- Maintainer tool: exports the .psd texture sources of FFXIV-Spanish to compressed game textures
+     (.tex.zst). Like BlobBuilder it is in the solution so `dotnet build` compiles it, but CI and
+     releases never run it. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>XivSpanish.TextureBuilder</RootNamespace>
+    <AssemblyName>XivSpanish.TextureBuilder</AssemblyName>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ZstdSharp.Port" Version="0.9.1" />
+    <!-- Lumina (and BCnEncoder.Net, which it brings) comes through GameData. -->
+    <ProjectReference Include="..\..\vendor\XivSpanish.GameData\XivSpanish.GameData.csproj" />
+    <!-- The manifest model is shared with the clients that read it. -->
+    <ProjectReference Include="..\..\src\FFXIVSpanishPatcher.Pipeline\FFXIVSpanishPatcher.Pipeline.csproj" />
+  </ItemGroup>
+</Project>

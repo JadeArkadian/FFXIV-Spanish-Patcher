@@ -25,6 +25,8 @@ internal sealed class DalamudPatchBackend(ExdResolver resolver, IBaseExdSource b
 
     public ExdResolution ResolveExd(TranslationSourceKey key) => ExdResolution.For(resolver, key);
 
+    public byte[]? ReadGameFile(string gamePath) => resolver.ReadRawFile(gamePath);
+
     public void Dispose()
     {
         // IDataManager.GameData is owned by Dalamud.

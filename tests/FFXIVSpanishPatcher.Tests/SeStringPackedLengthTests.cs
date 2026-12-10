@@ -22,6 +22,19 @@ public sealed class SeStringPackedLengthTests
         }
     }
 
+    // A top length byte of 0x80 or more reads as a negative length; it must not index the array.
+    [Fact]
+    public void Parsers_ALengthThatReadsNegativeIsNotALength()
+    {
+        byte[] macro = [0x02, 0x10, 0xF7, 0x80, 0x00];
+        byte[] run = [0xFF, 0xF7, 0x80, 0x00];
+
+        Assert.Equal(macro[..^1], SeStringTree.Serialize(SeStringTree.Parse(macro))[..^1]);
+        Assert.Equal(run[..^1], SeStringTree.Serialize(SeStringTree.Parse(run))[..^1]);
+        Assert.NotEmpty(SeStringParser.Parse(macro));
+        Assert.NotEmpty(SeStringParser.Parse(run));
+    }
+
     [Fact]
     public void Serializer_Length207UsesExtendedPackedInteger()
     {

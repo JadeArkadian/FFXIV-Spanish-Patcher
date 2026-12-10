@@ -276,8 +276,9 @@ internal static class MarkdownImGuiRenderer
                 case CodeInline code:
                     target.Add(new InlineSegment(code.Content, inherited | InlineStyle.Code, inheritedUrl));
                     break;
-                case LineBreakInline:
-                    target.Add(new InlineSegment("\n", inherited, inheritedUrl));
+                case LineBreakInline lineBreak:
+                    // A line end inside a paragraph is only where the source file wraps.
+                    target.Add(new InlineSegment(lineBreak.IsHard ? "\n" : " ", inherited, inheritedUrl));
                     break;
                 case EmphasisInline emphasis:
                     var style = emphasis.DelimiterChar == '~'

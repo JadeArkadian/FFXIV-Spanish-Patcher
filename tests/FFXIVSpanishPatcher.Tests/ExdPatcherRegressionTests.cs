@@ -80,6 +80,57 @@ public sealed class ExdPatcherRegressionTests
     }
 
     [Fact]
+    public void Patch_SourceThatIsOnlyPartOfTheColumn_IsAMissAndLeavesTheRowAlone()
+    {
+        // The game's text changed around the old source: the old translation is not for it.
+        var exd = SyntheticExd.BuildExd([(1u, "Hello there")]);
+        var replacements = new Dictionary<uint, IReadOnlyList<StringReplacement>>
+        {
+            [1u] = [new StringReplacement("Hello", "Hola")],
+        };
+
+        var result = ExdPatcher.Patch(exd, fixedDataSize: 4, stringColumnOffsets: [0], replacements);
+
+        Assert.Equal(0, result.Applied);
+        Assert.Equal("source string not present in row string columns", Assert.Single(result.Missed).Reason);
+        Assert.Equal("Hello there"u8.ToArray(), ExdRowReader.ReadRawStrings(result.Bytes, 4, [0]).Single().Raw);
+    }
+
+    [Fact]
+    public void Patch_AStringNoReplacementTouches_KeepsItsBytesEvenWhenTheyAreNotValidUtf8()
+    {
+        byte[] damaged = [(byte)'a', 0xC3, 0x28, (byte)'b'];
+        var exd = SyntheticExd.BuildExdRaw([(1u, ["Hello"u8.ToArray(), damaged])], fixedSize: 8);
+        var replacements = new Dictionary<uint, IReadOnlyList<StringReplacement>>
+        {
+            [1u] = [new StringReplacement("Hello", "Hola")],
+        };
+
+        var result = ExdPatcher.Patch(exd, fixedDataSize: 8, stringColumnOffsets: [0, 4], replacements);
+
+        Assert.Equal(1, result.Applied);
+        var columns = ExdRowReader.ReadRawStrings(result.Bytes, 8, [0, 4]).Select(row => row.Raw).ToArray();
+        Assert.Equal("Hola"u8.ToArray(), columns[0]);
+        Assert.Equal(damaged, columns[1]);
+    }
+
+    // A translator writes "<<" for a literal "<", whether or not the source had one.
+    [Fact]
+    public void Patch_EscapedAngleBracketInTheTarget_IsWrittenAsOne()
+    {
+        var exd = SyntheticExd.BuildExd([(1u, "Under 50")]);
+        var replacements = new Dictionary<uint, IReadOnlyList<StringReplacement>>
+        {
+            [1u] = [new StringReplacement("Under 50", "<<50")],
+        };
+
+        var result = ExdPatcher.Patch(exd, fixedDataSize: 4, stringColumnOffsets: [0], replacements);
+
+        Assert.Equal(1, result.Applied);
+        Assert.Equal("<50"u8.ToArray(), ExdRowReader.ReadRawStrings(result.Bytes, 4, [0]).Single().Raw);
+    }
+
+    [Fact]
     public void Patch_PlainQuestDialogue_CreatesPlayerGenderConditional()
     {
         const string source = "Could it be!? The Warrior of Darkness!";

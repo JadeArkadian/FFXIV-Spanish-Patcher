@@ -79,6 +79,20 @@ public sealed class CategorySyncServiceTests
     }
 
     [Fact]
+    public async Task DisableThenEnableBeforeValidation_IsStillRejected()
+    {
+        var transport = new FakeTransport { Enabled = true };
+        await using var service = CreateService(transport);
+        service.PrepareSession("FFXIVSpanish", configuredDesiredState: null);
+
+        service.SetModEnabled("FFXIVSpanish", enabled: false);
+        var snapshot = service.SetModEnabled("FFXIVSpanish", enabled: true);
+
+        Assert.Equal(CategorySyncStatus.WriteRejected, snapshot.Status);
+        Assert.False(transport.Enabled);
+    }
+
+    [Fact]
     public async Task RejectedPersistentActivation_LeavesPreviousStateUntouched()
     {
         var transport = new FakeTransport { Enabled = false, SetEnabledResult = 20 };
@@ -202,6 +216,48 @@ public sealed class CategorySyncServiceTests
         Assert.Equal(TranslationCategoryCatalog.GroupName, write.Group);
         Assert.Equal(["Misiones", "Objetos"], write.Options);
         Assert.NotEmpty(transport.ReadCollections);
+    }
+
+    [Fact]
+    public async Task Textures_ModWithoutTextures_HasNothingToSwitch()
+    {
+        var transport = new FakeTransport();
+        await using var service = CreateService(transport);
+
+        Assert.Null(service.Refresh("FFXIVSpanish").TexturesEnabled);
+        Assert.Null(service.SetTexturesEnabled("FFXIVSpanish", true, confirmBreakInheritance: false).TexturesEnabled);
+        Assert.Empty(transport.Writes);
+    }
+
+    [Fact]
+    public async Task Textures_ModWithTextures_SwitchesOnlyTheTextureGroup()
+    {
+        var transport = new FakeTransport();
+        transport.Available[TranslationCategoryCatalog.TextureGroupName] = [TranslationCategoryCatalog.TextureOptionName];
+        await using var service = CreateService(transport);
+        Assert.False(service.Refresh("FFXIVSpanish").TexturesEnabled);
+
+        var on = service.SetTexturesEnabled("FFXIVSpanish", true, confirmBreakInheritance: false);
+
+        Assert.True(on.TexturesEnabled);
+        Assert.Equal(["interfaz"], on.EnabledDomains);     // categories untouched
+        var write = Assert.Single(transport.Writes);
+        Assert.Equal(TranslationCategoryCatalog.TextureGroupName, write.Group);
+        Assert.Equal([TranslationCategoryCatalog.TextureOptionName], write.Options);
+        Assert.False(service.SetTexturesEnabled("FFXIVSpanish", false, confirmBreakInheritance: false).TexturesEnabled);
+    }
+
+    [Fact]
+    public async Task Textures_InheritedSettings_NeedConfirmation()
+    {
+        var transport = new FakeTransport { Inherited = true };
+        transport.Available[TranslationCategoryCatalog.TextureGroupName] = [TranslationCategoryCatalog.TextureOptionName];
+        await using var service = CreateService(transport);
+
+        service.SetTexturesEnabled("FFXIVSpanish", true, confirmBreakInheritance: false);
+        Assert.Empty(transport.Writes);
+
+        Assert.True(service.SetTexturesEnabled("FFXIVSpanish", true, confirmBreakInheritance: true).TexturesEnabled);
     }
 
     [Fact]
@@ -338,7 +394,7 @@ public sealed class CategorySyncServiceTests
                 return SetResult;
             }
 
-            Current = new Dictionary<string, IReadOnlyList<string>> { [groupName] = enabledOptions };
+            Current = new Dictionary<string, IReadOnlyList<string>>(Current) { [groupName] = enabledOptions };
             Inherited = false;
             ModSettingChanged?.Invoke(collectionId, modDirectory, false);
             return 0;

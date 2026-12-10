@@ -2,6 +2,59 @@
 
 Resumen de todos los cambios relevantes del proyecto.
 
+## v0.7.0
+
+### Descarga más ligera
+
+- El patcher y el plugin pesan unos 10 MB menos
+
+### Texturas traducidas (NUEVO)
+
+- Se ha agregado una nueva opción para descargar y generar el mod de traducción con las texturas
+  del juego localizadas. Esta opción está desactivada por defecto.
+- Primer lote: 258 rótulos de zonas y mazmorras (unos 42 MB de descarga incremental).
+
+### Plugin de Dalamud
+
+- Tarjeta nueva **Descarga de texturas**: muestra cuánto falta por descargar antes de regenerar y
+  permite vaciar la caché.
+- Casilla **Texturas** junto a las categorías cuando el mod instalado las incluye, sincronizada con
+  Penumbra en los dos sentidos.
+- Las texturas nunca provocan una regeneración automática.
+
+### Patcher
+
+- Casilla **Incluir texturas traducidas** en las opciones avanzadas, con botón para vaciar la caché.
+- Las categorías y la casilla de texturas quedan bloqueadas mientras se genera el mod.
+
+### Correcciones
+
+- Corregidos varios textos con condiciones internas del juego (por ejemplo, listas de objetos que
+  cambian según tu clase) que podían mostrarse mal o con datos equivocados.
+- Corregidos una decena de textos cuyo formato había quedado dañado al traducirlos, entre ellos
+  algunos mensajes del registro al obtener o comprar objetos.
+- Corregidos objetos de misión que seguían mostrando su nombre en inglés aunque estaban
+  traducidos, como la **Piedra del Valor** («Stone of Courage») de la misión de lancero de nivel 10
+  «El valor de la piedra».
+- Las columnas que deben quedarse en inglés a propósito ya no reciben traducción por error.
+- Plugin: jugar con dos clientes del juego a la vez ya no hace fallar la generación de la
+  traducción; el segundo espera a que termine el primero.
+- Plugin: un corte de red durante la descarga de texturas ya no deja la generación parada durante
+  minutos; se continúa con las texturas ya descargadas.
+
+### Traducción
+
+- Dawntrail avanza del 6,2 % al **14,2 %**: **6.080/42.757 líneas traducidas**.
+- Recalculado el avance global del seguimiento: **709.619/749.998 líneas (94,6 %)** y
+  **6.473/7.024 hojas OK (92,2 %)**.
+- Más textos repetidos del juego aparecen ahora traducidos.
+- **Carbuncle** pasa de «Carbúnculo» a **«Carbunclo»**. (Su traduccion correcta al español habria
+  sido "Rubí" pero dado que existen otras entidades que usan ese nombre, incluido el propio 
+  Carbunclo de Rubí, pues se usa este otro termino), y los **Cairn of Return/Passage** del Palacio
+  de los Muertos dejan de ser «mojones» 💩: ahora son el **Túmulo del Retorno** y el **Túmulo del
+  Tránsito**.
+- Revisión de la traducción
+
 ## v0.6.5
 
 ### Correcciones

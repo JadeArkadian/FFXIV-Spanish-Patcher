@@ -2,7 +2,7 @@ using XivSpanish.GameData;
 
 namespace XivSpanish.Packager;
 
-public sealed record FieldAliasDecision(uint RowId, string Source, string Target, string ReplacementField);
+public sealed record FieldAliasDecision(uint RowId, ulong Fingerprint, string Target, string ReplacementField);
 
 public static class FieldAliasPlanner
 {
@@ -52,14 +52,14 @@ public static class FieldAliasPlanner
                 continue;
             }
 
-            if (HasReplacementForField(rowReplacements, targetField, targetColumn.Source))
+            if (HasReplacementForField(rowReplacements, targetField, targetColumn.Fingerprint))
             {
                 continue;
             }
 
             var sourceReplacement = rowReplacements.FirstOrDefault(replacement =>
                 replacement.Field == sourceField
-                && replacement.Source == sourceColumn.Source);
+                && replacement.Fingerprint == sourceColumn.Fingerprint);
             if (sourceReplacement is null)
             {
                 continue;
@@ -67,7 +67,7 @@ public static class FieldAliasPlanner
 
             decisions.Add(new FieldAliasDecision(
                 row.Key,
-                targetColumn.Source,
+                targetColumn.Fingerprint,
                 sourceReplacement.Target,
                 targetField));
         }
@@ -78,8 +78,8 @@ public static class FieldAliasPlanner
     private static bool HasReplacementForField(
         IEnumerable<StringReplacement> replacements,
         string field,
-        string source)
+        ulong source)
         => replacements.Any(replacement =>
             replacement.Field == field
-            || (replacement.Field is null && replacement.Source == source));
+            || (replacement.Field is null && replacement.Fingerprint == source));
 }

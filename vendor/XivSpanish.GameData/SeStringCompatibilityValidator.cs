@@ -465,8 +465,7 @@ public static partial class SeStringCompatibilityValidator
     // (e.g. the \x03 branch separators inside an <If> body, \x05 parameter bytes, \x0c/\x12
     // expression bytes). They are machinery, not text: the target must carry exactly the same
     // sequence. Whitespace controls (\t \n \r) are ordinary text a translator may legitimately
-    // reflow, so they are excluded — the same definition as
-    // SeStringTokenizer.FindUnsafeControlReferences.
+    // reflow, so they are excluded.
     //
     // The MULTISET is compared first so the diagnostic names exactly which raw bytes the target
     // lost or invented (the custom-doma-001 incident: 6 hand-written rows silently dropped

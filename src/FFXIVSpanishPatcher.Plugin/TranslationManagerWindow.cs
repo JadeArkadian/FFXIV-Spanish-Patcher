@@ -60,6 +60,9 @@ internal sealed class TranslationManagerWindow : IDisposable
     private readonly IFontHandle _largeIconFont;
     private readonly List<PluginEvent> _eventHistory = [];
     private string? _pendingInheritedCategoryDomain;
+
+    /// <summary>Stands for the texture option in <see cref="_pendingInheritedCategoryDomain"/>; no category uses it.</summary>
+    private const string TextureOptionKey = "\0texturas";
     private bool _windowOpen;
     private bool _openMilestonesRequested;
     private bool _openHistoryRequested;
@@ -539,7 +542,8 @@ internal sealed class TranslationManagerWindow : IDisposable
             DrawCategoriesCard(ui);
         }
 
-        DrawAutomationCard();
+        DrawTexturesCard(ui);
+        DrawAutomationCard(ui);
         DrawCompatibilityCard();
     }
 
@@ -899,13 +903,54 @@ internal sealed class TranslationManagerWindow : IDisposable
             DrawCategoryToggle(TranslationCategoryCatalog.All[index], categories);
         }
 
+        // Only a mod built with textures has this option to switch.
+        if (categories.TexturesEnabled is { } texturesEnabled)
+        {
+            if (TranslationCategoryCatalog.All.Count % 2 == 1)
+            {
+                ImGui.SameLine();
+                ImGui.SetCursorPosX(left + columnWidth);
+            }
+
+            DrawTextureOptionToggle(texturesEnabled, categories);
+        }
+
         ImGui.Spacing();
         DrawWrapped(
             _pendingInheritedCategoryDomain is null ? Muted : Gold,
             _pendingInheritedCategoryDomain is null
-                ? "Pasa el cursor sobre una categoría para ver qué textos incluye."
+                ? "Pasa el cursor sobre una categoría para ver qué contenido incluye."
                 : "Cambio pendiente: confirma cómo tratar la herencia.");
         EndCard();
+    }
+
+    private void DrawTextureOptionToggle(bool enabled, CategorySyncSnapshot categories)
+    {
+        ImGui.PushID(TextureOptionKey);
+        var changed = DrawFramedCheckbox(TranslationCategoryCatalog.TextureGroupName, ref enabled);
+        if (ImGui.IsItemHovered())
+        {
+            ImGui.BeginTooltip();
+            ImGui.PushTextWrapPos(360f * Scale);
+            ImGui.TextUnformatted("Rótulos y logos del juego en castellano. Apagarla vuelve a los originales sin regenerar ni borrar la descarga.");
+            ImGui.PopTextWrapPos();
+            ImGui.EndTooltip();
+        }
+
+        ImGui.PopID();
+        if (!changed)
+        {
+            return;
+        }
+
+        if (categories.Status == CategorySyncStatus.Inherited)
+        {
+            _pendingInheritedCategoryDomain = TextureOptionKey;
+        }
+        else
+        {
+            _session.StartTextureOptionUpdate(enabled, confirmBreakInheritance: false);
+        }
     }
 
     private void DrawCategoryToggle(TranslationCategoryDefinition category, CategorySyncSnapshot categories)
@@ -951,7 +996,44 @@ internal sealed class TranslationManagerWindow : IDisposable
 
     // ---------------------------------------------------------------- settings and compatibility
 
-    private void DrawAutomationCard()
+    private void DrawTexturesCard(TranslationManagerUiSnapshot ui)
+    {
+        if (_session.Configuration is not { } configuration)
+        {
+            return;
+        }
+
+        BeginCard();
+        DrawCardTitle(FontAwesomeIcon.Image, "Descarga de texturas");
+        // Opt-in, flagged as new, downloaded by the regeneration rather than by the tick.
+        // Locked while a regeneration runs: the mod being built must not change under it.
+        var includeTextures = configuration.IncludeTextures;
+        ImGui.BeginDisabled(_session.IsConfigurationReadOnly || ui.CanCancelRegeneration);
+        if (DrawFramedCheckbox("Incluir texturas traducidas (rótulos y logos del juego)", ref includeTextures))
+        {
+            _session.SetIncludeTextures(includeTextures);
+        }
+
+        ImGui.EndDisabled();
+        ImGui.SameLine(0f, 8f * Scale);
+        ImGui.TextColored(Gold, "NUEVO");
+        var textures = _session.TextureStatus;
+        DrawWrapped(textures.Kind == TextureStatusKind.Problem ? Gold : Muted, textures.Message);
+        // Offered only while there is something downloaded to delete.
+        if (_session.HasTextureCache)
+        {
+            ImGui.BeginDisabled(textures.Kind == TextureStatusKind.Working || ui.CanCancelRegeneration);
+            if (ImGui.SmallButton($"Vaciar caché de texturas ({PluginTextureService.Megabytes(_session.TextureCacheBytes)})"))
+            {
+                _session.PurgeTextureCache();
+            }
+
+            ImGui.EndDisabled();
+        }
+        EndCard();
+    }
+
+    private void DrawAutomationCard(TranslationManagerUiSnapshot ui)
     {
         BeginCard();
         DrawCardTitle(FontAwesomeIcon.Cog, "Automatización");
@@ -965,7 +1047,8 @@ internal sealed class TranslationManagerWindow : IDisposable
         if (_session.Configuration is { } configuration)
         {
             var autoRegeneration = configuration.AutoRegenerationEnabled;
-            ImGui.BeginDisabled(_session.IsConfigurationReadOnly);
+            // Not while a regeneration runs: it reads this setting to decide the mod's final state.
+            ImGui.BeginDisabled(_session.IsConfigurationReadOnly || ui.CanCancelRegeneration);
             if (DrawFramedCheckbox("Mantener la traducción instalada y actualizada automáticamente", ref autoRegeneration))
             {
                 _session.SetAutomaticRegeneration(autoRegeneration);
@@ -1153,13 +1236,20 @@ internal sealed class TranslationManagerWindow : IDisposable
         ImGui.TextWrapped("Estas categorías se heredan. Crear un ajuste propio en Base/Default dejará de heredar cambios de la colección superior.");
         if (ImGui.Button("Crear ajuste propio"))
         {
-            var desired = new HashSet<string>(_session.Categories.EnabledDomains, StringComparer.OrdinalIgnoreCase);
-            if (!desired.Add(pending))
+            if (pending == TextureOptionKey)
             {
-                desired.Remove(pending);
+                _session.StartTextureOptionUpdate(_session.Categories.TexturesEnabled != true, confirmBreakInheritance: true);
             }
+            else
+            {
+                var desired = new HashSet<string>(_session.Categories.EnabledDomains, StringComparer.OrdinalIgnoreCase);
+                if (!desired.Add(pending))
+                {
+                    desired.Remove(pending);
+                }
 
-            _session.StartCategoryUpdate(desired, confirmBreakInheritance: true);
+                _session.StartCategoryUpdate(desired, confirmBreakInheritance: true);
+            }
             _pendingInheritedCategoryDomain = null;
             ImGui.CloseCurrentPopup();
         }

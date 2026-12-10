@@ -6,6 +6,7 @@
   </Folder>
   <Folder Name="/tools/">
     <Project Path="tools/XivSpanish.BlobBuilder/XivSpanish.BlobBuilder.csproj" />
+    <Project Path="tools/XivSpanish.TextureBuilder/XivSpanish.TextureBuilder.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/FFXIVSpanishPatcher.App.Tests/FFXIVSpanishPatcher.App.Tests.csproj" />

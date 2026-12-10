@@ -40,6 +40,7 @@ public partial class MainViewModel : ObservableObject
     private readonly IUpdateCheckService _updateCheckService;
     private readonly DalamudPenumbraService _dalamudService;
     private readonly IPluginPackageSource _pluginPackages;
+    private readonly ITextureService _textures;
     private readonly bool _debugLogging;
     private IReadOnlyList<TranslationEntry>? _entries;
     private DalamudPenumbraCheck _dalamudCheck = new(DalamudPenumbraState.NotDetected);
@@ -80,7 +81,8 @@ public partial class MainViewModel : ObservableObject
         bool debugLogging = false,
         DalamudPenumbraService? dalamudService = null,
         string? outputFolder = null,
-        IPluginPackageSource? pluginPackages = null)
+        IPluginPackageSource? pluginPackages = null,
+        ITextureService? textureService = null)
     {
         _shell = shell;
         _translations = translations;
@@ -91,6 +93,7 @@ public partial class MainViewModel : ObservableObject
         _updateCheckService = updateCheckService ?? new GitHubReleaseUpdateCheckService(_buildInfo);
         _dalamudService = dalamudService ?? new DalamudPenumbraService();
         _pluginPackages = pluginPackages ?? new GitHubPluginPackageSource(_buildInfo);
+        _textures = textureService ?? new GitHubTextureService(_buildInfo);
         _debugLogging = debugLogging;
         OutputFolder = outputFolder ?? Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
@@ -218,11 +221,28 @@ public partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(GenerateModCommand))]
+    [NotifyCanExecuteChangedFor(nameof(PurgeTextureCacheCommand))]
+    [NotifyPropertyChangedFor(nameof(CanEditModContent))]
     private bool isBusy;
+
+    /// <summary>What goes into the mod is fixed while one is being generated.</summary>
+    public bool CanEditModContent => !IsBusy;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(GenerateModCommand))]
     private bool translationsReady;
+
+    /// <summary>Whether the generated mod carries the translated textures. Off until the user asks.</summary>
+    [ObservableProperty]
+    private bool includeTextures;
+
+    /// <summary>True while there is something downloaded to delete; the purge button hides otherwise.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(PurgeTextureCacheCommand))]
+    private bool hasTextureCache;
+
+    [ObservableProperty]
+    private string textureCacheLabel = "Vaciar caché";
 
     [ObservableProperty]
     private string? installedGameVersion;
@@ -296,6 +316,7 @@ public partial class MainViewModel : ObservableObject
             Console.Add(Info($"Versión de referencia del corpus: {_recommendedGameVersion}"));
         }
 
+        RefreshTextureCache();
         _dalamudCheck = _dalamudService.Inspect();
         RefreshPluginInvite();
         NotifyEnvironmentProperties();
@@ -400,6 +421,89 @@ public partial class MainViewModel : ObservableObject
     private bool CanGenerate =>
         !IsBusy && TranslationsReady && IsGamePathValid && HasSelectedCategories;
 
+    /// <summary>
+    /// Brings the texture cache up to date as the first step of generating. False when the textures
+    /// asked for could not all be had: the mod is then not generated, rather than silently built
+    /// without them. What was downloaded stays, so trying again resumes.
+    /// </summary>
+    private async Task<bool> DownloadTexturesAsync()
+    {
+        Console.Add(Info("Comprobando texturas traducidas…"));
+        var progress = new Progress<TextureDownloadProgress>(report =>
+        {
+            if (report.Total > 0)
+            {
+                ProgressText = $"Paso 1 de 5 · Descargando texturas: {report.Done:N0} de {report.Total:N0} ({Megabytes(report.BytesDone)} de {Megabytes(report.BytesTotal)})";
+            }
+        });
+        try
+        {
+            var result = await _textures.UpdateAsync(progress, CancellationToken.None);
+            switch (result.Status)
+            {
+                case TextureUpdateStatus.Complete:
+                    Console.Add(Info($"Texturas traducidas listas: {result.Manifest!.Textures.Count:N0} ({Megabytes(_textures.CacheBytes())})."));
+                    return true;
+                case TextureUpdateStatus.UnsupportedManifest:
+                    Console.Add(Error("Las texturas publicadas necesitan una versión más nueva del patcher. Actualízalo o desmarca «Incluir texturas traducidas»."));
+                    return false;
+                default:
+                    Console.Add(Error(result.Manifest is null
+                        ? "No se pudo consultar el repositorio de texturas. Comprueba la conexión y vuelve a intentarlo, o desmarca «Incluir texturas traducidas»."
+                        : $"Faltan {result.Missing:N0} texturas por descargar. Vuelve a intentarlo para reanudar, o desmarca «Incluir texturas traducidas»."));
+                    return false;
+            }
+        }
+        catch (Exception exception)
+        {
+            Console.Add(Error($"La descarga de texturas falló: {exception.Message}"));
+            return false;
+        }
+    }
+
+    private void RefreshTextureCache()
+    {
+        long bytes;
+        try
+        {
+            bytes = _textures.CacheBytes();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            bytes = 0;
+        }
+
+        HasTextureCache = bytes > 0;
+        TextureCacheLabel = bytes > 0 ? $"Vaciar caché ({Megabytes(bytes)})" : "Vaciar caché";
+    }
+
+    private bool CanPurgeTextureCache => !IsBusy && HasTextureCache;
+
+    [RelayCommand(CanExecute = nameof(CanPurgeTextureCache))]
+    private void PurgeTextureCache()
+    {
+        try
+        {
+            _textures.Purge();
+            Console.Add(Info("Caché de texturas vaciada."));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Console.Add(Error($"No se pudo vaciar la caché de texturas: {exception.Message}"));
+        }
+
+        RefreshTextureCache();
+    }
+
+    // The interface is Spanish whatever the system language is, so the number is written the Spanish way too.
+    private static readonly System.Globalization.NumberFormatInfo SpanishNumbers = new()
+    {
+        NumberDecimalSeparator = ",",
+        NumberGroupSeparator = ".",
+    };
+
+    private static string Megabytes(long bytes) => (bytes / 1048576.0).ToString("N1", SpanishNumbers) + " MB";
+
     [RelayCommand(CanExecute = nameof(CanGenerate))]
     private async Task GenerateModAsync()
     {
@@ -451,6 +555,9 @@ public partial class MainViewModel : ObservableObject
         _lastResult = null;
         NotifyResultProperties();
 
+        var texturesOk = !IncludeTextures || await DownloadTexturesAsync();
+        RefreshTextureCache();
+
         IReadOnlyCollection<string>? categories = selected.Length == enabled.Count ? null : selected;
         // The pipeline creates the output folder and reports one it cannot create as a failed run.
         var outputName = $"FFXIVSpanish-{DateTime.Now:yyyy-MM-dd_HH-mm-ss}.pmp";
@@ -462,6 +569,7 @@ public partial class MainViewModel : ObservableObject
             OutputPath = Path.Combine(OutputFolder, outputName),
             StagingPath = Path.Combine(Path.GetTempPath(), "ffxivsp-patcher-staging"),
             DebugLogging = _debugLogging,
+            TextureCachePath = IncludeTextures ? _textures.CachePath : null,
             Meta = PackageMetadataFactory.Create(_buildInfo.PackageVersion, InstalledGameVersion, DateTimeOffset.Now),
         };
 
@@ -469,7 +577,9 @@ public partial class MainViewModel : ObservableObject
         var pipeline = PatchPipeline.ForClient(new ListTranslationSource(_entries!));
         try
         {
-            _lastResult = await Task.Run(() => pipeline.Run(request, progress));
+            _lastResult = texturesOk
+                ? await Task.Run(() => pipeline.Run(request, progress))
+                : new PatchResult(PatchOutcome.ValidationFailed, null, new PatchStatistics());
         }
         catch (Exception exception)
         {

@@ -34,7 +34,8 @@ public static class BuildFingerprintFactory
         Assembly assembly,
         GameDataBuildInput input,
         string recommendedGameVersion,
-        DateTimeOffset completedAtUtc)
+        DateTimeOffset completedAtUtc,
+        string textureSetId = "")
         => new(
             SchemaVersion: 1,
             PluginAssemblyVersion: assembly.GetName().Version?.ToString() ?? "0.0.0",
@@ -45,7 +46,10 @@ public static class BuildFingerprintFactory
             PackageFormatVersion: 4,
             ModIdentity: PenumbraModIdentity.CanonicalDirectory,
             SuccessfulPayloadId: Guid.NewGuid().ToString("N"),
-            CompletedAtUtc: completedAtUtc);
+            CompletedAtUtc: completedAtUtc)
+        {
+            TextureSetId = textureSetId,
+        };
 
     public static string ReadRecommendedGameVersion(Assembly assembly)
     {

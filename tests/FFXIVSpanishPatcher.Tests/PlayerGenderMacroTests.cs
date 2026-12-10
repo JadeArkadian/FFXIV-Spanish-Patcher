@@ -1,6 +1,5 @@
 using XivSpanish.GameData;
 using XivSpanish.Packager;
-using XivSpanish.Translation;
 using Xunit;
 
 namespace FFXIVSpanishPatcher.Tests;
@@ -35,21 +34,18 @@ public sealed class PlayerGenderMacroTests
     [InlineData("<Gender>Guerrera<GenderElse><GenderEnd>")]
     public void ManifestGate_InvalidGenderMacroOnPlainSource_IsUnsafe(string target)
     {
-        var entry = Entry("Warrior of Light", target);
+        var report = ManifestSeStringGate.Check("Warrior of Light", target);
 
-        var violation = Assert.Single(ManifestSeStringGate.Check([entry]));
-
-        Assert.Equal(SeStringViolationKind.InvalidStandardMacro, Assert.Single(violation.Report.Violations).Kind);
+        Assert.NotNull(report);
+        Assert.Equal(SeStringViolationKind.InvalidStandardMacro, Assert.Single(report.Violations).Kind);
     }
 
     [Fact]
     public void ManifestGate_ValidGenderMacroOnPlainSource_Passes()
     {
-        var entry = Entry(
+        Assert.Null(ManifestSeStringGate.Check(
             "Warrior of Light",
-            "<Gender>Guerrera de la Luz<GenderElse>Guerrero de la Luz<GenderEnd>");
-
-        Assert.Empty(ManifestSeStringGate.Check([entry]));
+            "<Gender>Guerrera de la Luz<GenderElse>Guerrero de la Luz<GenderEnd>"));
     }
 
     // Since upstream eca5c2789 a target-owned gender conditional is allowed on top of a
@@ -59,21 +55,18 @@ public sealed class PlayerGenderMacroTests
     [Fact]
     public void ManifestGate_GenderMacroOnPayloadSource_Passes()
     {
-        var entry = Entry(
+        Assert.Null(ManifestSeStringGate.Check(
             "Welcome, <Num>",
-            "Hola, <Num> <Gender>Guerrera<GenderElse>Guerrero<GenderEnd>");
-
-        Assert.Empty(ManifestSeStringGate.Check([entry]));
+            "Hola, <Num> <Gender>Guerrera<GenderElse>Guerrero<GenderEnd>"));
     }
 
     [Fact]
     public void ManifestGate_GenderMacroDroppingASourcePayload_IsUnsafe()
     {
-        var entry = Entry("Welcome, <Num>", "Hola, <Gender>Guerrera<GenderElse>Guerrero<GenderEnd>");
+        var report = ManifestSeStringGate.Check("Welcome, <Num>", "Hola, <Gender>Guerrera<GenderElse>Guerrero<GenderEnd>");
 
-        var violation = Assert.Single(ManifestSeStringGate.Check([entry]));
-
-        Assert.Contains(violation.Report.Violations, v => v.Kind == SeStringViolationKind.MissingPayload);
+        Assert.NotNull(report);
+        Assert.Contains(report.Violations, v => v.Kind == SeStringViolationKind.MissingPayload);
     }
 
     [Theory]
@@ -81,13 +74,13 @@ public sealed class PlayerGenderMacroTests
     [InlineData("second<Hyphen>in<Hyphen#2>command", "segundo al mando")]
     [InlineData("second<Hyphen>in<Hyphen#2>command", "segundo<Hyphen>al mando")]
     public void ManifestGate_DroppedHyphenOnly_Passes(string source, string target)
-        => Assert.Empty(ManifestSeStringGate.Check([Entry(source, target)]));
+        => Assert.Null(ManifestSeStringGate.Check(source, target));
 
     [Theory]
     [InlineData("<Italic>scot<Hyphen>free<Italic#2>", "de rositas")]
     [InlineData("scot<Hyphen>free", "de<Hyphen>ro<Hyphen#2>sitas")]
     public void ManifestGate_DroppedHyphenWithOtherViolation_IsUnsafe(string source, string target)
-        => Assert.Single(ManifestSeStringGate.Check([Entry(source, target)]));
+        => Assert.NotNull(ManifestSeStringGate.Check(source, target));
 
     [Fact]
     public void TreeTranslate_DroppedHyphen_WritesPlainTarget()
@@ -100,18 +93,4 @@ public sealed class PlayerGenderMacroTests
         Assert.True(translated, reason);
         Assert.Equal("de rositas", System.Text.Encoding.UTF8.GetString(result));
     }
-
-    private static TranslationEntry Entry(string source, string target) => new()
-    {
-        Source = source,
-        Target = target,
-        Status = TranslationEntryStatus.Approved,
-        SourceKey = new TranslationSourceKey
-        {
-            Sheet = "quest/045/Test",
-            RowId = 1,
-            Field = "Column1",
-            ExdPath = "exd/quest/045/test_0_en.exd",
-        },
-    };
 }

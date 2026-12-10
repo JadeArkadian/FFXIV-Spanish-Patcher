@@ -8,6 +8,7 @@ public enum RegenerationDecisionKind
     UpToDate,
     RegenerationRequired,
     AutoRegenerationDisabled,
+    TexturesPending,
 }
 
 public sealed record RegenerationDecision(RegenerationDecisionKind Kind, string Message)
@@ -45,6 +46,13 @@ public static class RegenerationPlanner
         {
             return new RegenerationDecision(RegenerationDecisionKind.UpToDate,
                 "La traducción instalada coincide con el juego, el corpus y el plugin actuales.");
+        }
+
+        // Textures alone never start a build: downloading them waits for the user to regenerate.
+        if (desired.DiffersOnlyInTexturesFrom(previous))
+        {
+            return new RegenerationDecision(RegenerationDecisionKind.TexturesPending,
+                "Las texturas incluidas han cambiado; regenera la traducción para aplicarlas.");
         }
 
         return autoRegenerationEnabled

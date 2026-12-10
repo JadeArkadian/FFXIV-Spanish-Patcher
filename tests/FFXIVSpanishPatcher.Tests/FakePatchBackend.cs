@@ -42,9 +42,11 @@ internal sealed class FakeExdSource : IBaseExdSource
 
 /// <summary>Backend over a <see cref="FakeExdSource"/>; resolves EXD paths straight from the source
 /// key's own <c>ExdPath</c> (the fixtures set it), so no client is ever opened.</summary>
-internal sealed class FakePatchBackend(IBaseExdSource source) : IPatchBackend
+internal sealed class FakePatchBackend(IBaseExdSource source, IReadOnlyDictionary<string, byte[]>? gameFiles = null) : IPatchBackend
 {
     public IBaseExdSource BaseSource { get; } = source;
+
+    public byte[]? ReadGameFile(string gamePath) => gameFiles?.GetValueOrDefault(gamePath);
 
     public ExdResolution ResolveExd(TranslationSourceKey key)
         => string.IsNullOrWhiteSpace(key.ExdPath)
@@ -56,7 +58,7 @@ internal sealed class FakePatchBackend(IBaseExdSource source) : IPatchBackend
     }
 }
 
-internal sealed class FakePatchBackendFactory(IBaseExdSource source) : IPatchBackendFactory
+internal sealed class FakePatchBackendFactory(IBaseExdSource source, IReadOnlyDictionary<string, byte[]>? gameFiles = null) : IPatchBackendFactory
 {
-    public IPatchBackend Open(PatchRequest request) => new FakePatchBackend(source);
+    public IPatchBackend Open(PatchRequest request) => new FakePatchBackend(source, gameFiles);
 }

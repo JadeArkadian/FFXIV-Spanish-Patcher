@@ -9,12 +9,19 @@ public enum BroadcastKind
     Payload,
 }
 
+/// <summary>
+/// One non-empty string column of a base EXD page. <paramref name="Source"/> is its text as the
+/// corpus knows it (tokenized run-aware), which is what <see cref="Fingerprint"/> stands for.
+/// </summary>
 public sealed record BroadcastColumn(
     uint RowId,
     string Field,
     string Source,
     bool HasPayload,
-    string RawHash);
+    string RawHash)
+{
+    public ulong Fingerprint { get; } = SourceFingerprint.Of(Source);
+}
 
 public sealed record BroadcastDecision(
     string Target,
@@ -23,8 +30,25 @@ public sealed record BroadcastDecision(
 
 public sealed class BroadcastCatalog
 {
-    private readonly Dictionary<string, Dictionary<string, Dictionary<string, string?>>> _targets =
+    // sheet -> field -> source fingerprint -> its targets.
+    private readonly Dictionary<string, Dictionary<string, FieldTargets>> _targets =
         new(StringComparer.OrdinalIgnoreCase);
+
+    // (sheet, field, source) of entries the corpus lists but does not package (rejected...).
+    private readonly HashSet<(string Sheet, string Field, ulong Source)> _notPackaged = [];
+
+    /// <summary>
+    /// Records an entry that is not packaged, so the cross-field fallback of <see cref="Resolve"/>
+    /// never translates a column the corpus lists but did not approve (MKDSupportJob.NameEnglish
+    /// is rejected on purpose while Name, with the same text, is approved).
+    /// </summary>
+    public void AddNotPackaged(TranslationEntry entry)
+    {
+        if (entry.SourceKey is { } key && !string.IsNullOrWhiteSpace(key.Sheet) && !string.IsNullOrWhiteSpace(key.Field))
+        {
+            _notPackaged.Add((key.Sheet.ToUpperInvariant(), key.Field, entry.Fingerprint));
+        }
+    }
 
     public void Add(TranslationEntry entry)
     {
@@ -32,72 +56,162 @@ public sealed class BroadcastCatalog
         Add(
             key.Sheet,
             string.IsNullOrWhiteSpace(key.Field) ? string.Empty : key.Field,
-            entry.Source,
+            entry.Fingerprint,
             entry.Target);
     }
 
     public void Add(string sheet, string field, string source, string target)
+        => Add(sheet, field, SourceFingerprint.Of(source), target);
+
+    public void Add(string sheet, string field, ulong source, string target)
     {
         if (!_targets.TryGetValue(sheet, out var byField))
         {
-            byField = new Dictionary<string, Dictionary<string, string?>>(StringComparer.Ordinal);
+            byField = new Dictionary<string, FieldTargets>(StringComparer.Ordinal);
             _targets[sheet] = byField;
         }
 
-        if (!byField.TryGetValue(field, out var bySource))
+        if (!byField.TryGetValue(field, out var targets))
         {
-            bySource = new Dictionary<string, string?>(StringComparer.Ordinal);
-            byField[field] = bySource;
+            targets = new FieldTargets();
+            byField[field] = targets;
         }
 
-        if (!bySource.TryGetValue(source, out var existingTarget))
+        if (!targets.First.TryGetValue(source, out var first))
         {
-            bySource[source] = target;
+            targets.First[source] = target;
         }
-        else if (existingTarget is not null && existingTarget != target)
+        else if (first != target)
         {
-            // Same source, different target: ambiguous. Null disables broadcast for this source.
-            bySource[source] = null;
+            if (!targets.Others.TryGetValue(source, out var others))
+            {
+                others = [];
+                targets.Others[source] = others;
+            }
+
+            if (!others.Contains(target))
+            {
+                others.Add(target);
+            }
         }
     }
 
-    public BroadcastTarget? Resolve(string sheet, string field, string source, bool allowAnyField)
+    /// <summary>
+    /// The one target for <paramref name="source"/>, or null when it has none or several.
+    /// <paramref name="plainText"/> is the payload-free text the target would be written over:
+    /// when given, a target the SeString gate rejects for it counts as if its row had never been
+    /// listed.
+    /// </summary>
+    public BroadcastTarget? Resolve(
+        string sheet,
+        string field,
+        ulong source,
+        bool allowAnyField,
+        string? plainText = null)
     {
         if (!_targets.TryGetValue(sheet, out var byField))
         {
             return null;
         }
 
-        if (TryResolveField(byField, field, source, out var exact))
+        if (TryResolveField(byField, field, source, plainText, out var exact))
         {
             return exact;
         }
 
-        if (allowAnyField
-            && field.Length > 0
-            && TryResolveField(byField, string.Empty, source, out var anyField))
+        if (!allowAnyField || field.Length == 0)
+        {
+            return null;
+        }
+
+        if (TryResolveField(byField, string.Empty, source, plainText, out var anyField))
         {
             return anyField;
         }
 
-        return null;
+        // The corpus stores each source once, so a column of another field holding the same text
+        // (Mount 26: Singular and Plural are both "cavalry elbst") has no entry of its own. Use the
+        // source's target when it is the ONLY one across all fields of the sheet, aimed at this column.
+        if (_notPackaged.Contains((sheet.ToUpperInvariant(), field, source)))
+        {
+            return null;
+        }
+
+        string? single = null;
+        foreach (var other in byField.Keys)
+        {
+            if (!TryResolveField(byField, other, source, plainText, out var resolved))
+            {
+                continue;
+            }
+
+            if (resolved is null || (single is not null && single != resolved.Target))
+            {
+                return null;
+            }
+
+            single = resolved.Target;
+        }
+
+        return single is null ? null : new BroadcastTarget(single, field);
     }
 
     private static bool TryResolveField(
-        Dictionary<string, Dictionary<string, string?>> byField,
+        Dictionary<string, FieldTargets> byField,
         string field,
-        string source,
+        ulong source,
+        string? plainText,
         out BroadcastTarget? target)
     {
         target = null;
-        if (!byField.TryGetValue(field, out var bySource)
-            || !bySource.TryGetValue(source, out var value))
+        if (!byField.TryGetValue(field, out var targets)
+            || !targets.First.TryGetValue(source, out var first))
         {
             return false;
         }
 
-        target = value is null ? null : new BroadcastTarget(value, field);
+        string? only = null;
+        var accepted = 0;
+        if (Accepts(plainText, first))
+        {
+            only = first;
+            accepted++;
+        }
+
+        if (targets.Others.TryGetValue(source, out var others))
+        {
+            foreach (var other in others)
+            {
+                if (Accepts(plainText, other))
+                {
+                    only = other;
+                    accepted++;
+                }
+            }
+        }
+
+        if (accepted == 0)
+        {
+            return false;
+        }
+
+        // Same source, different targets: ambiguous, so nothing is broadcast for it.
+        target = accepted == 1 ? new BroadcastTarget(only!, field) : null;
         return true;
+    }
+
+    // The text is plain, so only a target-authored macro can make the gate matter.
+    private static bool Accepts(string? plainText, string target)
+        => plainText is null
+           || !SeStringStandardMacros.HasReservedDelimiter(target)
+           || ManifestSeStringGate.Check(plainText, target) is null;
+
+    private sealed class FieldTargets
+    {
+        public Dictionary<ulong, string> First { get; } = new();
+
+        // Only the few sources translated in more than one way: their other distinct targets.
+        public Dictionary<ulong, List<string>> Others { get; } = new();
     }
 }
 
@@ -107,29 +221,27 @@ public static class BroadcastPlanner
 {
     /// <summary>
     /// Broadcast decision for a payload-bearing duplicate row: apply the representative row's
-    /// reviewed <see cref="Replacement"/> (its corpus source and target) to <see cref="RowId"/>.
+    /// reviewed <see cref="Replacement"/> (its source fingerprint and target) to <see cref="RowId"/>.
     /// </summary>
     public sealed record PayloadSiblingDecision(uint RowId, StringReplacement Replacement);
 
     /// <summary>
     /// Plans payload broadcast for byte-identical duplicate rows the manifest does not list.
     /// <para>
-    /// Payload-bearing (run/macro) strings cannot be broadcast by matching tokenized source text
-    /// the way plain rows are (see <see cref="Decide"/>): the corpus stores a run-aware
-    /// tokenization (e.g. <c>Return to &lt;EnNoun&gt;&lt;Run&gt;PlaceName&lt;RunEnd&gt;…</c>) while
-    /// the packager re-tokenizes the base EXD with the flat tokenizer (e.g.
-    /// <c>Return to &lt;EnNoun&gt;&lt;Raw&gt;&lt;Payload03&gt;…</c>), so the two source strings never
-    /// compare equal and the catalog/source-string join silently drops every run-bearing duplicate.
+    /// Payload-bearing (run/macro) strings are not broadcast through the sheet-wide catalog the
+    /// way plain rows are (see <see cref="Decide"/>). The identity used here is the raw byte hash:
+    /// the corpus dedup collapses BYTE-IDENTICAL rows onto the lowest row id, so a duplicate row
+    /// shares the representative's exact bytes. This method keys on <c>(Field, RawHash)</c>: for
+    /// every base row that carries a payload column and IS explicitly translated, it records the
+    /// reviewed replacement; then, for every base row with the same field and identical raw bytes
+    /// that is NOT explicitly listed, it emits that same reviewed replacement. Reusing the
+    /// representative's own replacement (which already patches the representative's identical
+    /// bytes) is safe by construction.
     /// </para>
     /// <para>
-    /// The reliable identity here is the raw byte hash, not the tokenized text: the corpus dedup
-    /// collapses BYTE-IDENTICAL rows onto the lowest row id, so a duplicate row shares the
-    /// representative's exact bytes. This method keys on <c>(Field, RawHash)</c>: for every base row
-    /// that carries a payload column and IS explicitly translated, it records the reviewed corpus
-    /// replacement; then, for every base row with the same field and identical raw bytes that is NOT
-    /// explicitly listed, it emits that same reviewed replacement. Reusing the representative's own
-    /// source/target (which already patches the representative's identical bytes) is safe by
-    /// construction and never re-derives a target from the divergent flat tokenization.
+    /// A replacement is only recorded once the text it translates is found in its own row (its
+    /// labelled column, or another one when the labels are permuted) and the target is
+    /// payload-compatible with that text.
     /// </para>
     /// <para>
     /// The <c>(Field, RawHash)</c> gate preserves the invariant that payload is broadcast only to
@@ -157,8 +269,19 @@ public static class BroadcastPlanner
 
             foreach (var replacement in replacements)
             {
-                if (replacement.Field != column.Field
-                    || !SeStringCompatibilityValidator.Validate(replacement.Source, replacement.Target).IsCompatible)
+                if (replacement.Field != column.Field)
+                {
+                    continue;
+                }
+
+                // The labelled column almost always holds the source; the scan only runs for the
+                // few rows whose labels are permuted.
+                var source = column.Fingerprint == replacement.Fingerprint
+                    ? column.Source
+                    : columnList.FirstOrDefault(other =>
+                        other.RowId == column.RowId && other.Fingerprint == replacement.Fingerprint)?.Source;
+                if (source is null
+                    || !SeStringCompatibilityValidator.Validate(source, replacement.Target).IsCompatible)
                 {
                     continue;
                 }
@@ -183,9 +306,12 @@ public static class BroadcastPlanner
         var decisions = new List<PayloadSiblingDecision>();
         foreach (var column in columnList)
         {
+            // Skip only a row that already has a replacement for THIS field (or a field-less one,
+            // which matches any column); a replacement for another field must not block it.
             if (!column.HasPayload
                 || column.Field.Length == 0
-                || explicitReplacements.ContainsKey(column.RowId))
+                || (explicitReplacements.TryGetValue(column.RowId, out var existing)
+                    && existing.Any(item => item.Field is null || item.Field == column.Field)))
             {
                 continue;
             }
@@ -202,8 +328,8 @@ public static class BroadcastPlanner
 
     /// <summary>
     /// Plans plain-text broadcast for a base-EXD column. Payload-bearing columns are never
-    /// broadcast here — their tokenized source diverges from the corpus, so they are handled by
-    /// <see cref="PlanPayloadSiblings"/> (byte-identity broadcast) instead.
+    /// broadcast here: they are handled by <see cref="PlanPayloadSiblings"/> (byte-identity
+    /// broadcast) instead. A target the SeString gate rejects for this text is not broadcast.
     /// </summary>
     public static BroadcastDecision? Decide(
         BroadcastCatalog catalog,
@@ -215,7 +341,7 @@ public static class BroadcastPlanner
             return null;
         }
 
-        var resolved = catalog.Resolve(sheet, column.Field, column.Source, allowAnyField: true);
+        var resolved = catalog.Resolve(sheet, column.Field, column.Fingerprint, allowAnyField: true, column.Source);
         if (resolved is null)
         {
             return null;

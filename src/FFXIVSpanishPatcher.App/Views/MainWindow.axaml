@@ -7,7 +7,7 @@
         Icon="/Assets/icon.ico"
         Title="{Binding WindowTitle}"
         Width="1280"
-        Height="845"
+        Height="875"
         MinWidth="1200"
         MinHeight="680"
         WindowStartupLocation="CenterScreen"
@@ -354,13 +354,13 @@
                   <RotateTransform Angle="45"/>
                 </Border.RenderTransform>
               </Border>
-              <TextBlock Grid.Column="1" Text="Edición Endwalker"
+              <TextBlock Grid.Column="1" Text="Edición Dawntrail"
                          Foreground="{StaticResource Gold}"
                          FontSize="13"
                          FontWeight="SemiBold"/>
               <TextBlock Grid.Column="2"
-                         Text="· Traducción en curso sobre ARR, Heavensward, Stormblood y Shadowbringers completos"
-                         ToolTip.Tip="Traducción en curso sobre ARR, Heavensward, Stormblood y Shadowbringers completos"
+                         Text="· ARR, Heavensward, Stormblood, Shadowbringers y Endwalker completos"
+                         ToolTip.Tip="ARR, Heavensward, Stormblood, Shadowbringers y Endwalker completos"
                          TextTrimming="CharacterEllipsis"
                          Foreground="#C8D5E6"
                          FontSize="13"/>
@@ -628,6 +628,7 @@
                   </Button>
                   <StackPanel x:Name="AdvancedPanel"
                               IsVisible="{Binding IsAdvancedOpen}"
+                              IsEnabled="{Binding CanEditModContent}"
                               Spacing="5">
                       <Grid ColumnDefinitions="*,Auto,Auto">
                         <StackPanel Spacing="1">
@@ -670,6 +671,39 @@
                                  Foreground="#FFD09A"
                                  FontSize="12"/>
                     </StackPanel>
+
+                  <Border Height="1" Background="#253954"/>
+
+                  <!-- Textures: opt-in (a separate download, fetched when generating) and flagged as new. -->
+                  <Grid x:Name="TexturePanel" ColumnDefinitions="*,Auto">
+                    <CheckBox x:Name="IncludeTextures"
+                              IsChecked="{Binding IncludeTextures}"
+                              IsEnabled="{Binding CanEditModContent}"
+                              FontSize="12">
+                      <StackPanel Spacing="2">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                          <TextBlock Text="Incluir texturas traducidas" Foreground="#E6EEF8" VerticalAlignment="Center"/>
+                          <Border x:Name="TextureNewBadge"
+                                  Padding="7,1"
+                                  CornerRadius="8"
+                                  Background="#247B5D20"
+                                  BorderBrush="#5A9E7B32"
+                                  BorderThickness="1"
+                                  VerticalAlignment="Center">
+                            <TextBlock Text="NUEVO" Foreground="{StaticResource Gold}" FontSize="9.5" FontWeight="SemiBold"/>
+                          </Border>
+                        </StackPanel>
+                        <TextBlock Text="Rótulos y logos del juego en castellano. Se descargan al crear la traducción."
+                                   Foreground="#8CA3C0" FontSize="11" TextWrapping="Wrap"/>
+                      </StackPanel>
+                    </CheckBox>
+                    <Button x:Name="PurgeTextureCache"
+                            Grid.Column="1" Classes="text"
+                            VerticalAlignment="Center"
+                            IsVisible="{Binding HasTextureCache}"
+                            Content="{Binding TextureCacheLabel}"
+                            Command="{Binding PurgeTextureCacheCommand}"/>
+                  </Grid>
                   </StackPanel>
                 </ScrollViewer>
               </Border>
@@ -761,15 +795,20 @@
                       <Image x:Name="MilestoneEndwalkerIcon" Source="/Assets/ew-icon.png"
                              ToolTip.Tip="Endwalker" Stretch="Uniform"/>
                     </Border>
+                    <Border Width="36" Height="36" Padding="3" CornerRadius="9"
+                            Background="#24121E30" BorderBrush="#4AE8A24A" BorderThickness="1">
+                      <Image x:Name="MilestoneDawntrailIcon" Source="/Assets/dt-icon.png"
+                             ToolTip.Tip="Dawntrail" Stretch="Uniform"/>
+                    </Border>
                   </StackPanel>
                 </Grid>
-                <TextBlock x:Name="MilestoneTitle" Text="Empieza Endwalker."
+                <TextBlock x:Name="MilestoneTitle" Text="Empieza Dawntrail."
                            Foreground="{StaticResource Text}"
                            FontFamily="{StaticResource DisplayFont}"
                            FontSize="27"
                            FontWeight="Normal"
                            LetterSpacing="-0.3"/>
-                <TextBlock Text="Con Shadowbringers ya completo, arranca la traducción de Endwalker. Y la traducción estrena plugin de Dalamud: se instala y se actualiza sola desde dentro del juego."
+                <TextBlock Text="Con Endwalker ya completo, arranca la traducción de Dawntrail. Y llegan los primeros rótulos traducidos: los nombres de zonas y mazmorras que aparecen en pantalla."
                            Foreground="{StaticResource Muted}"
                            FontSize="12"
                            LineHeight="17"

@@ -103,6 +103,24 @@ Sí. En **Opciones avanzadas y categorías** eliges qué categorías quedarán a
 mod; tiene que quedar al menos una. El paquete incluye siempre la traducción completa, así que
 después puedes cambiarlas en las opciones del mod en Penumbra sin generar otro.
 
+### ¿Qué son las texturas traducidas?
+
+Los rótulos que el juego dibuja como imagen: el nombre de la zona o de la mazmorra al entrar,
+«Quest Accepted» y similares. Son opcionales y están apagadas por defecto. Se activan con la casilla
+**Incluir texturas traducidas**, en **Opciones avanzadas y categorías**.
+
+### ¿Cuánto ocupan las texturas y cuándo se descargan?
+
+No vienen con el patcher. Marcar la casilla no descarga nada: la descarga se hace al pulsar **Crear
+traducción para Penumbra**, y solo de lo que falta o ha cambiado desde la última vez. Si la descarga
+no se completa, el patcher no genera el mod; vuelve a pulsar el botón y retoma donde se quedó.
+
+### ¿Cómo quito las texturas?
+
+En Penumbra, desmarca **Texturas traducidas** en las opciones del mod: vuelven las originales. Para
+recuperar el espacio de la descarga, pulsa **Vaciar caché** junto a la casilla; el botón solo
+aparece cuando hay algo descargado.
+
 ### ¿Dónde se guarda el archivo generado?
 
 Por defecto en `Documentos/FFXIVSpanish Patcher/Output`, con un nombre parecido a

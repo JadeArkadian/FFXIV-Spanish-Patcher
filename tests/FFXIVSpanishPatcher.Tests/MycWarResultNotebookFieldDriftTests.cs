@@ -57,8 +57,8 @@ public sealed class MycWarResultNotebookFieldDriftTests
         {
             [37] =
             [
-                new StringReplacement(ShortName, "Llofii pyr Potito", Field: "Description"),
-                new StringReplacement(DescriptionSource, DescriptionTarget, Field: "NameJP"),
+                new StringReplacement(ShortName, "Llofii pyr Potito", "Description"),
+                new StringReplacement(DescriptionSource, DescriptionTarget, "NameJP"),
             ],
         };
 

@@ -24,6 +24,12 @@ public sealed record CategorySyncSnapshot(
     bool SessionActivationAllowed = false,
     bool UsesSessionLease = false)
 {
+    /// <summary>
+    /// State of the texture option in Base/Default; null when the installed mod carries no
+    /// textures, so there is nothing to switch.
+    /// </summary>
+    public bool? TexturesEnabled { get; init; }
+
     public bool CanEdit => Status is CategorySyncStatus.Ready or CategorySyncStatus.Inherited;
 }
 
@@ -154,7 +160,13 @@ public sealed class CategorySyncService : IAsyncDisposable
                     message,
                     enabled,
                     _sessionActivationAllowed,
-                    usesSessionLease));
+                    usesSessionLease)
+                {
+                    TexturesEnabled = available.ContainsKey(TranslationCategoryCatalog.TextureGroupName)
+                        ? currentOptions.TryGetValue(TranslationCategoryCatalog.TextureGroupName, out var textureOptions)
+                            && textureOptions.Contains(TranslationCategoryCatalog.TextureOptionName, StringComparer.Ordinal)
+                        : null,
+                });
                 return snapshot;
             }
             catch (Exception exception)
@@ -302,7 +314,6 @@ public sealed class CategorySyncService : IAsyncDisposable
                     });
                 }
 
-                _sessionActivationAllowed = true;
                 return Refresh(modDirectory);
             }
             finally
@@ -362,6 +373,54 @@ public sealed class CategorySyncService : IAsyncDisposable
                 }
 
                 return Refresh(modDirectory);
+            }
+            finally
+            {
+                _handlingWrite = false;
+            }
+        }
+    }
+
+    /// <summary>Switches the texture option of a mod that carries textures. Inherited settings need explicit UI confirmation.</summary>
+    public CategorySyncSnapshot SetTexturesEnabled(string modDirectory, bool enabled, bool confirmBreakInheritance)
+    {
+        lock (_gate)
+        {
+            var current = Refresh(modDirectory);
+            if (!current.CanEdit || current.TexturesEnabled is null)
+            {
+                return current;
+            }
+
+            if (current.Status == CategorySyncStatus.Inherited && !confirmBreakInheritance)
+            {
+                return Publish(current with
+                {
+                    Message = "Estas categorías se heredan; confirma para crear un ajuste propio en Base/Default.",
+                });
+            }
+
+            var collection = _transport.GetDefaultCollection();
+            if (collection is null)
+            {
+                return Refresh(modDirectory);
+            }
+
+            _handlingWrite = true;
+            try
+            {
+                var result = _transport.SetSettings(
+                    collection.Id,
+                    modDirectory,
+                    TranslationCategoryCatalog.TextureGroupName,
+                    enabled ? [TranslationCategoryCatalog.TextureOptionName] : []);
+                return result != 0
+                    ? Publish(current with
+                    {
+                        Status = CategorySyncStatus.WriteRejected,
+                        Message = $"Penumbra rechazó el cambio de texturas (código {result}); se restauró el estado leído.",
+                    })
+                    : Refresh(modDirectory);
             }
             finally
             {

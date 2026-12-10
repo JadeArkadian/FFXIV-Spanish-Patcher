@@ -10,6 +10,8 @@ public static class LegalNotice
 
         Esta aplicación no incluye ni redistribuye archivos del juego: trabaja únicamente sobre los archivos de tu instalación local y genera un paquete separado para Penumbra.
 
+        Las texturas traducidas son opcionales: son recreaciones hechas por este proyecto, se descargan aparte solo si las activas y no se publican bajo licencia abierta.
+
         No elude la propiedad del juego, suscripciones, autenticación ni restricciones de licencia. Eres responsable de cumplir los términos y políticas aplicables.
 
         Las traducciones pertenecen a sus autores. La licencia MIT aplica solo al código fuente. Este software se proporciona sin garantía; aviso completo en NOTICE.md.

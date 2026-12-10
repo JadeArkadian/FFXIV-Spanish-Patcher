@@ -1,5 +1,6 @@
 using XivSpanish.GameData;
 using XivSpanish.Packager;
+using XivSpanish.Translation;
 using Xunit;
 
 namespace FFXIVSpanishPatcher.Tests;
@@ -13,22 +14,16 @@ public sealed class BroadcastPlannerTests
     private const string PayloadTarget =
         "¿Volver a <EnNoun><Run>PlaceName<RunEnd><Run#2><Sheet><Run#3>Aetheryte<RunEnd#2><Raw><Raw#2>\t<MacroEnd><RunEnd#3><Raw#3><MacroEnd#2>?";
 
-    // What the packager reads back from the base EXD: the FLAT tokenizer collapses the run/macro
-    // structure, so this never string-equals the run-aware corpus source above. The byte-identity
-    // broadcast must not depend on these two comparing equal.
-    private const string FlatSource = "Return to <EnNoun><Raw><Payload03>?";
-
     [Fact]
-    public void PlanPayloadSiblings_BroadcastsToByteIdenticalDuplicate_DespiteTokenizationDivergence()
+    public void PlanPayloadSiblings_BroadcastsToByteIdenticalDuplicate()
     {
         // Row 111 is the translated representative; row 196 is its byte-identical twin (same
-        // RawHash) that the corpus dedup collapsed away, so it is absent from the manifest. Before
-        // the fix the source-string join dropped it (the flat base source never matches the
-        // run-aware corpus source) and it shipped in vanilla English.
+        // RawHash) that the corpus dedup collapsed away, so it is absent from the manifest and
+        // would otherwise ship in vanilla English.
         var columns = new[]
         {
-            new BroadcastColumn(111, "Text", FlatSource, HasPayload: true, RawHash: "RAW-A"),
-            new BroadcastColumn(196, "Text", FlatSource, HasPayload: true, RawHash: "RAW-A"),
+            new BroadcastColumn(111, "Text", PayloadSource, HasPayload: true, RawHash: "RAW-A"),
+            new BroadcastColumn(196, "Text", PayloadSource, HasPayload: true, RawHash: "RAW-A"),
         };
 
         var decisions = BroadcastPlanner.PlanPayloadSiblings(
@@ -40,10 +35,52 @@ public sealed class BroadcastPlannerTests
 
         var decision = Assert.Single(decisions);
         Assert.Equal(196u, decision.RowId);
-        // The reviewed corpus source/target are reused verbatim — never re-derived from FlatSource.
-        Assert.Equal(PayloadSource, decision.Replacement.Source);
+        // The representative's reviewed replacement is reused as it is.
+        Assert.Equal(SourceFingerprint.Of(PayloadSource), decision.Replacement.Fingerprint);
         Assert.Equal(PayloadTarget, decision.Replacement.Target);
         Assert.Equal("Text", decision.Replacement.Field);
+    }
+
+    [Fact]
+    public void PlanPayloadSiblings_PermutedLabels_FindTheSourceInAnotherColumnOfTheRow()
+    {
+        // The row's text sits under another label than the corpus gave it: the labelled column
+        // still identifies the duplicate, and the target is validated against the real source.
+        var columns = new[]
+        {
+            new BroadcastColumn(111, "Text", "Other<NewLine>text", HasPayload: true, RawHash: "RAW-A"),
+            new BroadcastColumn(111, "Help", PayloadSource, HasPayload: true, RawHash: "RAW-H"),
+            new BroadcastColumn(196, "Text", "Other<NewLine>text", HasPayload: true, RawHash: "RAW-A"),
+        };
+
+        var decisions = BroadcastPlanner.PlanPayloadSiblings(
+            columns,
+            new Dictionary<uint, IReadOnlyList<StringReplacement>>
+            {
+                [111] = [new StringReplacement(PayloadSource, PayloadTarget, "Text")],
+            });
+
+        Assert.Equal(196u, Assert.Single(decisions).RowId);
+    }
+
+    [Fact]
+    public void PlanPayloadSiblings_DoesNotBroadcast_WhenTheSourceIsNotInTheRow()
+    {
+        // The game no longer has the text this target translates: nothing to vouch for it.
+        var columns = new[]
+        {
+            new BroadcastColumn(111, "Text", "Changed<NewLine>text", HasPayload: true, RawHash: "RAW-A"),
+            new BroadcastColumn(196, "Text", "Changed<NewLine>text", HasPayload: true, RawHash: "RAW-A"),
+        };
+
+        var decisions = BroadcastPlanner.PlanPayloadSiblings(
+            columns,
+            new Dictionary<uint, IReadOnlyList<StringReplacement>>
+            {
+                [111] = [new StringReplacement(PayloadSource, PayloadTarget, "Text")],
+            });
+
+        Assert.Empty(decisions);
     }
 
     [Fact]
@@ -51,8 +88,8 @@ public sealed class BroadcastPlannerTests
     {
         var columns = new[]
         {
-            new BroadcastColumn(111, "Text", FlatSource, HasPayload: true, RawHash: "RAW-A"),
-            new BroadcastColumn(196, "Text", FlatSource, HasPayload: true, RawHash: "RAW-B"),
+            new BroadcastColumn(111, "Text", PayloadSource, HasPayload: true, RawHash: "RAW-A"),
+            new BroadcastColumn(196, "Text", PayloadSource, HasPayload: true, RawHash: "RAW-B"),
         };
 
         var decisions = BroadcastPlanner.PlanPayloadSiblings(
@@ -70,7 +107,7 @@ public sealed class BroadcastPlannerTests
     {
         var columns = new[]
         {
-            new BroadcastColumn(111, "Text", FlatSource, HasPayload: true, RawHash: "RAW-A"),
+            new BroadcastColumn(111, "Text", PayloadSource, HasPayload: true, RawHash: "RAW-A"),
         };
 
         var decisions = BroadcastPlanner.PlanPayloadSiblings(
@@ -90,8 +127,8 @@ public sealed class BroadcastPlannerTests
         const string brokenTarget = "Volver al aeterito?";
         var columns = new[]
         {
-            new BroadcastColumn(111, "Text", FlatSource, HasPayload: true, RawHash: "RAW-A"),
-            new BroadcastColumn(196, "Text", FlatSource, HasPayload: true, RawHash: "RAW-A"),
+            new BroadcastColumn(111, "Text", PayloadSource, HasPayload: true, RawHash: "RAW-A"),
+            new BroadcastColumn(196, "Text", PayloadSource, HasPayload: true, RawHash: "RAW-A"),
         };
 
         var decisions = BroadcastPlanner.PlanPayloadSiblings(
@@ -111,9 +148,9 @@ public sealed class BroadcastPlannerTests
         // the broadcast for that signature is ambiguous and must be disabled entirely.
         var columns = new[]
         {
-            new BroadcastColumn(111, "Text", FlatSource, HasPayload: true, RawHash: "RAW-A"),
-            new BroadcastColumn(120, "Text", FlatSource, HasPayload: true, RawHash: "RAW-A"),
-            new BroadcastColumn(196, "Text", FlatSource, HasPayload: true, RawHash: "RAW-A"),
+            new BroadcastColumn(111, "Text", PayloadSource, HasPayload: true, RawHash: "RAW-A"),
+            new BroadcastColumn(120, "Text", PayloadSource, HasPayload: true, RawHash: "RAW-A"),
+            new BroadcastColumn(196, "Text", PayloadSource, HasPayload: true, RawHash: "RAW-A"),
         };
 
         var decisions = BroadcastPlanner.PlanPayloadSiblings(
@@ -130,8 +167,8 @@ public sealed class BroadcastPlannerTests
     [Fact]
     public void Decide_ReturnsNull_ForPayloadColumns()
     {
-        // Payload columns are owned by PlanPayloadSiblings; the source-string catalog never
-        // broadcasts them (its key is the run-aware corpus source, not the flat base source).
+        // Payload columns are owned by PlanPayloadSiblings; the sheet-wide catalog never
+        // broadcasts them.
         var catalog = new BroadcastCatalog();
         catalog.Add("Item", "Description", PayloadSource, PayloadTarget);
         var column = new BroadcastColumn(5730, "Description", PayloadSource, HasPayload: true, RawHash: "RAW-A");
@@ -154,6 +191,29 @@ public sealed class BroadcastPlannerTests
         Assert.Equal(BroadcastKind.Plain, decision!.Kind);
         Assert.Null(decision.ReplacementField);
         Assert.Equal("Potencia de magia curativa", decision.Target);
+    }
+
+    [Fact]
+    public void Decide_IgnoresATargetTheGateRejects()
+    {
+        // A row the gate leaves out must not make its source ambiguous nor hide the fallback.
+        const string unsafeTarget = "<Gender>Guerrera<GenderElse>Guerrero";
+        Assert.NotNull(ManifestSeStringGate.Check("Warrior of Light", unsafeTarget));
+        var column = new BroadcastColumn(100, "Title", "Warrior of Light", HasPayload: false, RawHash: string.Empty);
+
+        var twoTargets = new BroadcastCatalog();
+        twoTargets.Add("ENpcResident", "Title", "Warrior of Light", unsafeTarget);
+        twoTargets.Add("ENpcResident", "Title", "Warrior of Light", "Guerrero de la Luz");
+        Assert.Equal("Guerrero de la Luz", BroadcastPlanner.Decide(twoTargets, "ENpcResident", column)?.Target);
+
+        var fallback = new BroadcastCatalog();
+        fallback.Add("ENpcResident", "Title", "Warrior of Light", unsafeTarget);
+        fallback.Add("ENpcResident", string.Empty, "Warrior of Light", "Guerrero de la Luz");
+        Assert.Equal("Guerrero de la Luz", BroadcastPlanner.Decide(fallback, "ENpcResident", column)?.Target);
+
+        var onlyUnsafe = new BroadcastCatalog();
+        onlyUnsafe.Add("ENpcResident", "Title", "Warrior of Light", unsafeTarget);
+        Assert.Null(BroadcastPlanner.Decide(onlyUnsafe, "ENpcResident", column));
     }
 
     [Fact]
@@ -185,7 +245,7 @@ public sealed class BroadcastPlannerTests
 
         var decision = Assert.Single(decisions);
         Assert.Equal(9553u, decision.RowId);
-        Assert.Equal("Shiva's Diamond Bow", decision.Source);
+        Assert.Equal(SourceFingerprint.Of("Shiva's Diamond Bow"), decision.Fingerprint);
         Assert.Equal("Arco de diamante de Shiva", decision.Target);
         Assert.Equal("Name", decision.ReplacementField);
     }
@@ -260,5 +320,82 @@ public sealed class BroadcastPlannerTests
             });
 
         Assert.Empty(decisions);
+    }
+
+    private static BroadcastColumn Plain(uint row, string field, string text)
+        => new(row, field, text, HasPayload: false, RawHash: "RAW-" + text);
+
+    [Fact]
+    public void Decide_FillsAnotherFieldOfTheSheet_WhenTheSourceHasOneTarget()
+    {
+        // Mount 26: Singular is translated; Plural holds the same text and has no entry of its own.
+        var catalog = new BroadcastCatalog();
+        catalog.Add("Mount", "Singular", "cavalry elbst", "elbst de caballería");
+
+        var decision = BroadcastPlanner.Decide(catalog, "Mount", Plain(26, "Plural", "cavalry elbst"));
+
+        Assert.Equal("elbst de caballería", decision?.Target);
+        Assert.Equal("Plural", decision?.ReplacementField);
+    }
+
+    [Fact]
+    public void Decide_FillsEventItemName_WhenItHoldsTheSameTextAsSingular()
+    {
+        // EventItem 2000102: Name (what the game shows) equals Singular, so the corpus lists only
+        // Singular and Plural. Up to v0.6.5 Name stayed in English ("Stone of Courage").
+        var catalog = new BroadcastCatalog();
+        catalog.Add("EventItem", "Singular", "Stone of Courage", "Piedra del Valor");
+        catalog.Add("EventItem", "Plural", "Stones of Courage", "Piedras del Valor");
+
+        var decision = BroadcastPlanner.Decide(catalog, "EventItem", Plain(2000102, "Name", "Stone of Courage"));
+
+        Assert.Equal("Piedra del Valor", decision?.Target);
+        Assert.Equal("Name", decision?.ReplacementField);
+    }
+
+    [Fact]
+    public void Decide_DoesNotFillAnotherField_WhenFieldsDisagree()
+    {
+        var catalog = new BroadcastCatalog();
+        catalog.Add("Mount", "Singular", "elbst", "elbst");
+        catalog.Add("Mount", "Name", "elbst", "Elbst");
+
+        Assert.Null(BroadcastPlanner.Decide(catalog, "Mount", Plain(26, "Plural", "elbst")));
+    }
+
+    [Fact]
+    public void Decide_DoesNotFillAColumnTheCorpusListsWithoutApproving()
+    {
+        var catalog = new BroadcastCatalog();
+        catalog.Add("MKDSupportJob", "Name", "Knight", "Caballero");
+        catalog.AddNotPackaged(new TranslationEntry
+        {
+            Source = "Knight",
+            Status = "rejected",
+            SourceKey = new TranslationSourceKey { Sheet = "MKDSupportJob", RowId = 1, Field = "NameEnglish" },
+        });
+
+        Assert.Null(BroadcastPlanner.Decide(catalog, "MKDSupportJob", Plain(1, "NameEnglish", "Knight")));
+        Assert.Equal("Caballero", BroadcastPlanner.Decide(catalog, "MKDSupportJob", Plain(1, "Other", "Knight"))?.Target);
+    }
+
+    [Fact]
+    public void PlanPayloadSiblings_AReplacementForAnotherFieldDoesNotBlockTheRow()
+    {
+        var columns = new[]
+        {
+            new BroadcastColumn(111, "Text", PayloadSource, HasPayload: true, RawHash: "RAW-A"),
+            new BroadcastColumn(196, "Text", PayloadSource, HasPayload: true, RawHash: "RAW-A"),
+        };
+
+        var decisions = BroadcastPlanner.PlanPayloadSiblings(
+            columns,
+            new Dictionary<uint, IReadOnlyList<StringReplacement>>
+            {
+                [111] = [new StringReplacement(PayloadSource, PayloadTarget, "Text")],
+                [196] = [new StringReplacement("Name", "Nombre", "Name")],
+            });
+
+        Assert.Equal(196u, Assert.Single(decisions).RowId);
     }
 }

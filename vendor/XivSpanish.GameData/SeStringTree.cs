@@ -15,8 +15,8 @@ public abstract record SeNode
 
     /// <summary>
     /// A macro chunk <c>0x02 &lt;code&gt; &lt;packint-length&gt; &lt;body&gt; 0x03</c>. The body is
-    /// parsed run-aware (it may embed <c>0xFF</c> runs and nested macros that carry translatable
-    /// text — e.g. the <c>&lt;If&gt;</c> branches in Duty Finder rows), and the chunk length prefix is
+    /// parsed run-aware (it may embed <c>0xFF</c> runs, which carry translatable text and further
+    /// macros — e.g. the <c>&lt;If&gt;</c> branches in Duty Finder rows), and the chunk length prefix is
     /// recomputed from the real serialized body on serialize. <see cref="Code"/> is the macro opcode
     /// byte; <see cref="LengthMarker"/> records the original length-prefix form so an unchanged macro
     /// re-serializes byte-identically.
@@ -83,16 +83,34 @@ public static class SeStringTree
     /// construction. Returns the bytes WITHOUT the trailing NUL (the blob writer adds its own).
     /// Fails safe (false) when the tokenized source does not match or the target cannot be rebuilt.
     /// </summary>
+    /// <summary>Reason given when the string is not the one the replacement was made for.</summary>
+    public const string SourceMismatchReason = "tokenized source does not match the row's run-aware tokenized string";
+
+    /// <summary>Reason given when the target holds a character that would end the string or open a macro.</summary>
+    public const string ForbiddenCharacterReason = "target contains a NUL (U+0000) or a macro start (U+0002) character";
+
+    /// <summary>Reason given when the target changes bytes that sit directly in a macro body.</summary>
+    public const string MacroExpressionChangedReason =
+        "target changes macro expression bytes (text directly inside a macro, outside its <Run> brackets)";
+
     public static bool TryTranslate(byte[] vanilla, string source, string target, out byte[] result, out string? reason)
     {
         result = vanilla;
         reason = null;
 
+        // Every write goes through here, plain-text sources included. Written as text, a NUL would
+        // end the string early and a 0x02 would be read by the client as a macro start.
+        if (target.AsSpan().IndexOfAny('\0', '\x02') >= 0)
+        {
+            reason = ForbiddenCharacterReason;
+            return false;
+        }
+
         var tree = Parse(vanilla);
         var tok = SeStringTreeTokenizer.Tokenize(tree);
         if (!string.Equals(tok.Text, source, StringComparison.Ordinal))
         {
-            reason = "tokenized source does not match the row's run-aware tokenized string";
+            reason = SourceMismatchReason;
             return false;
         }
 
@@ -126,6 +144,13 @@ public static class SeStringTree
                     return false;
                 }
 
+                // Before the gender conditionals are spliced in: those are the target's own macros.
+                if (!KeepsMacroExpressions(tree, rebuilt))
+                {
+                    reason = MacroExpressionChangedReason;
+                    return false;
+                }
+
                 if (!SeStringStandardMacros.SpliceMarkers(rebuilt, macros, out detokenReason))
                 {
                     reason = detokenReason ?? "could not place standard target macros";
@@ -138,11 +163,59 @@ public static class SeStringTree
             reason = detokenReason ?? "could not detokenize target";
             return false;
         }
+        else if (!KeepsMacroExpressions(tree, rebuilt))
+        {
+            reason = MacroExpressionChangedReason;
+            return false;
+        }
 
         var bytes = Serialize(rebuilt);
         // Drop the trailing NUL that Serialize appends; the EXD blob writer adds its own.
         result = bytes.Length > 0 && bytes[^1] == NulTerminator ? bytes[..^1] : bytes;
         return true;
+    }
+
+    // Translatable text lives at the top level and inside 0xFF runs. What sits directly in a macro
+    // body is expression bytes (numbers, operators), even when they look like a space or a letter:
+    // every macro of the target must carry exactly the ones of a macro of the source. Matched as a
+    // multiset, not by position, so a dropped or moved payload stays the validator's business.
+    private static bool KeepsMacroExpressions(IReadOnlyList<SeNode> source, IReadOnlyList<SeNode> target)
+    {
+        var expected = new List<string>();
+        CollectMacroExpressions(source, expected);
+        var actual = new List<string>();
+        CollectMacroExpressions(target, actual);
+        return actual.All(expected.Remove);
+    }
+
+    // One entry per macro: its code and its direct children, with a placeholder for each run or
+    // macro (NUL cannot occur in a literal, so the placeholders cannot be mistaken for text).
+    private static void CollectMacroExpressions(IReadOnlyList<SeNode> nodes, List<string> sink)
+    {
+        foreach (var node in nodes)
+        {
+            if (node is SeNode.Run run)
+            {
+                CollectMacroExpressions(run.Children, sink);
+            }
+            else if (node is SeNode.Macro macro)
+            {
+                var signature = new StringBuilder().Append((char)macro.Code);
+                foreach (var child in macro.Children)
+                {
+                    signature.Append(child switch
+                    {
+                        SeNode.Literal literal => literal.Text,
+                        SeNode.RawByte raw => $"\0B{(char)raw.Value}",
+                        SeNode.Run => "\0R",
+                        _ => "\0M",
+                    });
+                }
+
+                sink.Add(signature.ToString());
+                CollectMacroExpressions(macro.Children, sink);
+            }
+        }
     }
 
     /// <summary>Serializes a single node to its bytes (no trailing NUL). Used by the tokenizer to
@@ -154,21 +227,38 @@ public static class SeStringTree
         return stream.ToArray();
     }
 
-    // Parses nodes from bytes[pos..end), advancing pos. Used recursively for run bodies.
-    private static List<SeNode> ParseRange(byte[] bytes, ref int pos, int end)
+    // Parses nodes from bytes[pos..end), advancing pos. Used recursively for run bodies (a string,
+    // like the top level) and for macro bodies (inMacro: a list of expressions, not a string).
+    private static List<SeNode> ParseRange(byte[] bytes, ref int pos, int end, bool inMacro = false)
     {
         var nodes = new List<SeNode>();
+        // Macro body only: where the value bytes of the integer expression being read end.
+        var integerEnd = 0;
         while (pos < end)
         {
             var b = bytes[pos];
+            if (inMacro && pos >= integerEnd && b is >= 0xF0 and <= 0xFE)
+            {
+                // Integer expression: the marker is followed by one value byte per mask bit (see
+                // TryReadRunLength). Those bytes are data: a 0xFF among them is not a run.
+                integerEnd = pos + 1 + System.Numerics.BitOperations.PopCount((uint)(b + 1) & 0xF);
+            }
+
             if (b == StartByte)
             {
                 // Macro chunk: 0x02 <code> <packint-length> <body...> 0x03. Delimit the body by the
                 // packint length (NOT by scanning to the first 0x03 — the length byte itself or a body
                 // expression byte can legitimately be 0x03), then recurse into the body so embedded
-                // runs/nested macros become translatable nodes. The chunk length is recomputed on
-                // serialize, so translating text inside a macro body stays self-consistent.
-                if (pos + 1 < end
+                // runs become translatable nodes. The chunk length is recomputed on serialize, so
+                // translating text inside a macro body stays self-consistent.
+                //
+                // Only a string holds macros. A macro body is a list of expressions, and a macro
+                // nested in it always sits inside a 0xFF string expression (a Run, parsed as a
+                // string). So a 0x02 directly in a macro body is never a macro start, even when the
+                // bytes after it happen to line up as one (FesYkwMedalExchange_00348: the constant
+                // F2 3B 68 after a 0x02 was read as a macro and its "length" 3B rewritten).
+                if (!inMacro
+                    && pos + 1 < end
                     && TryReadRunLength(bytes, pos + 2, out var bodyLen, out var bodyStart, out var lenMarker)
                     && (long)bodyStart + bodyLen < end
                     && bytes[bodyStart + bodyLen] == EndByte)
@@ -176,7 +266,7 @@ public static class SeStringTree
                     var code = bytes[pos + 1];
                     var bodyEnd = bodyStart + bodyLen;
                     var bodyCursor = bodyStart;
-                    var children = ParseRange(bytes, ref bodyCursor, bodyEnd);
+                    var children = ParseRange(bytes, ref bodyCursor, bodyEnd, inMacro: true);
                     pos = bodyEnd + 1; // skip the trailing 0x03
                     nodes.Add(new SeNode.Macro(code, children, lenMarker));
                 }
@@ -195,7 +285,8 @@ public static class SeStringTree
             }
             else if (b == StringRunByte)
             {
-                if (TryReadRunLength(bytes, pos + 1, out var length, out var bodyStart, out var marker)
+                if (pos >= integerEnd
+                    && TryReadRunLength(bytes, pos + 1, out var length, out var bodyStart, out var marker)
                     && (long)bodyStart + length <= end)
                 {
                     var bodyEnd = bodyStart + length;
@@ -370,6 +461,8 @@ public static class SeStringTree
             if ((mask & 0b0100) != 0) { if (j >= bytes.Length) { return false; } value |= bytes[j++] << 16; }
             if ((mask & 0b0010) != 0) { if (j >= bytes.Length) { return false; } value |= bytes[j++] << 8; }
             if ((mask & 0b0001) != 0) { if (j >= bytes.Length) { return false; } value |= bytes[j++]; }
+            // A top value byte of 0x80 or more makes the length negative: a damaged string.
+            if (value < 0) { return false; }
             length = value;
             bodyStart = j;
             return true;
