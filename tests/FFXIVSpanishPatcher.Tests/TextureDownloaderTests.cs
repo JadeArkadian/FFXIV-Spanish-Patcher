@@ -315,6 +315,7 @@ public sealed class TextureDownloaderTests : IDisposable
         server.PublishManifest(entries);
         int inFlight = 0, peak = 0;
         var gate = new Lock();
+        using var allBusy = new ManualResetEventSlim();
         server.OnRequest = path =>
         {
             if (!path.StartsWith("tex/", StringComparison.Ordinal))
@@ -325,9 +326,16 @@ public sealed class TextureDownloaderTests : IDisposable
             lock (gate)
             {
                 peak = Math.Max(peak, ++inFlight);
+                if (inFlight == parallelism)
+                {
+                    allBusy.Set();
+                }
             }
 
-            Thread.Sleep(20);       // long enough for the other workers to pile up
+            // Hold each download until every worker is busy: a sleep alone let one worker drain
+            // the queue on a slow runner before the thread pool started the others.
+            allBusy.Wait(TimeSpan.FromSeconds(10));
+            Thread.Sleep(5);        // leave room for a worker beyond the limit to show up
             lock (gate)
             {
                 inFlight--;
@@ -339,8 +347,7 @@ public sealed class TextureDownloaderTests : IDisposable
         var result = await downloader.UpdateAsync(cancellation: TestContext.Current.CancellationToken);
 
         Assert.Equal(TextureUpdateStatus.Complete, result.Status);
-        // A runner with few cores may not get every worker going at once, so only the limits are exact.
-        Assert.InRange(peak, Math.Min(parallelism, 2), parallelism);
+        Assert.Equal(parallelism, peak);
     }
 
     [Theory]
