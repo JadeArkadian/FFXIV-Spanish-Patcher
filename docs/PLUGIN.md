@@ -60,7 +60,7 @@ Una vez instalado el plugin, no hace falta volver a usar el patcher.
 ## La ventana
 
 Se abre con `/ffxives`, desde el botón de ajustes del plugin en `/xlplugins` o al pulsar una de sus
-notificaciones.
+notificaciones (la de versión nueva abre directamente las actualizaciones de `/xlplugins`).
 
 ### Estado
 
@@ -118,10 +118,16 @@ mazmorra al entrar, «Quest Accepted» y similares. **Incluir texturas traducida
 su versión en castellano. Está desactivada por defecto.
 
 - Las texturas no vienen con el plugin: se descargan de un repositorio aparte.
-- Marcar la casilla **no descarga nada**. El gestor consulta qué hay publicado y muestra cuántas
-  texturas y cuántos megabytes faltan.
-- La descarga ocurre cuando pulsas **Regenerar traducción**: primero baja lo que falta o ha
-  cambiado y después genera el mod. Lo ya descargado no se vuelve a bajar.
+- Al marcar la casilla, el gestor consulta qué hay publicado y muestra cuántas texturas y cuántos
+  megabytes faltan.
+- Con **Mantener la traducción instalada y actualizada automáticamente** activado, el gestor
+  descarga por su cuenta, en segundo plano, las texturas nuevas o modificadas, tanto al marcar la
+  casilla como cuando se publican texturas nuevas. No regenera en ese momento ni pide reiniciar:
+  el mod se regenera solo en el siguiente arranque del juego, antes de que continúe. Si las quieres
+  ya, pulsa **Regenerar traducción**.
+- Con esa opción desactivada, la descarga ocurre cuando pulsas **Regenerar traducción**.
+- Siempre baja primero lo que falta o ha cambiado y después genera el mod. Lo ya descargado no se
+  vuelve a bajar.
 - Si la descarga se corta, el gestor regenera con las texturas que tenga y lo avisa. La siguiente
   regeneración retoma donde se quedó.
 - **Vaciar caché de texturas** borra lo descargado y desmarca la opción. Solo aparece cuando hay
@@ -143,9 +149,9 @@ cambiado nada, no hace ningún trabajo.
 Con la opción desactivada, el gestor avisa de que hay una actualización pendiente y espera a que
 pulses **Regenerar traducción**.
 
-Las texturas nunca provocan una regeneración automática: ni marcar su casilla ni que se publiquen
-texturas nuevas. Si el mod se regenera por otro motivo y la opción está marcada, la descarga
-pendiente se hace entonces.
+Las texturas siguen la misma opción: si **Incluir texturas traducidas** está marcada y hay texturas
+nuevas o modificadas publicadas, el gestor las descarga con el juego ya en marcha y regenera el mod
+en el siguiente arranque. Desmarcar la casilla no regenera nada por sí solo.
 
 Las traducciones nuevas llegan con las actualizaciones del plugin, que instala Dalamud como las de
 cualquier otro.
@@ -153,8 +159,9 @@ cualquier otro.
 ### Aviso de versión nueva
 
 Al arrancar, el gestor consulta el repositorio del plugin en GitHub. Si hay una versión más reciente
-que la instalada, muestra una notificación y, mientras no actualices, un aviso en la parte superior
-de la ventana con el botón **Actualizar plugin**, que abre las actualizaciones de `/xlplugins`.
+que la instalada, muestra una notificación que no desaparece hasta que la pulses o la cierres y,
+mientras no actualices, un aviso en la parte superior de la ventana con el botón **Actualizar
+plugin**. Tanto la notificación como el botón abren las actualizaciones de `/xlplugins`.
 
 El gestor no se actualiza solo: sigue funcionando con la versión que tengas, pero con sus
 traducciones antiguas. Si la consulta falla (sin conexión, por ejemplo) no muestra nada. Las

@@ -25,7 +25,8 @@ public static class RegenerationPlanner
         BuildFingerprint desired,
         BuildFingerprint? previous,
         bool autoRegenerationEnabled,
-        bool installationMissing)
+        bool installationMissing,
+        bool texturesReady = false)
     {
         if (previous is null)
         {
@@ -48,16 +49,20 @@ public static class RegenerationPlanner
                 "La traducción instalada coincide con el juego, el corpus y el plugin actuales.");
         }
 
-        // Textures alone never start a build: downloading them waits for the user to regenerate.
-        if (desired.DiffersOnlyInTexturesFrom(previous))
+        // Textures alone start a build only when they are ready: already in the cache when the
+        // plugin loaded. Ones found or fetched later wait for the next load or for the user, so a
+        // running game is never rebuilt, and asked to restart, behind the user's back.
+        if (desired.DiffersOnlyInTexturesFrom(previous) && !(autoRegenerationEnabled && texturesReady))
         {
             return new RegenerationDecision(RegenerationDecisionKind.TexturesPending,
-                "Las texturas incluidas han cambiado; regenera la traducción para aplicarlas.");
+                autoRegenerationEnabled && desired.TextureSetId.Length > 0
+                    ? "Hay texturas nuevas; se aplicarán en el próximo arranque del juego. Regenera la traducción para aplicarlas ya."
+                    : "Las texturas incluidas han cambiado; regenera la traducción para aplicarlas.");
         }
 
         return autoRegenerationEnabled
             ? new RegenerationDecision(RegenerationDecisionKind.RegenerationRequired,
-                "El juego, el corpus o el plugin han cambiado; se regenerará la traducción.")
+                "El juego, el corpus, el plugin o las texturas han cambiado; se regenerará la traducción.")
             : new RegenerationDecision(RegenerationDecisionKind.AutoRegenerationDisabled,
                 "Hay una actualización disponible, pero la regeneración automática está desactivada.");
     }

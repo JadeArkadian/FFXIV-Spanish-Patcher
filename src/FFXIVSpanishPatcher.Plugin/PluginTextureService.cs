@@ -52,9 +52,10 @@ public static class TextureSetPlan
 }
 
 /// <summary>
-/// The plugin's texture cache and what is known about the published repository. Ticking the option
-/// downloads nothing: <see cref="StartCheck"/> only reads the manifest, beside the load, and the
-/// files arrive in <see cref="DownloadAsync"/>, which a regeneration awaits as its first step.
+/// The plugin's texture cache and what is known about the published repository.
+/// <see cref="StartCheck"/> only reads the manifest, beside the load; the files arrive in
+/// <see cref="DownloadAsync"/>, which a regeneration awaits as its first step and the session also
+/// runs in the background when newer textures are published.
 /// </summary>
 public sealed class PluginTextureService(string cacheDirectory, HttpClient http, Uri baseAddress, Func<int, TimeSpan>? retryDelay = null)
     : IDisposable
@@ -220,7 +221,7 @@ public sealed class PluginTextureService(string cacheDirectory, HttpClient http,
             var pending = cache.Diff(manifest);
             _status = new TextureStatus(
                 TextureStatusKind.UpdateAvailable,
-                $"Descarga pendiente: {pending.ToDownload.Count:N0} texturas ({Megabytes(pending.DownloadBytes)}). Pulsa «Regenerar traducción» para descargarlas e incluirlas.");
+                $"Descarga pendiente: {pending.ToDownload.Count:N0} texturas ({Megabytes(pending.DownloadBytes)}). Se incluyen al regenerar la traducción.");
             Interlocked.Exchange(ref _changed, 1);
         }
         catch (OperationCanceledException)

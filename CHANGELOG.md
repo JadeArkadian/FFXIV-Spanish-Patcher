@@ -2,6 +2,36 @@
 
 Resumen de todos los cambios relevantes del proyecto.
 
+## v0.7.1
+
+### Texturas traducidas
+
+- **33 rótulos de zona nuevos**: las ciudades-estado, el Bosque Negro, La Noscea y el resto de
+  zonas principales.
+- Primeros **21 títulos de jefe** (el epíteto y el nombre que aparecen al empezar el combate).
+- Ya hay **395/3.169 rótulos traducidos (12,5 %)**; unos 4 MB de descarga incremental.
+
+### Plugin de Dalamud
+
+- Con la actualización automática y las texturas activadas, las texturas nuevas se descargan en
+  segundo plano sin regenerar ni interrumpir la partida; se aplican al iniciar el juego de nuevo.
+- Las notificaciones del plugin ya no desaparecen solas: se quedan hasta que las pulses o las
+  cierres.
+- El aviso de versión nueva del plugin lleva directamente a sus actualizaciones en `/xlplugins`.
+
+### Correcciones
+
+- **587 textos** que seguían en inglés aunque su traducción ya existía aparecen ahora en
+  castellano, sobre todo descripciones de objetos (como los materiales de grado 4 de los
+  constructores celestes) y de compañeros (gracias a Yokimitsuro por la contribución).
+
+### Traducción
+
+- Dawntrail avanza del 14,2 % al **70,7 %**: **30.221/42.757 líneas traducidas** (+24.141), con
+  buena parte de la historia principal, misiones de rol y de los nuevos jobs, oficios y misiones
+  secundarias de zona.
+- Avance global: **733.760/749.998 líneas (97,8 %)** y **6.882/7.024 hojas OK (98,0 %)**.
+
 ## v0.7.0
 
 ### Descarga más ligera

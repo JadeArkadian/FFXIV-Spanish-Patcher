@@ -105,8 +105,9 @@ La procedencia historica vive en `vendor/VENDORED.md`.
 8. Tests de integracion = EXD sintetico generado en codigo. Nunca depender del juego instalado en CI.
 9. Texturas = opcionales, apagadas por defecto y nunca embebidas. Se descargan por raw desde la
    rama `main` de `FFXIV-Spanish-Textures` a una cache local; solo lo que falta o ha cambiado.
-   Marcar la casilla no descarga: se descarga al generar (patcher) o regenerar (plugin). Una textura
-   cuya original cambio con un parche se omite con aviso.
+   Marcar la casilla no descarga en el patcher: se descarga al generar. En el plugin se descarga al
+   regenerar y, con la automatica activada, tambien en segundo plano sin regenerar. Una textura cuya
+   original cambio con un parche se omite con aviso.
 10. Legal/docs = mantener claro que el proyecto no esta afiliado a Square Enix y que las contribuciones
    de traduccion tienen terminos propios (`CONTRIBUTING.md`).
 
@@ -316,8 +317,9 @@ Reglas que no cambian:
 - Sin dependencia binaria de `Penumbra.Api`: contratos IPC v5 por nombre, degradables.
 - Instalacion transaccional: no llama a `DeleteMod` y conserva/restaura la version previa ante fallos.
 - Administra unicamente Base/Default; no toca colecciones individuales.
-- Un cambio solo de texturas nunca arranca una regeneracion automatica (`TexturesPending`): la
-  descarga espera a que el usuario regenere.
+- Un cambio solo de texturas nunca regenera con el juego en marcha (`TexturesPending`). Con la
+  automatica activada, las texturas nuevas se descargan en segundo plano y la siguiente carga del
+  plugin regenera con ellas desde la cache; la carga temprana nunca toca la red.
 - Desinstalar o descargar el plugin nunca borra el mod de Penumbra.
 - Cada etapa requiere tests, smoke humano y nueva aprobacion antes de su commit.
 - `docs/PLUGIN.md` describe el comportamiento visible: actualizarlo cuando cambie.
