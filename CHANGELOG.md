@@ -2,6 +2,30 @@
 
 Resumen de todos los cambios relevantes del proyecto.
 
+## v0.7.2
+
+### Texturas traducidas
+
+- **292 rótulos dorados de sistema nuevos**: los avisos de una línea de misiones, duties, FATE,
+  vivienda, compañía libre y JcJ, y los que anuncian contenido accesible, desbloqueado o
+  completado.
+- **22 títulos de jefe más**; ya van 43.
+- Ya hay **709/3.169 rótulos traducidos (22,4 %)**.
+
+### Correcciones
+
+- Repaso de las misiones de Dawntrail: más diálogos se adaptan al género de tu personaje, los
+  objetivos de misión repetidos usan siempre el mismo texto y varios nombres propios quedan igual
+  que en el resto del juego.
+
+### Traducción
+
+- **Todas las misiones de Dawntrail están traducidas**, con la historia principal completa. Con
+  esto, el guion de misiones de todo el juego queda al 100 % (264.529 líneas).
+- Dawntrail avanza del 70,7 % al **85,4 %**: **36.508/42.755 líneas traducidas** (+6.287). Quedan
+  sus cinemáticas y parte de los diálogos de PNJ.
+- Avance global: **740.047/749.996 líneas (98,7 %)** y **6.958/7.024 hojas OK (99,1 %)**.
+
 ## v0.7.1
 
 ### Texturas traducidas
