@@ -63,9 +63,9 @@ traducibles exactas.
 
 | Métrica | Valor | Avance |
 | --- | ---: | --- |
-| Avance total por líneas | 733.760/749.998 (97,8%) | ![97,8%](https://geps.dev/progress/97.8?barColor=7ee787) |
-| Hojas OK | 6.882/7.024 (98,0%) | ![98,0%](https://geps.dev/progress/98?barColor=7ee787) |
-| Rótulos traducidos (texturas) | 395/3.169 (12,5%) | ![12,5%](https://geps.dev/progress/12.5?barColor=da3633) |
+| Avance total por líneas | 740.047/749.996 (98,7%) | ![98,7%](https://geps.dev/progress/98.7?barColor=7ee787) |
+| Hojas OK | 6.958/7.024 (99,1%) | ![99,1%](https://geps.dev/progress/99.1?barColor=7ee787) |
+| Rótulos traducidos (texturas) | 709/3.169 (22,4%) | ![22,4%](https://geps.dev/progress/22.4?barColor=da3633) |
 
 El desglose por expansión agrupa misiones, cinemáticas y conversaciones con NPC. La interfaz, los
 objetos, el combate, los sistemas y el contenido narrativo que abarca varias expansiones se reúnen
@@ -78,7 +78,7 @@ en **Elementos comunes**, sin contarlos de nuevo en cada expansión.
 | <img src="docs/assets/stb-icon.png" alt="Stormblood" width="40"> | **Stormblood** | 31.661/31.661 (100,0%) | ![100,0%](https://geps.dev/progress/100?barColor=2ea043) |
 | <img src="docs/assets/shb-icon.png" alt="Shadowbringers" width="40"> | **Shadowbringers** | 44.094/44.094 (100,0%) | ![100,0%](https://geps.dev/progress/100?barColor=2ea043) |
 | <img src="docs/assets/ew-icon.png" alt="Endwalker" width="40"> | **Endwalker** | 47.184/47.184 (100,0%) | ![100,0%](https://geps.dev/progress/100?barColor=2ea043) |
-| <img src="docs/assets/dt-icon.png" alt="Dawntrail" width="40"> | **Dawntrail** | 30.221/42.757 (70,7%) | ![70,7%](https://geps.dev/progress/70.7?barColor=f1c232) |
+| <img src="docs/assets/dt-icon.png" alt="Dawntrail" width="40"> | **Dawntrail** | 36.508/42.755 (85,4%) | ![85,4%](https://geps.dev/progress/85.4?barColor=7ee787) |
 | <img src="docs/assets/ec-icon.png" alt="Evercold" width="40"> | **Evercold** | — (progreso desconocido) | ![0,0%](https://geps.dev/progress/0?barColor=da3633) |
 | — | **Elementos comunes** | 516.435/520.137 (99,3%) | ![99,3%](https://geps.dev/progress/99.3?barColor=7ee787) |
 
