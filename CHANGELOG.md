@@ -30,6 +30,13 @@ Resumen de todos los cambios relevantes del proyecto.
   tienen texto traducible. El total baja en 3.890 líneas que no se traducen: los nombres aleatorios
   del creador de personajes y acotaciones de voz que el juego no muestra.
 
+### Herramientas
+
+- El exportador de texturas (`texture-builder export`) va más rápido: cada bloque de 4×4 píxeles
+  que se repite en una textura se codifica una sola vez. Las texturas publicadas salen idénticas.
+- El exportador muestra en consola el avance (`[n/total] ruta`) de cada textura que tiene que
+  codificar.
+
 ## v0.7.2
 
 ### Texturas traducidas
