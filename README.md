@@ -54,18 +54,29 @@ el mismo mod.
 
 ## Avance del proyecto
 
-La traducción todavía está en progreso. Gran parte de la interfaz, nombres de personajes, NPC,
-monstruos, objetos y textos del sistema ya está traducida, pero parte del guion, conversaciones y
-prosa narrativa puede seguir en inglés.
+Todas las líneas de texto del seguimiento ya están traducidas: interfaz, objetos, sistemas, misiones,
+cinemáticas y conversaciones con NPC, de *A Realm Reborn* a *Dawntrail*. Siguen en progreso los
+rótulos, que son imágenes con el texto dibujado, y la revisión de lo ya traducido.
 
 Datos del seguimiento EXD actual. El porcentaje principal mide líneas traducidas reales sobre líneas
 traducibles exactas.
 
 | Métrica | Valor | Avance |
 | --- | ---: | --- |
-| Avance total por líneas | 740.047/749.996 (98,7%) | ![98,7%](https://geps.dev/progress/98.7?barColor=7ee787) |
-| Hojas OK | 6.958/7.024 (99,1%) | ![99,1%](https://geps.dev/progress/99.1?barColor=7ee787) |
-| Rótulos traducidos (texturas) | 709/3.169 (22,4%) | ![22,4%](https://geps.dev/progress/22.4?barColor=da3633) |
+| Avance total por líneas | 746.106/746.106 (100,0%) | ![100,0%](https://geps.dev/progress/100?barColor=2ea043) |
+| Hojas OK | 7.021/7.023 (100,0%) | ![100,0%](https://geps.dev/progress/100?barColor=2ea043) |
+| Rótulos traducidos (texturas) | 993/3.169 (31,3%) | ![31,3%](https://geps.dev/progress/31.3?barColor=f0883e) |
+
+Las dos hojas que no cuentan como OK no tienen ninguna línea traducible.
+
+Los rótulos son opcionales y vienen desactivados: se activan con **Incluir texturas traducidas** en
+el patcher o con la tarjeta **Descarga de texturas** en el plugin. La v0.7.3 añade 284:
+
+- más avisos de contenido accesible, desbloqueado o completado: leves, corrientes aethéreas,
+  incursiones, Frontline y entregas personalizadas;
+- subidas de nivel y de rango, grandes compañías y reputación y misiones de las tribus aliadas;
+- pasos de las armas reliquia, minijuegos, puzles y JcJ;
+- los versos rojos de las expansiones.
 
 El desglose por expansión agrupa misiones, cinemáticas y conversaciones con NPC. La interfaz, los
 objetos, el combate, los sistemas y el contenido narrativo que abarca varias expansiones se reúnen
@@ -78,9 +89,9 @@ en **Elementos comunes**, sin contarlos de nuevo en cada expansión.
 | <img src="docs/assets/stb-icon.png" alt="Stormblood" width="40"> | **Stormblood** | 31.661/31.661 (100,0%) | ![100,0%](https://geps.dev/progress/100?barColor=2ea043) |
 | <img src="docs/assets/shb-icon.png" alt="Shadowbringers" width="40"> | **Shadowbringers** | 44.094/44.094 (100,0%) | ![100,0%](https://geps.dev/progress/100?barColor=2ea043) |
 | <img src="docs/assets/ew-icon.png" alt="Endwalker" width="40"> | **Endwalker** | 47.184/47.184 (100,0%) | ![100,0%](https://geps.dev/progress/100?barColor=2ea043) |
-| <img src="docs/assets/dt-icon.png" alt="Dawntrail" width="40"> | **Dawntrail** | 36.508/42.755 (85,4%) | ![85,4%](https://geps.dev/progress/85.4?barColor=7ee787) |
+| <img src="docs/assets/dt-icon.png" alt="Dawntrail" width="40"> | **Dawntrail** | 42.567/42.567 (100,0%) | ![100,0%](https://geps.dev/progress/100?barColor=2ea043) |
 | <img src="docs/assets/ec-icon.png" alt="Evercold" width="40"> | **Evercold** | — (progreso desconocido) | ![0,0%](https://geps.dev/progress/0?barColor=da3633) |
-| — | **Elementos comunes** | 516.435/520.137 (99,3%) | ![99,3%](https://geps.dev/progress/99.3?barColor=7ee787) |
+| — | **Elementos comunes** | 516.435/516.435 (100,0%) | ![100,0%](https://geps.dev/progress/100?barColor=2ea043) |
 
 Evercold todavía no se ha publicado. Se muestra al 0 % hasta que exista contenido con el que medir
 su progreso real.
@@ -213,8 +224,8 @@ La aplicación permite activar o desactivar bloques de traducción:
 - Registro de combate y mensajes del sistema.
 - Interfaz.
 
-Algunos textos pueden seguir en inglés aunque la categoría esté marcada. Eso suele significar que esa
-parte aún no está traducida o que el juego cambió el dato en un parche reciente.
+Algunos textos pueden seguir en inglés aunque la categoría esté marcada. Eso suele significar que es
+un rótulo aún sin traducir o que el juego cambió el dato en un parche reciente.
 
 ## Avisar de errores
 

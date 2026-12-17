@@ -2,6 +2,34 @@
 
 Resumen de todos los cambios relevantes del proyecto.
 
+## v0.7.3
+
+### Texturas traducidas
+
+- **284 rótulos de sistema nuevos**:
+  - más avisos de contenido accesible, desbloqueado o completado: leves, corrientes aethéreas,
+    incursiones, Frontline y entregas personalizadas;
+  - subidas de nivel y de rango, grandes compañías y reputación y misiones de las tribus aliadas;
+  - pasos de las armas reliquia, minijuegos, puzles y JcJ;
+  - los versos rojos de las expansiones.
+- **79 rótulos dorados rehechos**: relieve, brillos y sombras más fieles a los originales.
+- Ya hay **993/3.169 rótulos traducidos (31,3 %)**; unos 70 MB de descarga incremental.
+
+### Correcciones
+
+- La descarga de texturas vuelve a funcionar: la lista publicada con la v0.7.2 estaba dañada y ni el
+  patcher ni el plugin podían leerla.
+- «Reina de la Razón» se escribe ya igual en todo el juego; varias misiones de Dawntrail y las notas
+  de la historia decían «Reina de Razón».
+
+### Traducción
+
+- **Dawntrail está completo**: pasa del 85,4 % al **100 %** con **42.567/42.567 líneas traducidas**
+  (+6.059). Se suman todas sus cinemáticas y los diálogos de PNJ que faltaban.
+- Avance global: **746.106/746.106 líneas (100 %)** y **7.021/7.023 hojas OK**; las dos restantes no
+  tienen texto traducible. El total baja en 3.890 líneas que no se traducen: los nombres aleatorios
+  del creador de personajes y acotaciones de voz que el juego no muestra.
+
 ## v0.7.2
 
 ### Texturas traducidas
