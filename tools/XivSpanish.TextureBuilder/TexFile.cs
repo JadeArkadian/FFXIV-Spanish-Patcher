@@ -76,9 +76,10 @@ public static class TexFile
         {
             CopyBlock(bgra, width, b % blocksWide, b / blocksWide, block, 16);
             var words = MemoryMarshal.Cast<byte, UInt128>(block);
-            if (!firstSeen.TryGetValue((words[0], words[1], words[2], words[3]), out var slot))
+            var key = (words[0], words[1], words[2], words[3]);
+            if (!firstSeen.TryGetValue(key, out var slot))
             {
-                firstSeen[(words[0], words[1], words[2], words[3])] = slot = unique.Count;
+                firstSeen[key] = slot = unique.Count;
                 unique.Add(b);
             }
 
