@@ -21,5 +21,6 @@
     <ProjectReference Include="..\..\vendor\XivSpanish.GameData\XivSpanish.GameData.csproj" />
     <ProjectReference Include="..\..\vendor\XivSpanish.Packaging\XivSpanish.Packaging.csproj" />
     <ProjectReference Include="..\..\tools\XivSpanish.TextureBuilder\XivSpanish.TextureBuilder.csproj" />
+    <ProjectReference Include="..\..\tools\XivSpanish.BlobBuilder\XivSpanish.BlobBuilder.csproj" />
   </ItemGroup>
 </Project>
