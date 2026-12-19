@@ -153,6 +153,29 @@ public class TextureBuilderTests
     }
 
     [Fact]
+    public void EncodeUniqueBlocks_MatchesThePlainEncodingByteForByte()
+    {
+        // 300 blocks wide forces a second row in the compact picture; repeats and noise both appear.
+        const int width = 300 * 4, height = 3 * 4;
+        var random = new Random(7);
+        var noise = new byte[width * height * 4];
+        random.NextBytes(noise);
+        var bgra = new byte[noise.Length];
+        for (var y = 0; y < height; y++)
+        {
+            for (var x = 0; x < width; x++)
+            {
+                var i = ((y * width) + x) * 4;
+                // Every third column of blocks repeats the same noisy block; the rest are their own.
+                var source = x / 4 % 3 == 0 ? ((y % 4 * width) + (x % 4)) * 4 : i;
+                noise.AsSpan(source, 4).CopyTo(bgra.AsSpan(i));
+            }
+        }
+
+        Assert.Equal(TexFile.Encode(bgra, width, height), TexFile.EncodeUniqueBlocks(bgra, width, height));
+    }
+
+    [Fact]
     public void Build_RejectsASourceOfTheWrongSize()
     {
         var error = Assert.Throws<InvalidDataException>(() =>

@@ -51,7 +51,7 @@ if (GameLocator.ResolveSqpackPath(gamePath) is not { } sqpack)
 Console.Error.WriteLine($"{Path.GetFullPath(sources)} -> {Path.GetFullPath(outDir)} (game: {sqpack})");
 var game = new Lumina.GameData(sqpack, new Lumina.LuminaOptions { PanicOnSheetChecksumMismatch = false });
 var summary = TextureExporter.Run(
-    sources, outDir, path => game.FileExists(path) ? game.GetFile<FileResource>(path)!.Data : null, Console.Error.WriteLine);
+    sources, outDir, path => game.FileExists(path) ? game.GetFile<FileResource>(path)!.Data : null, Console.Error.WriteLine, Console.Error.WriteLine);
 Console.WriteLine($"{summary.Exported} exported, {summary.Unchanged} unchanged, {summary.Removed} removed, {summary.Failed} skipped");
 return summary.Failed == 0 ? 0 : 1;
 

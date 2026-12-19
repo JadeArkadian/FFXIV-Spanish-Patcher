@@ -16,7 +16,9 @@ public static class TextureExporter
     /// <param name="outDir">Distribution directory: <c>manifest.json</c> and <c>tex/</c>.</param>
     /// <param name="readGameFile">Returns the vanilla file at a game path, or null if the game has none.</param>
     /// <param name="log">Receives one line per skipped source.</param>
-    public static ExportSummary Run(string sources, string outDir, Func<string, byte[]?> readGameFile, Action<string> log)
+    /// <param name="progress">Receives one line per source that has to be encoded, with its position among all sources.</param>
+    public static ExportSummary Run(
+        string sources, string outDir, Func<string, byte[]?> readGameFile, Action<string> log, Action<string>? progress = null)
     {
         var manifestPath = Path.Combine(outDir, "manifest.json");
         var previous = File.Exists(manifestPath) ? TextureManifest.Parse(File.ReadAllText(manifestPath)) : TextureManifest.Empty;
@@ -30,8 +32,10 @@ public static class TextureExporter
         var current = new Dictionary<string, TextureManifestEntry>(StringComparer.Ordinal);
         int exported = 0, unchanged = 0, failed = 0;
 
-        foreach (var psd in Directory.EnumerateFiles(sources, "*.psd", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
+        var psds = Directory.EnumerateFiles(sources, "*.psd", SearchOption.AllDirectories).Order(StringComparer.Ordinal).ToList();
+        for (var n = 0; n < psds.Count; n++)
         {
+            var psd = psds[n];
             var gameFile = Path.ChangeExtension(Path.GetRelativePath(sources, psd), ".tex").Replace('\\', '/');
             // The low-resolution twin of an _hr1 texture is the same picture at half size, unless
             // someone drew it by hand: a .psd of its own next to this one wins.
@@ -45,6 +49,7 @@ public static class TextureExporter
                 var vanilla = targets.Select(path => readGameFile(path) ?? throw new InvalidDataException($"{path}: no such texture in the game.")).ToArray();
 
                 PsdImage? image = null;
+                var announced = false;
                 for (var i = 0; i < targets.Length; i++)
                 {
                     var vanillaHash = Hash(vanilla[i]);
@@ -57,6 +62,12 @@ public static class TextureExporter
                         current[targets[i]] = entry;
                         unchanged++;
                         continue;
+                    }
+
+                    if (!announced)
+                    {
+                        progress?.Invoke($"[{n + 1}/{psds.Count}] {gameFile}");
+                        announced = true;
                     }
 
                     // Same picture, other dictionary: repack what is published instead of encoding it again.
