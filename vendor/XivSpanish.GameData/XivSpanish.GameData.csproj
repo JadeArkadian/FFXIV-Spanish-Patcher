@@ -5,8 +5,12 @@
     <AssemblyName>XivSpanish.GameData</AssemblyName>
   </PropertyGroup>
 
+  <!-- Lumina follows Dalamud, not NuGet. The plugin ships without Lumina.dll and runs against the
+       copy Dalamud loads, so compiling against a newer one lets an API that Dalamud lacks reach the
+       game, where it fails with MissingMethodException. Keep these at most at the versions bundled
+       with the Dalamud pinned in .github/scripts/ci/setup-dalamud.sh; PluginPackageTests enforces it. -->
   <ItemGroup>
-    <PackageReference Include="Lumina" Version="8.0.1" />
+    <PackageReference Include="Lumina" Version="7.7.0" />
     <PackageReference Include="Lumina.Excel" Version="7.5.0" />
   </ItemGroup>
 

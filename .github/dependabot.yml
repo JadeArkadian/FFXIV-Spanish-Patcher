@@ -15,6 +15,12 @@ updates:
       day: "monday"
       time: "09:00"
       timezone: "Europe/Madrid"
+    # Lumina sigue a Dalamud, no a NuGet: el plugin se ejecuta contra la copia que
+    # carga Dalamud, así que compilar contra una más nueva rompe en el juego. Se
+    # suben a mano junto con el Dalamud fijado en .github/scripts/ci/setup-dalamud.sh.
+    ignore:
+      - dependency-name: "Lumina"
+      - dependency-name: "Lumina.Excel"
     # Estos paquetes comparten compatibilidad de runtime. Las actualizaciones
     # mayores quedan aisladas para revisión; las rutinarias llegan juntas.
     groups:

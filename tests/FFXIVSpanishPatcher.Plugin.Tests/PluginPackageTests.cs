@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO.Compression;
 using System.Reflection;
 using System.Text.Json;
@@ -77,6 +78,46 @@ public sealed class PluginPackageTests
         Assert.Equal(assembly.GetName().Version!.ToString(), manifestVersion);
         Assert.Equal(PackageMetadataFactory.PackageVersionFromAssembly(assembly) + ".0", manifestVersion);
     }
+
+    // The ZIP leaves Lumina out on purpose: in the game the plugin runs against the copy Dalamud
+    // loads. A newer package here still compiles and passes every other test, then fails in the
+    // game with MissingMethodException the first time it touches an API Dalamud's copy lacks.
+    [Theory]
+    [InlineData("Lumina")]
+    [InlineData("Lumina.Excel")]
+    public void ReleasePackage_CompilesAgainstNoNewerLuminaThanDalamudLoads(string library)
+    {
+        using var archive = ZipFile.OpenRead(ReleasePackagePath());
+        using var dependencies = JsonDocument.Parse(
+            archive.GetEntry("FFXIVSpanishTranslationManager.deps.json")!.Open());
+        var prefix = library + "/";
+        var compiled = dependencies.RootElement.GetProperty("libraries").EnumerateObject()
+            .Select(property => property.Name)
+            .Single(name => name.StartsWith(prefix, StringComparison.Ordinal));
+        var compiledVersion = ComparableVersion(compiled[prefix.Length..]);
+
+        var dalamudCopy = Path.Combine(DalamudLibPath(), library + ".dll");
+        Assert.True(File.Exists(dalamudCopy), $"Dalamud no trae {library}.dll: {dalamudCopy}");
+        var dalamudVersion = ComparableVersion(FileVersionInfo.GetVersionInfo(dalamudCopy).ProductVersion!);
+
+        Assert.True(
+            compiledVersion <= dalamudVersion,
+            $"El plugin compila contra {library} {compiledVersion}, pero Dalamud carga la {dalamudVersion}. " +
+            "Baja la versión en vendor/XivSpanish.GameData/XivSpanish.GameData.csproj.");
+    }
+
+    // "7.7.0+b92c0cbd" or "7.7.0-beta" compare by what precedes the suffix, on three parts so
+    // that "7.7.0" and "7.7.0.0" are the same version.
+    private static Version ComparableVersion(string text)
+    {
+        var version = Version.Parse(text.Split('+', '-')[0]);
+        return new Version(version.Major, version.Minor, Math.Max(version.Build, 0));
+    }
+
+    private static string DalamudLibPath() => typeof(PluginPackageTests).Assembly
+        .GetCustomAttributes<AssemblyMetadataAttribute>()
+        .Single(attribute => attribute.Key == "DalamudLibPath")
+        .Value!;
 
     [Fact]
     public void ReleasePackage_ShipsASquareIconDalamudAccepts()
