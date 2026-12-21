@@ -9,31 +9,29 @@ public sealed record CategoryInfo(string Domain, string Label, string Tooltip);
 
 /// <summary>
 /// The UI catalog enriches the package catalog with longer tooltips. Every emitted option is visible
-/// here, so defaults in the patcher and checkboxes in Penumbra always refer to the same ten domains.
+/// here, so defaults in the patcher and checkboxes in Penumbra always refer to the same nine domains.
 /// </summary>
 public static class CategoryCatalog
 {
     public static IReadOnlyList<CategoryInfo> All { get; } =
     [
         new(TranslationCategoryCatalog.All[0].Domain, TranslationCategoryCatalog.All[0].DisplayName,
-            "Texto de misiones: títulos, objetivos y diálogos de quest/NPC, FATEs y misiones de localización (Quest, DefaultTalk, CustomTalk, NpcYell, Journal*, ContentFinderCondition, Fate, Leve)."),
+            "Texto de misiones: títulos, objetivos y diálogos de quest/NPC, cinemáticas, FATEs y misiones de localización (Quest, DefaultTalk, CustomTalk, NpcYell, Journal*, CutsceneName, Fate, Leve)."),
         new(TranslationCategoryCatalog.All[1].Domain, TranslationCategoryCatalog.All[1].DisplayName,
-            "Nombres propios y términos del mundo: NPC, criaturas, lugares, títulos, clima, razas y emotes (ENpcResident, BNpcName, PlaceName, EObjName, Title, Weather…)."),
+            "Lugares y contenido: zonas, lugares, mazmorras, combates, ruletas, clima y facciones (PlaceName, Aetheryte, ContentFinderCondition, ContentRoulette, Weather…)."),
         new(TranslationCategoryCatalog.All[2].Domain, TranslationCategoryCatalog.All[2].DisplayName,
-            "Nombres de clases y jobs y sus categorías (ClassJob, ClassJobCategory). Desmárcala para dejar los nombres de clase/job en inglés."),
+            "Nombres de personajes, enemigos y objetos del mundo (ENpcResident, BNpcName, EObjName, MonsterNote…)."),
         new(TranslationCategoryCatalog.All[3].Domain, TranslationCategoryCatalog.All[3].DisplayName,
-            "Nombres y descripciones de objetos del inventario, incl. categorías de UI, pesca/recolección y mazmorras profundas (Item, ItemUICategory, FishParameter, DeepDungeonItem…)."),
+            "Nombres de clases y jobs y sus categorías (ClassJob, ClassJobCategory). Desmárcala para dejar los nombres de clase/job en inglés."),
         new(TranslationCategoryCatalog.All[4].Domain, TranslationCategoryCatalog.All[4].DisplayName,
-            "Objetos clave y de misión con su texto de ayuda, distintos del inventario normal (EventItem, EventItemHelp)."),
+            "Acciones de combate y artesanía, rasgos, estados y mascotas (Action, ActionTransient, Trait, Status, CraftAction, Pet…)."),
         new(TranslationCategoryCatalog.All[5].Domain, TranslationCategoryCatalog.All[5].DisplayName,
-            "Monturas, acompañantes, mascotas, adornos, rollos de Orchestrion y cartas de Triple Triad (Mount, Companion, Pet, Ornament, Orchestrion, TripleTriadCard…)."),
+            "Objetos del inventario y objetos clave, con sus descripciones, incl. categorías de UI, pesca/recolección y mazmorras profundas (Item, EventItem, ItemUICategory, FishParameter…)."),
         new(TranslationCategoryCatalog.All[6].Domain, TranslationCategoryCatalog.All[6].DisplayName,
-            "Acciones de combate y artesanía, rasgos y estados (Action, ActionTransient, Trait, Status, CraftAction…)."),
+            "Monturas, acompañantes, adornos, rollos de Orchestrion y cartas de Triple Triad (Mount, Companion, Ornament, Orchestrion, TripleTriadCard…)."),
         new(TranslationCategoryCatalog.All[7].Domain, TranslationCategoryCatalog.All[7].DisplayName,
             "Nombres y descripciones de logros y sus categorías (Achievement, AchievementCategory)."),
         new(TranslationCategoryCatalog.All[8].Domain, TranslationCategoryCatalog.All[8].DisplayName,
-            "Mensajes del registro/log de combate y del sistema, y sus filtros (LogMessage, LogFilter, LogKind)."),
-        new(TranslationCategoryCatalog.All[9].Domain, TranslationCategoryCatalog.All[9].DisplayName,
-            "Texto de la interfaz: menús, comandos, ayuda/tutoriales y mensajes del sistema (Addon, Lobby, TextCommand, HowTo, Error…)."),
+            "Texto de la interfaz: menús, comandos, registro, títulos, razas, emotes, ayuda/tutoriales y mensajes del sistema (Addon, Lobby, TextCommand, LogMessage, Title, Emote, HowTo…)."),
     ];
 }

@@ -14,20 +14,20 @@ public sealed class TranslationCategoriesTests
     [InlineData("Item", "items")]
     [InlineData("Action", "acciones")]
     [InlineData("Quest", "misiones")]
-    [InlineData("PlaceName", "nombres")]
+    [InlineData("PlaceName", "lugares")]
     // New individual domains for the post-Sprint-2 sheets.
     [InlineData("Achievement", "logros")]
-    [InlineData("LogMessage", "registro")]
-    [InlineData("EventItem", "eventos")]
-    [InlineData("Orchestrion", "coleccionables")]
-    [InlineData("TripleTriadCard", "coleccionables")]
+    [InlineData("LogMessage", "interfaz")]
+    [InlineData("EventItem", "items")]
+    [InlineData("Orchestrion", "monturas")]
+    [InlineData("TripleTriadCard", "monturas")]
     // Class/job names get their own toggle so users can keep them in English.
     [InlineData("ClassJob", "clases")]
     [InlineData("ClassJobCategory", "clases")]
     // Long-tail sheets folded into the broader existing buckets.
     [InlineData("FishParameter", "items")]
     [InlineData("ActionTransient", "acciones")]
-    [InlineData("Title", "nombres")]
+    [InlineData("Title", "interfaz")]
     [InlineData("NpcYell", "misiones")]
     [InlineData("JournalGenre", "misiones")]
     [InlineData("InstanceContentTextData", "misiones")]
@@ -135,19 +135,19 @@ public sealed class TranslationCategoriesTests
     [InlineData("Treasure", "items")]
     [InlineData("Warp", "items")]
     [InlineData("YKW", "items")]
-    [InlineData("BeastReputationRank", "nombres")]
-    [InlineData("DawnMemberUIParam", "nombres")]
+    [InlineData("BeastReputationRank", "lugares")]
+    [InlineData("DawnMemberUIParam", "pnj")]
     [InlineData("AchievementKind", "logros")]
     [InlineData("ContentsNote", "logros")]
     [InlineData("ContentsNoteCategory", "logros")]
     [InlineData("Description", "logros")]
     [InlineData("DescriptionStandAloneTransient", "logros")]
     [InlineData("VVDVoteRouteLabel", "logros")]
-    [InlineData("EventAction", "eventos")]
-    [InlineData("EventItemCategory", "eventos")]
-    [InlineData("MountTransient", "coleccionables")]
-    [InlineData("CompanionTransient", "coleccionables")]
-    [InlineData("OrchestrionCategory", "coleccionables")]
+    [InlineData("EventAction", "items")]
+    [InlineData("EventItemCategory", "items")]
+    [InlineData("MountTransient", "monturas")]
+    [InlineData("CompanionTransient", "monturas")]
+    [InlineData("OrchestrionCategory", "monturas")]
     public void DomainOf_MapsCuratedSheets(string sheet, string expectedDomain)
         => Assert.Equal(expectedDomain, TranslationCategories.DomainOf(ForSheet(sheet)));
 
@@ -168,16 +168,51 @@ public sealed class TranslationCategoriesTests
         => Assert.Equal("misiones", TranslationCategories.DomainOf(ForSheet(sheet)));
 
     [Fact]
-    public void PenumbraCatalog_HasTenStableOptionsAndBuildsDefaults()
+    public void PenumbraCatalog_HasNineStableOptionsAndBuildsDefaults()
     {
         Assert.Equal(
-            ["misiones", "nombres", "clases", "items", "eventos", "coleccionables", "acciones", "logros", "registro", "interfaz"],
+            ["misiones", "lugares", "pnj", "clases", "acciones", "items", "monturas", "logros", "interfaz"],
             TranslationCategoryCatalog.All.Select(category => category.Domain));
-        Assert.Equal((1 << 10) - 1, TranslationCategoryCatalog.BuildDefaultSettings(selectedDomains: null));
-        Assert.Equal((1 << 3) | (1 << 9), TranslationCategoryCatalog.BuildDefaultSettings(["items", "INTERFAZ"]));
+        Assert.Equal((1 << 9) - 1, TranslationCategoryCatalog.BuildDefaultSettings(selectedDomains: null));
+        Assert.Equal((1 << 5) | (1 << 8), TranslationCategoryCatalog.BuildDefaultSettings(["items", "INTERFAZ"]));
     }
 
     [Fact]
     public void PenumbraCatalog_UnknownSheetFallsIntoVisibleInterfaceOption()
         => Assert.Equal("interfaz", TranslationCategoryCatalog.DomainOf(ForSheet("SomeNewSheet")));
+
+    [Theory]
+    [InlineData("PlaceName", "lugares")]
+    [InlineData("ContentFinderCondition", "lugares")]
+    [InlineData("ENpcResident", "pnj")]
+    [InlineData("CutsceneName", "misiones")]
+    [InlineData("Pet", "acciones")]
+    [InlineData("EventItem", "items")]
+    [InlineData("Mount", "monturas")]
+    [InlineData("LogMessage", "interfaz")]
+    [InlineData("Title", "interfaz")]
+    [InlineData("quest/010/ClsGla011_00011", "misiones")]
+    [InlineData("HojaQueNoExiste", "interfaz")]
+    public void Sheet_maps_to_its_category(string sheet, string domain)
+        => Assert.Equal(domain, TranslationCategoryCatalog.DomainOfSheet(sheet));
+
+    [Fact]
+    public void Catalog_has_the_nine_categories_in_order()
+        => Assert.Equal(["misiones", "lugares", "pnj", "clases", "acciones", "items", "monturas", "logros", "interfaz"],
+            TranslationCategoryCatalog.All.Select(c => c.Domain));
+
+    [Fact]
+    public void Texture_catalog_has_the_five_categories_in_order()
+        => Assert.Equal(["rotulos", "lugares", "titulos", "videos", "otros"],
+            TextureCategoryCatalog.All.Select(c => c.Id));
+
+    [Theory]
+    [InlineData("TEX-01d", "rotulos")]
+    [InlineData("TEX-04", "lugares")]
+    [InlineData("TEX-05b", "titulos")]
+    [InlineData("TEX-07", "videos")]
+    [InlineData("TEX-09", "otros")]
+    [InlineData("desconocido", "otros")]
+    public void Texture_lot_maps_to_its_category(string lot, string id)
+        => Assert.Equal(id, TextureCategoryCatalog.OfLot(lot));
 }

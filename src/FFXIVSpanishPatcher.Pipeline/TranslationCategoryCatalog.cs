@@ -6,7 +6,7 @@ namespace FFXIVSpanishPatcher.Pipeline;
 public sealed record TranslationCategoryDefinition(string Domain, string DisplayName, string Description, int Order);
 
 /// <summary>
-/// The ten stable options emitted into every categorized Penumbra package. Their domain and order
+/// The nine stable options emitted into every categorized Penumbra package. Their domain and order
 /// are persistence contracts: changing either requires an explicit settings migration.
 /// </summary>
 public static class TranslationCategoryCatalog
@@ -20,16 +20,15 @@ public static class TranslationCategoryCatalog
 
     public static IReadOnlyList<TranslationCategoryDefinition> All { get; } =
     [
-        new("misiones", "Misiones", "Texto de misiones, objetivos, diálogos y contenido.", 0),
-        new("nombres", "Nombres y lugares", "Nombres propios, criaturas, lugares y términos del mundo.", 1),
-        new("clases", "Clases y jobs", "Nombres de clases, jobs y sus categorías.", 2),
-        new("items", "Objetos", "Nombres y descripciones de objetos, inventario y recolección.", 3),
-        new("eventos", "Objetos de evento", "Objetos clave y de misión, con su texto de ayuda.", 4),
-        new("coleccionables", "Coleccionables", "Monturas, acompañantes, adornos, rollos y cartas.", 5),
-        new("acciones", "Acciones", "Acciones, rasgos, estados y habilidades de artesanía.", 6),
+        new("misiones", "Misiones", "Texto de misiones, objetivos, diálogos, cinemáticas y contenido.", 0),
+        new("lugares", "Lugares y duties", "Zonas, lugares, mazmorras, combates, ruletas y clima.", 1),
+        new("pnj", "PNJ y enemigos", "Nombres de personajes, enemigos y objetos del mundo.", 2),
+        new("clases", "Clases y jobs", "Nombres de clases, jobs y sus categorías.", 3),
+        new("acciones", "Acciones", "Acciones, rasgos, estados, mascotas y habilidades de artesanía.", 4),
+        new("items", "Objetos", "Objetos, objetos clave, inventario y recolección, con sus descripciones.", 5),
+        new("monturas", "Monturas y colecciones", "Monturas, acompañantes, adornos, orquestrión y cartas.", 6),
         new("logros", "Logros", "Logros, descripciones y categorías relacionadas.", 7),
-        new("registro", "Registro", "Mensajes y filtros del registro de combate y sistema.", 8),
-        new("interfaz", "Interfaz", "Menús, comandos, ayuda, tutoriales y mensajes del sistema.", 9),
+        new("interfaz", "Interfaz", "Menús, comandos, registro, títulos, emotes, ayuda y mensajes del sistema.", 8),
     ];
 
     private static readonly IReadOnlyDictionary<string, TranslationCategoryDefinition> ByDomain =
@@ -39,14 +38,18 @@ public static class TranslationCategoryCatalog
         => ByDomain.TryGetValue(domain, out definition!);
 
     /// <summary>
-    /// Resolves an entry to one of the ten emitted options. Unmapped sheets remain packageable and
+    /// Resolves an entry to one of the nine emitted options. Unmapped sheets remain packageable and
     /// fall into Interfaz instead of disappearing into an unselectable private category.
     /// </summary>
     public static string DomainOf(TranslationEntry entry)
     {
-        var domain = TranslationCategories.DomainOf(entry);
-        return TryGet(domain, out var definition) ? definition.Domain : "interfaz";
+        ArgumentNullException.ThrowIfNull(entry);
+        return DomainOfSheet(entry.SourceKey?.Sheet ?? string.Empty);
     }
+
+    /// <summary>Like <see cref="DomainOf"/> for a sheet name; anything unknown goes to Interfaz.</summary>
+    public static string DomainOfSheet(string sheet)
+        => TryGet(TranslationCategories.DomainOfSheet(sheet), out var definition) ? definition.Domain : "interfaz";
 
     /// <summary>Builds the Multi-group bitfield. A null selection means all categories enabled.</summary>
     public static int BuildDefaultSettings(IReadOnlyCollection<string>? selectedDomains)

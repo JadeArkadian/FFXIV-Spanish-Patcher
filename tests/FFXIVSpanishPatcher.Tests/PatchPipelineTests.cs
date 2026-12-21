@@ -127,7 +127,7 @@ public sealed class PatchPipelineTests : IDisposable
         Assert.Contains(TranslationModIdentity.MarkerFileName, names);
         Assert.DoesNotContain("default_mod.json", names);
         Assert.DoesNotContain(names, name => name.StartsWith("group_", StringComparison.Ordinal));
-        Assert.Contains("files/categories/09-interfaz/exd/addon_0_en.exd", names);
+        Assert.Contains("files/categories/08-interfaz/exd/addon_0_en.exd", names);
 
         using var metadata = JsonDocument.Parse(ReadEntryBytes(archive, "meta.json"));
         Assert.Equal(4, metadata.RootElement.GetProperty("FileVersion").GetInt32());
@@ -138,11 +138,11 @@ public sealed class PatchPipelineTests : IDisposable
         var group = Assert.Single(groups.EnumerateArray());
         Assert.Equal("Categorías de traducción", group.GetProperty("Name").GetString());
         Assert.Equal("Multi", group.GetProperty("Type").GetString());
-        Assert.Equal(10, group.GetProperty("Options").GetArrayLength());
-        Assert.Equal((1 << 10) - 1, group.GetProperty("DefaultSettings").GetInt32());
+        Assert.Equal(9, group.GetProperty("Options").GetArrayLength());
+        Assert.Equal((1 << 9) - 1, group.GetProperty("DefaultSettings").GetInt32());
 
         // The patched EXD carries the Spanish targets and no longer the English source.
-        var patched = ReadEntryText(archive, "files/categories/09-interfaz/exd/addon_0_en.exd");
+        var patched = ReadEntryText(archive, "files/categories/08-interfaz/exd/addon_0_en.exd");
         Assert.Contains("Armero independiente", patched);
         Assert.Contains("Texto generado", patched);
         Assert.Contains("Potencia de magia curativa", patched);
@@ -405,10 +405,10 @@ public sealed class PatchPipelineTests : IDisposable
 
         Assert.True(result.Success);
         using var archive = ZipFile.OpenRead(result.OutputPath!);
-        Assert.NotNull(archive.GetEntry("files/categories/09-interfaz/exd/addon_0_en.exd"));
+        Assert.NotNull(archive.GetEntry("files/categories/08-interfaz/exd/addon_0_en.exd"));
         using var metadata = JsonDocument.Parse(ReadEntryBytes(archive, "meta.json"));
         var group = metadata.RootElement.GetProperty("Groups")[0];
-        Assert.Equal(1 << 3, group.GetProperty("DefaultSettings").GetInt32());
+        Assert.Equal(1 << 5, group.GetProperty("DefaultSettings").GetInt32());
     }
 
     [Fact]
@@ -424,7 +424,7 @@ public sealed class PatchPipelineTests : IDisposable
         Assert.Equal(4, result.Applied);
         using var archive = ZipFile.OpenRead(result.OutputPath!);
         using var metadata = JsonDocument.Parse(ReadEntryBytes(archive, "meta.json"));
-        Assert.Equal(1 << 9, metadata.RootElement.GetProperty("Groups")[0].GetProperty("DefaultSettings").GetInt32());
+        Assert.Equal(1 << 8, metadata.RootElement.GetProperty("Groups")[0].GetProperty("DefaultSettings").GetInt32());
     }
 
     [Fact]
@@ -458,8 +458,8 @@ public sealed class PatchPipelineTests : IDisposable
         Assert.Equal(allPayload, itemsPayload);
         using var allMetadata = JsonDocument.Parse(ReadEntryBytes(allArchive, "meta.json"));
         using var itemsMetadata = JsonDocument.Parse(ReadEntryBytes(itemsArchive, "meta.json"));
-        Assert.Equal((1 << 10) - 1, allMetadata.RootElement.GetProperty("Groups")[0].GetProperty("DefaultSettings").GetInt32());
-        Assert.Equal(1 << 3, itemsMetadata.RootElement.GetProperty("Groups")[0].GetProperty("DefaultSettings").GetInt32());
+        Assert.Equal((1 << 9) - 1, allMetadata.RootElement.GetProperty("Groups")[0].GetProperty("DefaultSettings").GetInt32());
+        Assert.Equal(1 << 5, itemsMetadata.RootElement.GetProperty("Groups")[0].GetProperty("DefaultSettings").GetInt32());
     }
 
     [Fact]
