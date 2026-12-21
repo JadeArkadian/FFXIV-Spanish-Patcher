@@ -136,7 +136,7 @@ public sealed class PatchPipelineTests : IDisposable
             tag => tag == "ffxiv-spanish-managed");
         var groups = metadata.RootElement.GetProperty("Groups");
         var group = Assert.Single(groups.EnumerateArray());
-        Assert.Equal("Categorías de traducción", group.GetProperty("Name").GetString());
+        Assert.Equal("Translation categories", group.GetProperty("Name").GetString());
         Assert.Equal("Multi", group.GetProperty("Type").GetString());
         Assert.Equal(9, group.GetProperty("Options").GetArrayLength());
         Assert.Equal((1 << 9) - 1, group.GetProperty("DefaultSettings").GetInt32());
@@ -250,7 +250,7 @@ public sealed class PatchPipelineTests : IDisposable
         Assert.Contains(events, e =>
             e.Level == PipelineLevel.Debug
             && e.Message.Contains("broadcast", StringComparison.OrdinalIgnoreCase)
-            && e.Message.Contains("duplicados", StringComparison.OrdinalIgnoreCase));
+            && e.Message.Contains("duplicates", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
@@ -335,7 +335,7 @@ public sealed class PatchPipelineTests : IDisposable
         Assert.Equal(sequential.Events, parallel.Events);
         Assert.Equal(sequential.Files, parallel.Files);
         Assert.Contains(sequential.Events, item => item.Contains("broadcast", StringComparison.Ordinal));
-        Assert.Contains(sequential.Events, item => item.Contains("omitida hoja", StringComparison.Ordinal));
+        Assert.Contains(sequential.Events, item => item.Contains("skipped sheet", StringComparison.Ordinal));
         Assert.Contains(sequential.Events, item => item.Contains("miss(es)", StringComparison.Ordinal));
     }
 
@@ -366,9 +366,9 @@ public sealed class PatchPipelineTests : IDisposable
         Assert.Equal(PatchOutcome.PackagedWithMisses, result.Outcome);
         Assert.Equal(100, result.Statistics.MissingPages);
         Assert.Equal(100, events.Count(item =>
-            item.Message.StartsWith("omitida página", StringComparison.Ordinal)));
+            item.Message.StartsWith("skipped page", StringComparison.Ordinal)));
         Assert.Contains(events, item =>
-            item.Message.Contains("100 página(s) ausente(s)", StringComparison.Ordinal));
+            item.Message.Contains("100 missing pages", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -525,12 +525,12 @@ public sealed class PatchPipelineTests : IDisposable
         Assert.Equal(1, result.Statistics.UnsafeSeStringEntries);
         Assert.Contains(events, e =>
             e.Level == PipelineLevel.Warning
-            && e.Message.Contains("omitida fila insegura", StringComparison.Ordinal)
+            && e.Message.Contains("skipped unsafe row", StringComparison.Ordinal)
             && e.Message.Contains("Addon/999", StringComparison.Ordinal));
         Assert.Contains(events, e =>
             e.Level == PipelineLevel.Warning
             && e.Message.Contains("SeString gate", StringComparison.OrdinalIgnoreCase)
-            && e.Message.Contains("omitida", StringComparison.OrdinalIgnoreCase));
+            && e.Message.Contains("skipped", StringComparison.OrdinalIgnoreCase));
 
         // The unsafe row keeps the game's own bytes.
         using var archive = ZipFile.OpenRead(result.OutputPath!);
@@ -610,7 +610,7 @@ public sealed class PatchPipelineTests : IDisposable
         Assert.Contains(events, e =>
             e.Level == PipelineLevel.Debug
             && e.Message.Contains(SecondPage, StringComparison.Ordinal)
-            && e.Message.Contains("1 de otras páginas", StringComparison.Ordinal));
+            && e.Message.Contains("1 from other pages", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -936,7 +936,7 @@ public sealed class PatchPipelineTests : IDisposable
         Assert.Contains(events, item =>
             item.Component == PipelineComponent.Verifier
             && item.Level == PipelineLevel.Error
-            && item.Message.Contains("verificar", StringComparison.OrdinalIgnoreCase));
+            && item.Message.Contains("verify", StringComparison.OrdinalIgnoreCase));
     }
 
     private static FakeExdSource BuildSingleRowSource()
@@ -963,7 +963,7 @@ public sealed class PatchPipelineTests : IDisposable
             TestContext.Current.CancellationToken);
 
         Assert.Equal(PatchOutcome.Contaminated, result.Outcome);
-        Assert.Contains(events, e => e.Level == PipelineLevel.Error && e.Message.Contains("contaminada", StringComparison.Ordinal));
+        Assert.Contains(events, e => e.Level == PipelineLevel.Error && e.Message.Contains("contaminated", StringComparison.Ordinal));
         Assert.False(Directory.Exists(leftover));
     }
 
@@ -1088,7 +1088,7 @@ public sealed class PatchPipelineTests : IDisposable
         Assert.Equal(translated, ReadEntryBytes(archive, "files/textures/" + TexturePath));
         using var metadata = JsonDocument.Parse(ReadEntryBytes(archive, "meta.json"));
         var groups = metadata.RootElement.GetProperty("Groups").EnumerateArray().ToArray();
-        Assert.Equal(["Categorías de traducción", "Texturas"], groups.Select(g => g.GetProperty("Name").GetString()));
+        Assert.Equal(["Translation categories", "Textures"], groups.Select(g => g.GetProperty("Name").GetString()));
         var option = Assert.Single(groups[1].GetProperty("Options").EnumerateArray());
         Assert.Equal("files/textures/" + TexturePath, option.GetProperty("Files").GetProperty(TexturePath).GetString());
         Assert.Equal(1, groups[1].GetProperty("DefaultSettings").GetInt32());

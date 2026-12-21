@@ -19,12 +19,12 @@ jobs:
             -H 'Content-Type: application/json' \
             -d '{"query":"{ repository(slug:\"4e9a232b\") { latestVersion { versionString } } }"}' \
             | jq -r '.data.repository.latestVersion.versionString')
-          [[ $v =~ ^[0-9.]+$ ]] || { echo "Respuesta inesperada de Thaliak: $v"; exit 1; }
-          # Los issues con etiqueta patch-alert son el estado: uno por versión ya avisada.
-          # GitHub envía el correo al asignado.
-          gh label create patch-alert --force --description "Nueva versión de FFXIV detectada"
+          [[ $v =~ ^[0-9.]+$ ]] || { echo "Unexpected answer from Thaliak: $v"; exit 1; }
+          # Issues labelled patch-alert are the state: one per version already announced.
+          # GitHub emails the assignee.
+          gh label create patch-alert --force --description "New FFXIV version detected"
           titles=$(gh issue list --state all --label patch-alert --limit 20 --json title --jq '.[].title')
-          if grep -qF "$v" <<<"$titles"; then echo "Sin cambios: $v"; exit 0; fi
-          gh issue create --title "FFXIV parche $v" \
-            --body "Nueva versión del juego detectada: \`$v\`" \
+          if grep -qF "$v" <<<"$titles"; then echo "No change: $v"; exit 0; fi
+          gh issue create --title "FFXIV patch $v" \
+            --body "New game version detected: \`$v\`" \
             --label patch-alert --assignee "$GITHUB_REPOSITORY_OWNER"

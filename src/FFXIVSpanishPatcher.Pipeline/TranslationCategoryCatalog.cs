@@ -8,27 +8,29 @@ public sealed record TranslationCategoryDefinition(string Domain, string Display
 /// <summary>
 /// The nine stable options emitted into every categorized Penumbra package. Their domain and order
 /// are persistence contracts: changing either requires an explicit settings migration.
+/// The domain ids are Spanish words because the translation corpus and saved settings use them as keys.
+/// Names and descriptions here are English defaults; each host shows its own localized text.
 /// </summary>
 public static class TranslationCategoryCatalog
 {
-    public const string GroupName = "Categorías de traducción";
+    public const string GroupName = "Translation categories";
 
     /// <summary>Name of the option group that holds translated textures; present only when the mod has any.</summary>
-    public const string TextureGroupName = "Texturas";
+    public const string TextureGroupName = "Textures";
 
-    public const string TextureOptionName = "Texturas traducidas";
+    public const string TextureOptionName = "Translated textures";
 
     public static IReadOnlyList<TranslationCategoryDefinition> All { get; } =
     [
-        new("misiones", "Misiones", "Texto de misiones, objetivos, diálogos, cinemáticas y contenido.", 0),
-        new("lugares", "Lugares y duties", "Zonas, lugares, mazmorras, combates, ruletas y clima.", 1),
-        new("pnj", "PNJ y enemigos", "Nombres de personajes, enemigos y objetos del mundo.", 2),
-        new("clases", "Clases y jobs", "Nombres de clases, jobs y sus categorías.", 3),
-        new("acciones", "Acciones", "Acciones, rasgos, estados, mascotas y habilidades de artesanía.", 4),
-        new("items", "Objetos", "Objetos, objetos clave, inventario y recolección, con sus descripciones.", 5),
-        new("monturas", "Monturas y colecciones", "Monturas, acompañantes, adornos, orquestrión y cartas.", 6),
-        new("logros", "Logros", "Logros, descripciones y categorías relacionadas.", 7),
-        new("interfaz", "Interfaz", "Menús, comandos, registro, títulos, emotes, ayuda y mensajes del sistema.", 8),
+        new("misiones", "Quests", "Quest text, objectives, dialogue, cutscenes and content.", 0),
+        new("lugares", "Places and duties", "Zones, places, dungeons, fights, roulettes and weather.", 1),
+        new("pnj", "NPCs and enemies", "Names of characters, enemies and world objects.", 2),
+        new("clases", "Classes and jobs", "Names of classes, jobs and their categories.", 3),
+        new("acciones", "Actions", "Actions, traits, statuses, pets and crafting actions.", 4),
+        new("items", "Items", "Items, key items, inventory and gathering, with their descriptions.", 5),
+        new("monturas", "Mounts and collections", "Mounts, minions, fashion accessories, orchestrion and cards.", 6),
+        new("logros", "Achievements", "Achievements, descriptions and related categories.", 7),
+        new("interfaz", "Interface", "Menus, commands, log, titles, emotes, help and system messages.", 8),
     ];
 
     private static readonly IReadOnlyDictionary<string, TranslationCategoryDefinition> ByDomain =

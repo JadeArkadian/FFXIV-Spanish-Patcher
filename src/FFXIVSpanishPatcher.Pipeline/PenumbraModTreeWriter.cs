@@ -191,7 +191,7 @@ internal sealed class PackageModMetaV4
             [
                 new PenumbraModGroup(
                     TranslationCategoryCatalog.GroupName,
-                    "Activa las categorías de traducción que quieras aplicar.",
+                    "Turn on the translation categories you want.",
                     defaultSettings,
                     options),
                 .. textures.Count == 0
@@ -200,9 +200,9 @@ internal sealed class PackageModMetaV4
                     {
                         new PenumbraModGroup(
                             TextureGroupName,
-                            "Rótulos y logos del juego traducidos al castellano.",
+                            "Game signs and logos translated into Spanish.",
                             1,
-                            [new PenumbraModOption(TextureOptionName, "Sustituye las texturas con texto en inglés por su versión en castellano.", textures)]),
+                            [new PenumbraModOption(TextureOptionName, "Replaces textures with English text by their Spanish version.", textures)]),
                     },
             ],
         };

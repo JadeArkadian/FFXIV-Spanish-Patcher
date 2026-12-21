@@ -1,6 +1,6 @@
-namespace FFXIVSpanishPatcher.Pipeline;
+namespace FFXIVSpanishPatcher.App;
 
-/// <summary>Legal notice shown verbatim by every user-facing host.</summary>
+/// <summary>Legal notice the desktop app shows verbatim; the plugin keeps its own copy in its resources.</summary>
 public static class LegalNotice
 {
     public const string Text = """

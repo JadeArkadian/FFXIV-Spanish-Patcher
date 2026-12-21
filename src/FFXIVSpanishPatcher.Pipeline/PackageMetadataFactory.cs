@@ -31,9 +31,9 @@ public static class PackageMetadataFactory
                       + (string.IsNullOrEmpty(installedGameVersion) ? "" : $"-{installedGameVersion}");
         var generated = generatedAt.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture);
         var description = new PackageMeta().Description
-                          + $"\n\nVersión del patcher: v{packageVersion}"
-                          + $"\nVersión de FFXIV: {installedGameVersion ?? "desconocida"}"
-                          + $"\nFecha de generación: {generated}";
+                          + $"\n\nPatcher version: v{packageVersion}"
+                          + $"\nFFXIV version: {installedGameVersion ?? "unknown"}"
+                          + $"\nBuilt on: {generated}";
         return new PackageMeta
         {
             Version = version,

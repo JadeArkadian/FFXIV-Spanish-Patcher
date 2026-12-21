@@ -43,9 +43,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # nexus_file_id: "API Info" del fichero en la pestaña Files de nexusmods.com (mod 2513).
-          # Windows no lleva nexus_file_id: se distribuye solo por GitHub Releases. El análisis de
-          # virus de Nexus marca el ejecutable como poco fiable una y otra vez por ser un .exe.
+          # nexus_file_id: the file's "API Info" in the Files tab on nexusmods.com (mod 2513).
+          # Windows has no nexus_file_id: it ships only through GitHub Releases, because the Nexus
+          # virus scan keeps flagging the .exe as untrusted.
           - { rid: win-x64,   os: windows-latest, external_translations: "false" }
           - { rid: linux-x64, os: ubuntu-latest, nexus_file_id: 7651772, external_translations: "false" }
           # macos-latest pinned to macos-15: the "latest" label migrates to macOS 26 (beta) from
@@ -99,10 +99,10 @@ jobs:
             FFXIVSpanishPatcher-${{ needs.validate-tag.outputs.version }}-${{ matrix.rid }}.zip
             FFXIVSpanishPatcher-${{ needs.validate-tag.outputs.version }}-${{ matrix.rid }}.zip.sha256
 
-      # Sube el zip de Linux y macOS como nueva versión del fichero existente en Nexus Mods
-      # (Upload API v3, beta). Windows queda fuera.
-      # Reutiliza exactamente el mismo ZIP ya adjuntado a GitHub, sin recompilar ni reempaquetar.
-      # Requiere el secret NEXUSMODS_API_KEY (Site Preferences -> API Keys en nexusmods.com).
+      # Uploads the Linux and macOS zip as a new version of the existing Nexus Mods file
+      # (Upload API v3, beta). Windows is left out.
+      # Reuses the exact ZIP already attached to GitHub, without rebuilding or repackaging.
+      # Needs the NEXUSMODS_API_KEY secret (Site Preferences -> API Keys on nexusmods.com).
       - name: Prepare Nexus Mods description
         id: nexus-description
         if: matrix.rid != 'win-x64' && matrix.nexus_file_id != ''

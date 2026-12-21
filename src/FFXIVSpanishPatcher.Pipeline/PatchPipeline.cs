@@ -58,7 +58,7 @@ public sealed class PatchPipeline
         void Conflict(string message) => Report(PipelineComponent.Patcher, message, PipelineLevel.Warning);
 
         var workers = Math.Clamp(request.MaxDegreeOfParallelism, 1, MaxUsefulWorkers);
-        Report(PipelineComponent.Pipeline, "Iniciando generación del mod...");
+        Report(PipelineComponent.Pipeline, "Starting the build...");
 
         // 1. Load the approved translation entries.
         IReadOnlyList<TranslationEntry> entries;
@@ -69,7 +69,7 @@ public sealed class PatchPipeline
         catch (Exception exception) when (exception is IOException or InvalidDataException or InvalidOperationException)
         {
             Report(PipelineComponent.Patcher,
-                $"No se pudieron cargar las traducciones: {exception.Message}", PipelineLevel.Error);
+                $"Could not load the translations: {exception.Message}", PipelineLevel.Error);
             return PatchResult.Failure(PatchOutcome.ValidationFailed);
         }
 
@@ -154,7 +154,7 @@ public sealed class PatchPipeline
         cancellationToken.ThrowIfCancellationRequested();
 
         // 2. Open the game-data backend (live client or vanilla snapshot).
-        Report(PipelineComponent.Extractor, "Verificando archivos base del juego...");
+        Report(PipelineComponent.Extractor, "Checking the game's base files...");
         IPatchBackend backend;
         try
         {
@@ -217,7 +217,7 @@ public sealed class PatchPipeline
                 {
                     Report(
                         PipelineComponent.Patcher,
-                        $"página {exdPath} pertenece a varias categorías ({page.Domain}, {domain}); corrige la taxonomía antes de generar.",
+                        $"page {exdPath} belongs to several categories ({page.Domain}, {domain}); fix the category map before building.",
                         PipelineLevel.Error);
                     return PatchResult.Failure(PatchOutcome.ValidationFailed, Statistics());
                 }
@@ -232,7 +232,7 @@ public sealed class PatchPipeline
             {
                 Report(
                     PipelineComponent.Extractor,
-                    $"omitida hoja {sheet}: no existe en esta versión ({count} entrada(s))",
+                    $"skipped sheet {sheet}: not in this game version ({count} entries)",
                     PipelineLevel.Warning,
                     count);
             }
@@ -241,14 +241,14 @@ public sealed class PatchPipeline
             {
                 Report(
                     PipelineComponent.Extractor,
-                    $"omitidas {count} fila(s) de {sheet}: no pertenecen a ninguna página de esta versión",
+                    $"skipped {count} rows of {sheet}: they belong to no page of this game version",
                     PipelineLevel.Warning,
                     count);
             }
 
             if (pages.Count == 0)
             {
-                Report(PipelineComponent.Pipeline, "No hay entradas empaquetables para la selección.", PipelineLevel.Warning);
+                Report(PipelineComponent.Pipeline, "Nothing to package for the selected categories.", PipelineLevel.Warning);
                 return PatchResult.Failure(PatchOutcome.NothingToPackage, Statistics());
             }
 
@@ -357,7 +357,7 @@ public sealed class PatchPipeline
                 if (unsafeSeStringEntries > 0)
                 {
                     Report(PipelineComponent.Pipeline,
-                        $"SeString gate: {unsafeSeStringEntries} fila(s) omitida(s) por SeString incompatible. Se continúa con el resto.", PipelineLevel.Warning);
+                        $"SeString gate: skipped {unsafeSeStringEntries} rows with an incompatible SeString; continuing with the rest.", PipelineLevel.Warning);
                 }
 
                 // 6. Guard over readable rows only. Missing sheets/pages never lower this rate. Before the
@@ -374,14 +374,14 @@ public sealed class PatchPipeline
                     if (request.CompatibilityMode == PatchCompatibilityMode.Strict || appliedWrites == 0)
                     {
                         Report(PipelineComponent.Pipeline,
-                            $"Base EXD contaminada o incompatible (coincidencia {guard.MatchRate:P1} < umbral {request.MinMatchRate:P1}). " +
-                            "Usa una instalación limpia del juego o confirma el modo de compatibilidad desde la aplicación.",
+                            $"Base EXD contaminated or incompatible (match {guard.MatchRate:P1} < threshold {request.MinMatchRate:P1}). " +
+                            "Use a clean game install or confirm the compatibility mode in the application.",
                             PipelineLevel.Error);
                         return PatchResult.Failure(PatchOutcome.Contaminated, Statistics(writer.FileCount));
                     }
 
                     Report(PipelineComponent.Pipeline,
-                        $"Compatibilidad best effort: coincidencia baja ({guard.MatchRate:P1}); se conservarán las páginas válidas.",
+                        $"Best-effort compatibility: low match ({guard.MatchRate:P1}); the valid pages are kept.",
                         PipelineLevel.Warning);
                 }
 
@@ -390,13 +390,13 @@ public sealed class PatchPipeline
                     if (gameReadErrors > 0 && gameReadErrors == pages.Count)
                     {
                         Report(PipelineComponent.Extractor,
-                            "No se pudo leer ninguna página del juego; comprueba la instalación y los permisos.",
+                            "Could not read any game page; check the install and its permissions.",
                             PipelineLevel.Error);
                         return PatchResult.Failure(PatchOutcome.GameDataError, Statistics(writer.FileCount));
                     }
 
                     Report(PipelineComponent.Pipeline,
-                        "No se aplicó ninguna traducción; no se generará un paquete vacío.",
+                        "No translation was applied; an empty package is not built.",
                         PipelineLevel.Error);
                     return PatchResult.Failure(PatchOutcome.NothingToPackage, Statistics(writer.FileCount));
                 }
@@ -414,7 +414,7 @@ public sealed class PatchPipeline
                     }
 
                     Report(PipelineComponent.Pipeline,
-                        "La integridad del árbol v4 falló. El paquete anterior, si existía, se conserva.",
+                        "The v4 tree failed its integrity check. The previous package, if any, is kept.",
                         PipelineLevel.Error);
                     return PatchResult.Failure(PatchOutcome.ValidationFailed, Statistics(writer.FileCount));
                 }
@@ -422,8 +422,8 @@ public sealed class PatchPipeline
                 if (!string.IsNullOrWhiteSpace(request.TreeOutputPath))
                 {
                     PromoteVerifiedTree(writer.StagingPath, request.TreeOutputPath);
-                    Report(PipelineComponent.Verifier, "Integridad del árbol verificada", PipelineLevel.Ok);
-                    Report(PipelineComponent.Packager, "Árbol de mod publicado en su destino", PipelineLevel.Ok);
+                    Report(PipelineComponent.Verifier, "Tree integrity verified", PipelineLevel.Ok);
+                    Report(PipelineComponent.Packager, "Mod tree published to its destination", PipelineLevel.Ok);
                     var treeStatistics = Statistics(writer.FileCount);
                     var treeOutcome = treeStatistics.HasOmissions ? PatchOutcome.PackagedWithMisses : PatchOutcome.Ok;
                     Report(PipelineComponent.Pipeline, CoverageMessage(treeStatistics),
@@ -447,7 +447,7 @@ public sealed class PatchPipeline
                 }
                 catch (Exception exception)
                 {
-                    problems = [$"No se pudo verificar el paquete: {exception.Message}"];
+                    problems = [$"Could not verify the package: {exception.Message}"];
                 }
 
                 if (problems.Count > 0)
@@ -458,14 +458,14 @@ public sealed class PatchPipeline
                     }
 
                     Report(PipelineComponent.Pipeline,
-                        "La integridad falló. El paquete anterior, si existía, se conserva.",
+                        "The integrity check failed. The previous package, if any, is kept.",
                         PipelineLevel.Error);
                     return PatchResult.Failure(PatchOutcome.ValidationFailed, Statistics(writer.FileCount));
                 }
 
                 Report(PipelineComponent.Verifier, "Integridad verificada", PipelineLevel.Ok);
                 PromoteVerifiedOutput(output, request.OutputPath);
-                Report(PipelineComponent.Packager, "Paquete publicado en su destino", PipelineLevel.Ok);
+                Report(PipelineComponent.Packager, "Package published to its destination", PipelineLevel.Ok);
 
                 var statistics = Statistics(writer.FileCount);
                 var outcome = statistics.HasOmissions ? PatchOutcome.PackagedWithMisses : PatchOutcome.Ok;
@@ -473,15 +473,15 @@ public sealed class PatchPipeline
                     outcome == PatchOutcome.Ok ? PipelineLevel.Ok : PipelineLevel.Warning);
                 Report(PipelineComponent.Pipeline,
                     outcome == PatchOutcome.Ok
-                        ? "Proceso completado correctamente."
-                        : "Proceso completado con omisiones; el paquete verificado es utilizable.",
+                        ? "Completed successfully."
+                        : "Completed with omissions; the verified package is usable.",
                     outcome == PatchOutcome.Ok ? PipelineLevel.Ok : PipelineLevel.Warning);
                 return new PatchResult(outcome, request.OutputPath, statistics);
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
                 Report(PipelineComponent.Packager,
-                    $"No se pudo escribir el paquete: {exception.Message}", PipelineLevel.Error);
+                    $"Could not write the package: {exception.Message}", PipelineLevel.Error);
                 return PatchResult.Failure(PatchOutcome.OutputError, Statistics());
             }
             finally
@@ -514,25 +514,25 @@ public sealed class PatchPipeline
             {
                 work.ReadFailed = true;
                 return work.Skipped(PageSkip.MissingPage,
-                    $"omitida página {exdPath}: no se pudo leer ({exception.Message})");
+                    $"skipped page {exdPath}: could not read it ({exception.Message})");
             }
 
             if (layout is null)
             {
                 return work.Skipped(PageSkip.MissingSheet,
-                    $"omitida hoja {page.Sheet}: falta su layout EXH ({page.ManifestEntryCount} entrada(s))");
+                    $"skipped sheet {page.Sheet}: its EXH layout is missing ({page.ManifestEntryCount} entries)");
             }
 
             if (raw is null)
             {
                 return work.Skipped(PageSkip.MissingPage,
-                    $"omitida página {exdPath}: no existe en esta versión ({page.ManifestEntryCount} entrada(s))");
+                    $"skipped page {exdPath}: not in this game version ({page.ManifestEntryCount} entries)");
             }
 
             if (layout.Value.Variant == 2)
             {
                 return work.Skipped(PageSkip.Unsupported,
-                    $"omitida página {exdPath}: {page.Sheet} es subrow variant 2 (no soportado)");
+                    $"skipped page {exdPath}: {page.Sheet} is subrow variant 2 (not supported)");
             }
 
             try
@@ -545,7 +545,7 @@ public sealed class PatchPipeline
             {
                 work.ReadFailed = true;
                 return work.Skipped(PageSkip.MissingPage,
-                    $"omitida página {exdPath}: no se pudo leer su esquema ({exception.Message})");
+                    $"skipped page {exdPath}: could not read its schema ({exception.Message})");
             }
 
             work.Layout = layout.Value;
@@ -695,12 +695,12 @@ public sealed class PatchPipeline
                     out var unreadable);
                 if (unreadable > 0)
                 {
-                    Debug($"{exdPath}: {unreadable} columna(s) con payload ilegible, sin gate ni broadcast", unreadable);
+                    Debug($"{exdPath}: {unreadable} columns with an unreadable payload, no gate or broadcast", unreadable);
                 }
             }
             catch (InvalidDataException exception)
             {
-                return work.Skipped(PageSkip.Unsupported, $"omitida página {exdPath}: {exception.Message}");
+                return work.Skipped(PageSkip.Unsupported, $"skipped page {exdPath}: {exception.Message}");
             }
 
             // SeString gate. The source is the game's own text, so it is only known here: a listed
@@ -739,7 +739,7 @@ public sealed class PatchPipeline
                 {
                     work.UnsafeEntries++;
                     var label = $"{page.Sheet}/{rowId}{(replacement.Field is null ? string.Empty : $".{replacement.Field}")}";
-                    Conflict($"omitida fila insegura: {ManifestSeStringGate.Describe(label, report)}");
+                    Conflict($"skipped unsafe row: {ManifestSeStringGate.Describe(label, report)}");
                 }
             }
 
@@ -787,9 +787,9 @@ public sealed class PatchPipeline
 
             if (broadcasted > 0)
             {
-                var otherPages = otherPageBroadcasted > 0 ? $", {otherPageBroadcasted} de otras páginas" : string.Empty;
+                var otherPages = otherPageBroadcasted > 0 ? $", {otherPageBroadcasted} from other pages" : string.Empty;
                 Debug(
-                    $"broadcast {exdPath}: +{broadcasted} duplicados ({payloadBroadcasted} payload-safe{otherPages})",
+                    $"broadcast {exdPath}: +{broadcasted} duplicates ({payloadBroadcasted} payload-safe{otherPages})",
                     broadcasted);
             }
 
@@ -811,7 +811,7 @@ public sealed class PatchPipeline
             if (fieldAliasBroadcasted > 0)
             {
                 Debug(
-                    $"field-alias {exdPath}: +{fieldAliasBroadcasted} alias de campo",
+                    $"field-alias {exdPath}: +{fieldAliasBroadcasted} field aliases",
                     fieldAliasBroadcasted);
             }
 
@@ -827,7 +827,7 @@ public sealed class PatchPipeline
             }
             catch (InvalidDataException exception)
             {
-                return work.Skipped(PageSkip.Unsupported, $"omitida página {exdPath}: {exception.Message}");
+                return work.Skipped(PageSkip.Unsupported, $"skipped page {exdPath}: {exception.Message}");
             }
 
             // The game trusts these offsets blindly. A page that does not hang together is
@@ -835,7 +835,7 @@ public sealed class PatchPipeline
             if (ExdPage.FindStructuralProblem(result.Bytes) is { } structuralProblem)
             {
                 return work.Skipped(PageSkip.Unsupported,
-                    $"omitida página {exdPath}: el resultado no es coherente ({structuralProblem})");
+                    $"skipped page {exdPath}: the result is inconsistent ({structuralProblem})");
             }
 
             work.Result = result;
@@ -924,7 +924,7 @@ public sealed class PatchPipeline
     {
         var fullOutput = Path.GetFullPath(outputPath);
         var directory = Path.GetDirectoryName(fullOutput)
-            ?? throw new IOException($"No se puede determinar el directorio de salida de {outputPath}.");
+            ?? throw new IOException($"Cannot tell the output directory of {outputPath}.");
         Directory.CreateDirectory(directory);
         return Path.Combine(
             directory,
@@ -948,13 +948,13 @@ public sealed class PatchPipeline
     {
         if (Directory.Exists(treeOutputPath) || File.Exists(treeOutputPath))
         {
-            throw new IOException($"Ya existe el destino del árbol de mod: {treeOutputPath}");
+            throw new IOException($"The mod tree destination already exists: {treeOutputPath}");
         }
 
         var parent = Path.GetDirectoryName(treeOutputPath);
         if (string.IsNullOrWhiteSpace(parent))
         {
-            throw new IOException("El destino del árbol de mod no tiene directorio padre.");
+            throw new IOException("The mod tree destination has no parent directory.");
         }
 
         Directory.CreateDirectory(parent);
@@ -992,10 +992,10 @@ public sealed class PatchPipeline
     }
 
     private static string CoverageMessage(PatchStatistics statistics)
-        => $"Cobertura: {statistics.AppliedWrites} escritura(s), {statistics.RowMisses} miss(es), " +
-           $"{statistics.MissingSheets} hoja(s) ausente(s), {statistics.MissingPages} página(s) ausente(s), " +
-           $"{statistics.UnresolvedRows} fila(s) fuera de versión, {statistics.UnsupportedPageEntries} entrada(s) " +
-           $"en páginas no soportadas y {statistics.UnsafeSeStringEntries} fila(s) SeString omitida(s).";
+        => $"Coverage: {statistics.AppliedWrites} writes, {statistics.RowMisses} misses, " +
+           $"{statistics.MissingSheets} missing sheets, {statistics.MissingPages} missing pages, " +
+           $"{statistics.UnresolvedRows} rows outside this version, {statistics.UnsupportedPageEntries} entries " +
+           $"in unsupported pages and {statistics.UnsafeSeStringEntries} skipped SeString rows.";
 
     private static string PageResultMessage(string sheet, IReadOnlyList<MissedReplacement> missed)
     {
@@ -1011,7 +1011,7 @@ public sealed class PatchPipeline
             .ToArray();
         var visibleRowIds = string.Join(", ", distinctRowIds.Take(20));
         var remainder = distinctRowIds.Length > 20
-            ? $" … y {distinctRowIds.Length - 20} más"
+            ? $" … and {distinctRowIds.Length - 20} more"
             : string.Empty;
         return $"{sheet}: {missed.Count} miss(es), rowId(s): {visibleRowIds}{remainder}";
     }
@@ -1054,7 +1054,7 @@ public sealed class PatchPipeline
             if (existing.Target != replacement.Target)
             {
                 onConflict?.Invoke(
-                    $"conflicto fila {rowId}: la misma fuente (campo '{replacement.Field}') tiene varios destinos, se mantiene '{existing.Target}'");
+                    $"row {rowId} conflict: the same source (field '{replacement.Field}') has several targets, keeping '{existing.Target}'");
             }
 
             return false;
@@ -1172,7 +1172,7 @@ public sealed class PatchPipeline
                 if (vanilla is null || Convert.ToHexStringLower(SHA256.HashData(vanilla)) != entry.VanillaSha256)
                 {
                     omitted++;
-                    report(PipelineComponent.Patcher, $"Textura omitida: el juego ya no trae la original esperada ({entry.Path})", PipelineLevel.Warning, null);
+                    report(PipelineComponent.Patcher, $"Texture skipped: the game no longer ships the expected original ({entry.Path})", PipelineLevel.Warning, null);
                     continue;
                 }
 
@@ -1195,7 +1195,7 @@ public sealed class PatchPipeline
                 catch (Exception error) when (error is ZstdSharp.ZstdException or IOException)
                 {
                     omitted++;
-                    report(PipelineComponent.Patcher, $"Textura omitida: no se pudo leer de la caché ({entry.Path})", PipelineLevel.Warning, null);
+                    report(PipelineComponent.Patcher, $"Texture skipped: could not read it from the cache ({entry.Path})", PipelineLevel.Warning, null);
                 }
             }
         }

@@ -13,13 +13,14 @@ rid="$2"
 
 case "$rid" in
   linux-x64)
+    # The description is shown to users on the Spanish Nexus Mods page.
     description="Versión $version para Linux (x64)"
     ;;
   osx-arm64)
     description="Versión $version para macOS Apple Silicon"
     ;;
   *)
-    echo "::error::RID no soportado: $rid"
+    echo "::error::Unsupported RID: $rid"
     exit 1
     ;;
 esac

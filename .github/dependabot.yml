@@ -15,8 +15,8 @@ updates:
       day: "monday"
       time: "09:00"
       timezone: "Europe/Madrid"
-    # Estos paquetes comparten compatibilidad de runtime. Las actualizaciones
-    # mayores quedan aisladas para revisión; las rutinarias llegan juntas.
+    # These packages share runtime compatibility. Major updates stay apart for
+    # review; routine ones arrive together.
     groups:
       avalonia-linux-runtime:
         patterns:
@@ -33,8 +33,8 @@ updates:
           - "minor"
           - "patch"
 
-  # Las acciones usan SHA inmutable. Dependabot actualiza SHA y comentario de
-  # versión de la misma línea.
+  # Actions are pinned to an immutable SHA. Dependabot updates the SHA and the
+  # version comment on the same line.
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:

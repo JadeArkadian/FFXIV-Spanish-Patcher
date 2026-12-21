@@ -35,6 +35,6 @@ if ! jq -e --arg version "$version.0" '
   and .[0].AssemblyVersion == $version
   and (.[0].DalamudApiLevel | type == "number")
 ' "$output" > /dev/null; then
-  echo "::error::El pluginmaster generado no describe la versión $version del plugin."
+  echo "::error::The generated pluginmaster does not describe plugin version $version."
   exit 1
 fi

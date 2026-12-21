@@ -83,7 +83,7 @@ public sealed record PackageMeta
 {
     public string Name { get; init; } = "FFXIV en Español";
     public string Author { get; init; } = "Jade Arkadian";
-    public string Description { get; init; } = "Traducción al castellano de FFXIV mediante redirección de archivos EXD para Penumbra.";
+    public string Description { get; init; } = "Spanish translation of FFXIV through EXD file redirection for Penumbra.";
     public string Version { get; init; } = "0.0.0";
     public string Website { get; init; } = string.Empty;
 }

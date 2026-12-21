@@ -16,10 +16,10 @@ public sealed class PackageMetadataFactoryTests
         Assert.Equal("v0.6.0-2026.08.05.0000.0000", metadata.Version);
         Assert.Equal(PackageMetadataFactory.LandingPageUrl, metadata.Website);
         Assert.Equal(
-            "Traducción al castellano de FFXIV mediante redirección de archivos EXD para Penumbra."
-            + "\n\nVersión del patcher: v0.6.0"
-            + "\nVersión de FFXIV: 2026.08.05.0000.0000"
-            + "\nFecha de generación: 03/11/2026 09:05",
+            "Spanish translation of FFXIV through EXD file redirection for Penumbra."
+            + "\n\nPatcher version: v0.6.0"
+            + "\nFFXIV version: 2026.08.05.0000.0000"
+            + "\nBuilt on: 03/11/2026 09:05",
             metadata.Description);
     }
 
@@ -29,8 +29,8 @@ public sealed class PackageMetadataFactoryTests
         var metadata = PackageMetadataFactory.Create("0.6.0", null, DateTimeOffset.UnixEpoch);
 
         Assert.Equal("v0.6.0", metadata.Version);
-        Assert.Contains("Versión de FFXIV: desconocida", metadata.Description, StringComparison.Ordinal);
-        Assert.DoesNotContain("Categorías", metadata.Description, StringComparison.Ordinal);
+        Assert.Contains("FFXIV version: unknown", metadata.Description, StringComparison.Ordinal);
+        Assert.DoesNotContain("categories", metadata.Description, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -30,7 +30,7 @@ dotnet test "$tests" -c Release --no-build --verbosity minimal
 # The tests prove the build agrees with itself; this proves it agrees with the tag.
 manifest_version="$(jq -r '.AssemblyVersion' "$package/FFXIVSpanishTranslationManager.json")"
 if [[ "$manifest_version" != "$version.0" ]]; then
-  echo "::error::El manifiesto del plugin declara la versión $manifest_version; se esperaba $version.0."
+  echo "::error::The plugin manifest declares version $manifest_version; expected $version.0."
   exit 1
 fi
 

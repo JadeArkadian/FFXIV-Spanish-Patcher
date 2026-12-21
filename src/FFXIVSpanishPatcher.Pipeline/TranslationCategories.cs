@@ -120,8 +120,8 @@ public static class TranslationCategories
         ["EmoteCategory"] = "interfaz",
         ["DawnMemberUIParam"] = "pnj",
 
-        // Clases / trabajos: nombres de clases y trabajos y sus categorías (toggle propio para que
-        // el usuario pueda dejarlos en inglés sin afectar al resto de nombres).
+        // Classes and jobs: their names and categories, in a category of their own so the user can
+        // keep them in English without touching the other names.
         ["ClassJob"] = "clases",
         ["ClassJobCategory"] = "clases",
         ["ClassJobActionUICategory"] = "clases",

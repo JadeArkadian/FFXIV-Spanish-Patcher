@@ -808,7 +808,7 @@ internal sealed class TranslationManagerWindow : IDisposable
 
         DrawMarkdownPopup();
         DrawHistoryPopup();
-        DrawTextPopup(LegalPopup, Strings.LegalHeading, LegalNotice.Text);
+        DrawTextPopup(LegalPopup, Strings.LegalHeading, Strings.LegalNoticeText);
     }
 
     private static void OpenRequestedPopup(ref bool requested, string name)

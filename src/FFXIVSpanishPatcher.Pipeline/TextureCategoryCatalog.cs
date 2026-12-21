@@ -13,11 +13,11 @@ public static class TextureCategoryCatalog
 
     public static IReadOnlyList<TextureCategoryDefinition> All { get; } =
     [
-        new("rotulos", "Rótulos de sistema", 0, ["TEX-01", "TEX-02"]),
-        new("lugares", "Lugares y duties", 1, ["TEX-03", "TEX-04"]),
-        new("titulos", "Títulos de jefe", 2, ["TEX-05"]),
-        new("videos", "Vídeos y versos", 3, ["TEX-07"]),
-        new("otros", "Otros", 4, ["TEX-06", "TEX-08", "TEX-09"]),
+        new("rotulos", "System signs", 0, ["TEX-01", "TEX-02"]),
+        new("lugares", "Places and duties", 1, ["TEX-03", "TEX-04"]),
+        new("titulos", "Boss titles", 2, ["TEX-05"]),
+        new("videos", "Videos and verses", 3, ["TEX-07"]),
+        new("otros", "Other", 4, ["TEX-06", "TEX-08", "TEX-09"]),
     ];
 
     /// <summary>Category of an inventory lot by prefix («TEX-01d» is rotulos); anything else is <see cref="Fallback"/>.</summary>

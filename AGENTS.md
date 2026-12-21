@@ -283,6 +283,10 @@ Los tags validos son `vX.Y.Z` con cada numero `0..999`. El workflow:
 - No cambiar el modelo de distribucion del corpus: Zstandard embebido por defecto;
   `ExternalTranslations` es solo una opcion diagnostica/local.
 - No embeber texturas en el ejecutable ni en la DLL, ni versionar `.tex` o `.psd` en este repo.
+- No escribir castellano en código, comentarios, logs, excepciones, tests ni scripts de CI: todo en
+  inglés, para que el proyecto lo entienda quien no habla español. Quedan en castellano los datos
+  (corpus, ids de dominio como `misiones`, muestras de traducción en tests), el texto de usuario en
+  `Resources/Strings.resx` y la documentación `.md`.
 - No hacer cambios legales/licencia a la ligera; revisar `LICENSE.md`, `NOTICE.md`, `CONTRIBUTING.md`
   y `AI_USAGE.md`.
 

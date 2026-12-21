@@ -71,6 +71,22 @@
   <data name="CategoryDescription_monturas" xml:space="preserve"><value>Monturas, acompañantes, adornos, orquestrión y cartas.</value></data>
   <data name="CategoryDescription_logros" xml:space="preserve"><value>Logros, descripciones y categorías relacionadas.</value></data>
   <data name="CategoryDescription_interfaz" xml:space="preserve"><value>Menús, comandos, registro, títulos, emotes, ayuda y mensajes del sistema.</value></data>
+  <data name="TextureCategoryName_rotulos" xml:space="preserve"><value>Rótulos de sistema</value></data>
+  <data name="TextureCategoryName_lugares" xml:space="preserve"><value>Lugares y duties</value></data>
+  <data name="TextureCategoryName_titulos" xml:space="preserve"><value>Títulos de jefe</value></data>
+  <data name="TextureCategoryName_videos" xml:space="preserve"><value>Vídeos y versos</value></data>
+  <data name="TextureCategoryName_otros" xml:space="preserve"><value>Otros</value></data>
+  <data name="LegalNoticeText" xml:space="preserve"><value>Proyecto no oficial hecho por fans. No está afiliado, patrocinado ni aprobado por Square Enix.
+
+FINAL FANTASY XIV, FFXIV, SQUARE ENIX y todos los nombres, marcas, logotipos, textos y demás propiedad intelectual relacionados pertenecen a sus respectivos propietarios.
+
+Esta aplicación no incluye ni redistribuye archivos del juego: trabaja únicamente sobre los archivos de tu instalación local y genera un paquete separado para Penumbra.
+
+Las texturas traducidas son opcionales: son recreaciones hechas por este proyecto, se descargan aparte solo si las activas y no se publican bajo licencia abierta.
+
+No elude la propiedad del juego, suscripciones, autenticación ni restricciones de licencia. Eres responsable de cumplir los términos y políticas aplicables.
+
+Las traducciones pertenecen a sus autores. La licencia MIT aplica solo al código fuente. Este software se proporciona sin garantía; aviso completo en NOTICE.md.</value></data>
   <data name="VersionUnknown" xml:space="preserve"><value>No se ha podido comprobar la versión de FFXIV.</value></data>
   <data name="VersionCompatible" xml:space="preserve"><value>Versión de FFXIV compatible</value></data>
   <data name="VersionDiffers" xml:space="preserve"><value>La versión instalada difiere de la recomendada</value></data>
