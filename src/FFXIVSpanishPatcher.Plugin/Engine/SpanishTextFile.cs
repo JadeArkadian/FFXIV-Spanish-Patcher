@@ -104,7 +104,7 @@ internal sealed unsafe partial class SpanishTextFile : IDisposable
             using var reader = new BinaryReader(new UnmanagedMemoryStream(_base, length));
             if (reader.ReadUInt32() != Magic)
             {
-                throw new InvalidDataException("La caché de textos no tiene el formato esperado.");
+                throw new InvalidDataException("The text cache is not in the expected format.");
             }
 
             Stamp = reader.ReadString();
@@ -116,7 +116,7 @@ internal sealed unsafe partial class SpanishTextFile : IDisposable
             // A file cut short by a crash or a full disk is never mapped half-way.
             if (reader.ReadInt64() != length)
             {
-                throw new InvalidDataException("La caché de textos está incompleta.");
+                throw new InvalidDataException("The text cache is incomplete.");
             }
 
             for (var i = 0; i < sheets; i++)
@@ -176,12 +176,12 @@ internal sealed unsafe partial class SpanishTextFile : IDisposable
                 foreach (var sheet in pages)
                 {
                     var layout = game.ReadStringLayout(sheet.Key)
-                        ?? throw new InvalidDataException($"Hoja sin cabecera: {sheet.Key}");
+                        ?? throw new InvalidDataException($"Sheet without a header: {sheet.Key}");
                     var first = rows.Count;
                     foreach (var page in sheet.OrderBy(page => uint.Parse(page.Match.Groups["start"].Value)))
                     {
                         var original = game.ReadBaseExd(page.Match.Groups["game"].Value)
-                            ?? throw new InvalidDataException($"Página sin original: {page.Path}");
+                            ?? throw new InvalidDataException($"Page without an original: {page.Path}");
                         AddPage(original, File.ReadAllBytes(page.Path), layout, rows, cells, texts);
                     }
 

@@ -1,5 +1,6 @@
 using Dalamud.Game.Gui.Dtr;
 using Dalamud.Plugin.Services;
+using FFXIVSpanishPatcher.Plugin.Resources;
 
 namespace FFXIVSpanishPatcher.Plugin.Engine;
 
@@ -13,7 +14,7 @@ internal sealed class LanguageIndicator : IDisposable
     public LanguageIndicator(IDtrBar dtr, OriginalSwitch originalSwitch)
     {
         _switch = originalSwitch;
-        _entry = dtr.Get("FFXIV en Español");
+        _entry = dtr.Get(Strings.IndicatorEntryTitle);
         _entry.OnClick = _ => _switch.Click();
     }
 
@@ -27,8 +28,8 @@ internal sealed class LanguageIndicator : IDisposable
         }
 
         _shownOriginal = _switch.ShowingOriginal;
-        _entry.Text = _switch.ShowingOriginal ? "EN" : "ES";
-        _entry.Tooltip = _switch.ShowingOriginal ? "Clic para volver al castellano" : "Clic para ver el original";
+        _entry.Text = _switch.ShowingOriginal ? Strings.IndicatorOriginal : Strings.IndicatorSpanish;
+        _entry.Tooltip = _switch.ShowingOriginal ? Strings.IndicatorShowSpanishTooltip : Strings.IndicatorShowOriginalTooltip;
     }
 
     public void Dispose() => _entry.Remove();

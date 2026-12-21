@@ -25,11 +25,11 @@ public sealed class RowStoreTests : IDisposable
     private SpanishTextFile Build((uint, string[])[] english, (uint, string[])[] spanish, out byte[] page)
     {
         page = SyntheticExd.BuildExd(english, 8);
-        var target = Path.Combine(_directory, "arbol", "files", "exd", "hoja_0_en.exd");
+        var target = Path.Combine(_directory, "tree", "files", "exd", "hoja_0_en.exd");
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
         File.WriteAllBytes(target, SyntheticExd.BuildExd(spanish, 8));
-        var cache = Path.Combine(_directory, "textos.bin");
-        SpanishTextFile.Build(Path.Combine(_directory, "arbol"), new OnePage(page, Layout), "v1", cache);
+        var cache = Path.Combine(_directory, "texts.bin");
+        SpanishTextFile.Build(Path.Combine(_directory, "tree"), new OnePage(page, Layout), "v1", cache);
         return new SpanishTextFile(cache);
     }
 
@@ -229,13 +229,13 @@ public sealed class RowStoreTests : IDisposable
         var page = SyntheticExd.BuildExd([(1u, ["Sword", "A sword."])], 8);
         foreach (var sheet in new[] { "item", "addon" })
         {
-            var target = Path.Combine(_directory, "arbol", "files", "exd", $"{sheet}_0_en.exd");
+            var target = Path.Combine(_directory, "tree", "files", "exd", $"{sheet}_0_en.exd");
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             File.WriteAllBytes(target, SyntheticExd.BuildExd([(1u, ["Espada", "Una espada."])], 8));
         }
 
         var cache = Path.Combine(_directory, "dos.bin");
-        SpanishTextFile.Build(Path.Combine(_directory, "arbol"), new Pages(page, Layout), "v1", cache);
+        SpanishTextFile.Build(Path.Combine(_directory, "tree"), new Pages(page, Layout), "v1", cache);
         return (new SpanishTextFile(cache), page);
     }
 

@@ -84,7 +84,7 @@ public sealed class PluginLoadProbe : IAsyncDisposable
 
         if (!readable)
         {
-            throw new InvalidOperationException("Dalamud no pudo leer exd/Addon.exh o exd/Addon_0_en.exd.");
+            throw new InvalidOperationException("Dalamud could not read exd/Addon.exh or exd/Addon_0_en.exd.");
         }
     }
 }

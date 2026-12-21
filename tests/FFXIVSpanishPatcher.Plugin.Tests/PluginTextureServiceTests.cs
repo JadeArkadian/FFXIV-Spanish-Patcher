@@ -113,7 +113,7 @@ public sealed class PluginTextureServiceTests : IDisposable
         Assert.Equal(3, service.CacheBytes);
         Assert.Equal(service.PublishedSetId, service.SetId);
         Assert.Equal(TextureStatusKind.Ready, service.Status.Kind);
-        Assert.Contains(reports, line => line.StartsWith("Descargando texturas", StringComparison.Ordinal));
+        Assert.Contains(reports, line => line.StartsWith(FFXIVSpanishPatcher.Plugin.Resources.Strings.TexturesDownloading[..10], StringComparison.Ordinal));
     }
 
     [Fact]

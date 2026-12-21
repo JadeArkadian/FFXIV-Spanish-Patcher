@@ -39,9 +39,9 @@ internal static class GameCode
     /// <summary>Every function above, for the check against an installed game.</summary>
     public static readonly (string Name, string Signature)[] Functions =
     [
-        ("StoreRow de tabla", StoreTable), ("StoreRow con límite", StoreRing), ("ExcelRow.Clear", Clear),
-        ("formateo de macros", Macro),
-        ("hojas cargadas", SheetList), ("tabla de TextureResourceHandle", TextureHandleTable),
+        ("table StoreRow", StoreTable), ("ring StoreRow", StoreRing), ("ExcelRow.Clear", Clear),
+        ("macro formatting", Macro),
+        ("loaded sheets", SheetList), ("TextureResourceHandle table", TextureHandleTable),
     ];
 
     /// <summary>
@@ -56,7 +56,7 @@ internal static class GameCode
     public const int Window = 0x100;
 
 #if DEBUG
-    /// <summary>Debug builds only: the checks named in ConfigDirectory/fallos.txt fail on purpose.</summary>
+    /// <summary>Debug builds only: the checks named in ConfigDirectory/faults.txt fail on purpose.</summary>
     internal static IReadOnlySet<string> Faults { get; set; } = new HashSet<string>();
 
     private static bool Fault(string name) => Faults.Contains(name);
@@ -67,7 +67,7 @@ internal static class GameCode
     public static nint Single(ISigScanner scanner, string signature, string name)
         => !Fault(name) && scanner.ScanAllText(signature) is [var address]
             ? address
-            : throw new InvalidOperationException($"No hay una única coincidencia para {name}.");
+            : throw new InvalidOperationException($"No single match for {name}.");
 
     /// <summary>
     /// Where the table resolver keeps its pages and rows. Not in FFXIVClientStructs: read from the

@@ -55,7 +55,7 @@ public sealed class PluginPackageTests
         var packageSize = new FileInfo(packagePath).Length;
         Assert.True(
             packageSize < pluginDll.Length + (8 * 1024 * 1024),
-            $"El ZIP del plugin pesa {packageSize} bytes, demasiado para una DLL de {pluginDll.Length}.");
+            $"The plugin ZIP is {packageSize} bytes, too large for a {pluginDll.Length}-byte DLL.");
 
         using var manifest = JsonDocument.Parse(archive.GetEntry("FFXIVSpanishTranslationManager.json")!.Open());
         Assert.Equal("FFXIVSpanishTranslationManager", manifest.RootElement.GetProperty("InternalName").GetString());
@@ -121,7 +121,7 @@ public sealed class PluginPackageTests
             "Release",
             "FFXIVSpanishTranslationManager",
             "latest.zip");
-        Assert.True(File.Exists(package), $"No se generó paquete plugin: {package}");
+        Assert.True(File.Exists(package), $"No plugin package was built: {package}");
         return package;
     }
 }

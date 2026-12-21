@@ -6,10 +6,9 @@ namespace FFXIVSpanishPatcher.Plugin;
 /// </summary>
 public static class GameVersionText
 {
-    public const string Unknown = "desconocida";
+    public const string Unknown = "unknown";
 
     public static bool IsUnknown(string? value)
         => String.IsNullOrWhiteSpace(value)
-            || StringComparer.OrdinalIgnoreCase.Equals(value, Unknown)
-            || StringComparer.OrdinalIgnoreCase.Equals(value, "sin datos");
+            || StringComparer.OrdinalIgnoreCase.Equals(value, Unknown);
 }

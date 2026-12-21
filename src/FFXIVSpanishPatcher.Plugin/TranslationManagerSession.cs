@@ -1,5 +1,6 @@
 using FFXIVSpanishPatcher.Pipeline;
 using FFXIVSpanishPatcher.Plugin.Engine;
+using FFXIVSpanishPatcher.Plugin.Resources;
 using Markdig.Syntax;
 
 namespace FFXIVSpanishPatcher.Plugin;
@@ -13,7 +14,7 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
 {
     /// <summary>Keys offered to show the original, with their virtual key codes.</summary>
     public static readonly (string Name, int Key)[] Keys =
-        [("Ctrl derecho", 0xA3), ("Bloq Despl", 0x91), ("Pausa", 0x13), ("F12", 0x7B)];
+        [(Strings.KeyRightCtrl, 0xA3), (Strings.KeyScrollLock, 0x91), (Strings.KeyPause, 0x13), (Strings.KeyF12, 0x7B)];
 
     private readonly DalamudServices _dalamud;
     private readonly TranslationManagerNotifications _notifications;
@@ -66,7 +67,7 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
         if (_store.IsReadOnly)
         {
             _dalamud.Log.Warning(
-                "La configuración usa la versión futura {ConfigurationVersion}; se usarán los ajustes conocidos sin guardar cambios.",
+                "Configuration version {ConfigurationVersion} is newer than this plugin: known settings are used and changes are not saved.",
                 Configuration.Version);
         }
 
@@ -153,7 +154,7 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
                     _ => PluginEventSeverity.Information,
                 },
                 $"{ui.Title}. {ui.Message}"));
-            _dalamud.Log.Information("Estado: {State}", state);
+            _dalamud.Log.Information("State: {State}", state);
         }
 
         if (Interlocked.Exchange(ref _pluginUpdateToastPending, 0) != 0
@@ -165,8 +166,8 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
     }
 
     private string Diagnostic()
-        => $"Plugin {PluginVersion?.ToString() ?? "sin datos"} · FFXIV {InstalledGameVersion ?? "sin datos"} · recomendada {RecommendedGameVersion ?? "sin datos"}\n"
-            + $"Configuración v{Configuration.Version}; traducción {(Configuration.TranslationEnabled ? "activa" : "desactivada")}; tecla {KeyName} ({Configuration.OriginalKeyMode}); categorías apagadas: {string.Join(", ", Configuration.DisabledTextCategories.Order())}\n"
+        => $"Plugin {PluginVersion?.ToString() ?? "unknown"} · FFXIV {InstalledGameVersion ?? "unknown"} · recommended {RecommendedGameVersion ?? "unknown"}\n"
+            + $"Configuration v{Configuration.Version}; translation {(Configuration.TranslationEnabled ? "on" : "off")}; key 0x{Configuration.OriginalKey:X2} ({Configuration.OriginalKeyMode}); categories off: {string.Join(", ", Configuration.DisabledTextCategories.Order())}\n"
             + _engine.Report();
 
     /// <summary>
@@ -178,7 +179,7 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
     {
         if (!PluginUpdateCheck.AppliesTo(_dalamud.PluginInterface.IsDev, PluginVersion) || PluginVersion is not { } installed)
         {
-            _dalamud.Log.Information("Compilación de desarrollo: no se comprueba si hay una versión nueva del plugin.");
+            _dalamud.Log.Information("Development build: not checking for a newer plugin version.");
             return;
         }
 
@@ -196,7 +197,7 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
                 }
 
                 _dalamud.Log.Information(
-                    "Hay una versión nueva del plugin: {Published} (instalada {Installed}).",
+                    "A newer plugin version is published: {Published} (installed {Installed}).",
                     PluginUpdateCheck.Display(newer),
                     PluginUpdateCheck.Display(installed));
                 _availablePluginUpdate = newer;
@@ -205,7 +206,7 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
             }
             catch (Exception exception)
             {
-                _dalamud.Log.Warning(exception, "No se pudo comprobar si hay una versión nueva del plugin.");
+                _dalamud.Log.Warning(exception, "Could not check for a newer plugin version.");
             }
         }, cancellationToken);
     }
@@ -224,9 +225,9 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
         }
         catch (Exception exception) when (exception is IOException or InvalidDataException)
         {
-            _dalamud.Log.Warning(exception, "El historial Markdown incluido no es compatible.");
+            _dalamud.Log.Warning(exception, "The embedded milestones Markdown is not supported.");
         }
 
-        return parser.Parse("# Hitos de traducción\n\nNo se han podido cargar los hitos incluidos.");
+        return parser.Parse(Strings.MilestonesMissing);
     }
 }

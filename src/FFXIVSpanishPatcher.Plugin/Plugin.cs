@@ -5,6 +5,7 @@ using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
 using Dalamud.Utility;
 using FFXIVSpanishPatcher.Pipeline;
+using FFXIVSpanishPatcher.Plugin.Resources;
 
 namespace FFXIVSpanishPatcher.Plugin;
 
@@ -50,7 +51,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
 
         CommandManager.AddHandler(OpenCommandName, new CommandInfo(OnCommand)
         {
-            HelpMessage = "Abre FFXIV Spanish Translation Manager. Con «reportar», abre el formulario de erratas.",
+            HelpMessage = Strings.CommandHelp,
         });
         PluginInterface.UiBuilder.Draw += _window.Draw;
         PluginInterface.UiBuilder.OpenConfigUi += _window.Open;

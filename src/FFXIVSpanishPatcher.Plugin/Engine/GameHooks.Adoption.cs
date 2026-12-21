@@ -51,7 +51,7 @@ internal sealed unsafe partial class GameHooks
         var module = (byte*)framework->ExdModule->ExcelModule;
         if (!SafeMemory.Readable((nint)module + layout.Lists, layout.Buckets * layout.Stride))
         {
-            return LayoutChanged("la lista de hojas cargadas no es legible");
+            return LayoutChanged("the loaded sheets list is not readable");
         }
 
         for (var bucket = 0; bucket < layout.Buckets; bucket++)
@@ -61,14 +61,14 @@ internal sealed unsafe partial class GameHooks
             var count = *(int*)(list + layout.Count);
             if (count is < 0 or > MaxListedSheets)
             {
-                return LayoutChanged($"lista de hojas {bucket} con {count} entradas");
+                return LayoutChanged($"sheet list {bucket} with {count} entries");
             }
 
             for (var left = count; left > 0 && sheet != null; left--, ordinal++)
             {
                 if (!SafeMemory.Readable((nint)sheet, sizeof(ExcelSheet)))
                 {
-                    return LayoutChanged($"entrada {ordinal} de la lista de hojas no legible");
+                    return LayoutChanged($"sheet list entry {ordinal} not readable");
                 }
 
                 var resolver = (byte*)sheet->RowResolver;
@@ -142,7 +142,7 @@ internal sealed unsafe partial class GameHooks
         // is skipped without writing.
         if (!SafeMemory.Readable((nint)resolver, sizeof(RingBufferExcelPageRowResolver)) || !SafeMemory.Readable(*(nint*)resolver, 4 * sizeof(nint)))
         {
-            LayoutChanged("resolutor de filas no legible");
+            LayoutChanged("row resolver not readable");
             return 0;
         }
 
@@ -154,7 +154,7 @@ internal sealed unsafe partial class GameHooks
             var pages = *(byte**)(resolver + table.Pages);
             if (blocks > 4096 || (blocks > 0 && !SafeMemory.Readable((nint)pages, (int)blocks * table.PageSize)))
             {
-                LayoutChanged($"tabla de filas con {blocks} bloques no legible");
+                LayoutChanged($"row table with {blocks} blocks not readable");
                 return 0;
             }
 
@@ -165,7 +165,7 @@ internal sealed unsafe partial class GameHooks
                 var slotArray = *(byte**)(page + table.Slots);
                 if (slots > MaxPageSlots || (slots > 0 && !SafeMemory.Readable((nint)slotArray, (int)slots * GameCode.TableLayout.SlotSize)))
                 {
-                    LayoutChanged($"página de filas con {slots} huecos no legible");
+                    LayoutChanged($"row page with {slots} slots not readable");
                     return 0;
                 }
 
@@ -199,7 +199,7 @@ internal sealed unsafe partial class GameHooks
             var count = ring->RowsAllocated;
             if (count > MaxRingRows)
             {
-                LayoutChanged($"anillo de filas con {count} nodos");
+                LayoutChanged($"row ring with {count} nodes");
                 return 0;
             }
 
@@ -207,7 +207,7 @@ internal sealed unsafe partial class GameHooks
             {
                 if (!SafeMemory.Readable((nint)node, sizeof(RingBufferExcelPageRowResolver.RowWrapperList)))
                 {
-                    LayoutChanged("nodo del anillo de filas no legible");
+                    LayoutChanged("row ring node not readable");
                     return 0;
                 }
 
@@ -254,7 +254,7 @@ internal sealed unsafe partial class GameHooks
         // shortcut: memory queries are slow under Wine, so only the first rows of each resolver are queried; the layout holds for all or none.
         if (seen++ < 4 && (!SafeMemory.Readable(row, sizeof(ExcelRow)) || !SafeMemory.Readable((nint)((ExcelRow*)row)->Data, 4)))
         {
-            LayoutChanged("fila o datos de fila no legibles");
+            LayoutChanged("row or row data not readable");
             return null;
         }
 
@@ -263,7 +263,7 @@ internal sealed unsafe partial class GameHooks
         {
             if (!SafeMemory.IsSheet(sheet))
             {
-                LayoutChanged("la fila no apunta a una hoja");
+                LayoutChanged("the row does not point to a sheet");
                 return null;
             }
 
@@ -271,7 +271,7 @@ internal sealed unsafe partial class GameHooks
         }
         else if (sheet != rowsSheet)
         {
-            LayoutChanged("filas de un mismo resolutor con hojas distintas");
+            LayoutChanged("rows of one resolver with different sheets");
             return null;
         }
 
@@ -287,7 +287,7 @@ internal sealed unsafe partial class GameHooks
     {
         if (Failure is null)
         {
-            Failure = $"La memoria del juego no tiene la forma esperada ({what}); probablemente un parche. No se traducen más filas.";
+            Failure = $"Game memory is not shaped as expected ({what}), probably after a patch. No more rows are translated.";
             _log.Warning(Failure);
         }
 

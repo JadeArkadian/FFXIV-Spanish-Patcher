@@ -18,7 +18,7 @@ internal sealed class DalamudBuildInputProvider(Assembly assembly, IDataManager 
     {
         cancellationToken.ThrowIfCancellationRequested();
         using var corpus = assembly.GetManifestResourceStream("FFXIVSpanishTranslationManager.translations.dat")
-            ?? throw new InvalidOperationException("No se encontró el corpus embebido.");
+            ?? throw new InvalidOperationException("The embedded corpus was not found.");
         var corpusHash = Convert.ToHexString(SHA256.HashData(corpus));
         cancellationToken.ThrowIfCancellationRequested();
         // Dalamud already owns the active Lumina instance. Prefer its data root over independent
@@ -32,7 +32,7 @@ internal sealed class DalamudBuildInputProvider(Assembly assembly, IDataManager 
     public static string ReadRecommendedGameVersion(Assembly assembly)
     {
         using var stream = assembly.GetManifestResourceStream("FFXIVSpanishTranslationManager.recommended-game-version.txt")
-            ?? throw new InvalidOperationException("No se encontró la versión recomendada embebida.");
+            ?? throw new InvalidOperationException("The embedded recommended game version was not found.");
         using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
         return reader.ReadToEnd().Trim();
     }

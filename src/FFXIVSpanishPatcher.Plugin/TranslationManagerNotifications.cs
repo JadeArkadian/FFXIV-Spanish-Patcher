@@ -3,6 +3,7 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.ImGuiNotification;
 using Dalamud.Interface.Textures;
 using Dalamud.Interface;
+using FFXIVSpanishPatcher.Plugin.Resources;
 
 namespace FFXIVSpanishPatcher.Plugin;
 
@@ -26,9 +27,8 @@ internal sealed class TranslationManagerNotifications(DalamudServices dalamud)
     {
         _pluginUpdate?.DismissNow();
         _pluginUpdate = Show(
-            "Nueva versión disponible",
-            $"Hay una versión nueva del gestor de traducción: {PluginUpdateCheck.Display(published)} "
-            + $"(tienes la {PluginUpdateCheck.Display(installed)}). Haz clic aquí para actualizarla.",
+            Strings.UpdateNotificationTitle,
+            Loc.Format(Strings.UpdateNotificationBody, PluginUpdateCheck.Display(published), PluginUpdateCheck.Display(installed)),
             NotificationType.Warning,
             () => dalamud.PluginInterface.OpenPluginInstallerTo(PluginInstallerOpenKind.UpdateablePlugins));
     }

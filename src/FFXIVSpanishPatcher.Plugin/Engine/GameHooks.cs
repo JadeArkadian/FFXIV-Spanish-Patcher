@@ -44,26 +44,26 @@ internal sealed unsafe partial class GameHooks : IGameHeap, IDisposable
         _texts = texts;
         Game = game;
         Rows = new RowStore(this);
-        _storeTable = GameCode.Single(scanner, GameCode.StoreTable, "StoreRow de tabla");
-        _storeRing = GameCode.Single(scanner, GameCode.StoreRing, "StoreRow con límite");
+        _storeTable = GameCode.Single(scanner, GameCode.StoreTable, "table StoreRow");
+        _storeRing = GameCode.Single(scanner, GameCode.StoreRing, "ring StoreRow");
         var clear = GameCode.Single(scanner, GameCode.Clear, "ExcelRow.Clear");
         var setText = AtkTextNode.Addresses.SetText.Value;
         if (setText == 0)
         {
-            throw new InvalidOperationException("FFXIVClientStructs no ha encontrado AtkTextNode.SetText.");
+            throw new InvalidOperationException("FFXIVClientStructs did not find AtkTextNode.SetText.");
         }
 
         var setupText = AtkUldManager.Addresses.SetupText.Value;
         if (setupText == 0 || GameCode.ReadLabelCall(new ReadOnlySpan<byte>((void*)setupText, GameCode.Window)) is not { } label)
         {
-            throw new InvalidOperationException("AtkUldManager.SetupText ya no busca los rótulos como se esperaba.");
+            throw new InvalidOperationException("AtkUldManager.SetupText no longer looks labels up as expected.");
         }
 
         Label = (delegate* unmanaged<nint, uint, int, byte*>)(setupText + label);
 
         if (GameCode.ReadAllocatorLoad(new ReadOnlySpan<byte>((void*)clear, GameCode.Window)) is not { } at)
         {
-            throw new InvalidOperationException("ExcelRow.Clear no libera la fila como se esperaba.");
+            throw new InvalidOperationException("ExcelRow.Clear no longer frees the row as expected.");
         }
 
         var load = (byte*)clear + at;
@@ -71,7 +71,7 @@ internal sealed unsafe partial class GameHooks : IGameHeap, IDisposable
         _table = GameCode.ReadTableLayout(new ReadOnlySpan<byte>((void*)_storeTable, GameCode.Window));
         if (_table is null)
         {
-            log.Warning("StoreRow de tabla ya no tiene la forma esperada: las filas cargadas antes que el plugin en esas hojas no se traducen hasta que el juego las vuelva a cargar.");
+            log.Warning("Table StoreRow changed shape: rows loaded before the plugin in those sheets stay untranslated until the game loads them again.");
         }
 
         _sheetList = scanner.ScanAllText(GameCode.SheetList) is [var sheetList]
@@ -79,7 +79,7 @@ internal sealed unsafe partial class GameHooks : IGameHeap, IDisposable
             : null;
         if (_sheetList is null)
         {
-            log.Warning("La lista de hojas cargadas ya no tiene la forma esperada: las filas cargadas antes que el plugin no se traducen hasta que el juego las vuelva a cargar.");
+            log.Warning("The loaded sheets list changed shape: rows loaded before the plugin stay untranslated until the game loads them again.");
         }
 
         _storeTableHook = interop.HookFromAddress<StoreRowDelegate>(_storeTable, StoreTable);
@@ -175,7 +175,7 @@ internal sealed unsafe partial class GameHooks : IGameHeap, IDisposable
                 && (!SafeMemory.Readable(row, sizeof(ExcelRow)) || !SafeMemory.Readable((nint)descriptor, 8)
                     || ((byte*)((ExcelRow*)row)->Sheet is var sheet && sheet != null && !SafeMemory.IsSheet(sheet))))
             {
-                LayoutChanged("la fila que guarda el juego no tiene la forma esperada");
+                LayoutChanged("the row the game stores is not shaped as expected");
                 return;
             }
 
@@ -188,7 +188,7 @@ internal sealed unsafe partial class GameHooks : IGameHeap, IDisposable
         {
             // An exception must not cross into the game. The row keeps the text it came with.
             Failure = exception.Message;
-            _log.Error(exception, "Se deja de traducir filas nuevas.");
+            _log.Error(exception, "No longer translating new rows.");
         }
 
         Interlocked.Add(ref _storeTicks, Stopwatch.GetTimestamp() - started);
@@ -307,7 +307,7 @@ internal sealed unsafe partial class GameHooks : IGameHeap, IDisposable
         {
             // An exception must not cross into the game.
             SetTextFailure = exception.Message;
-            _log.Error(exception, "Se deja de anotar los textos que recibe cada nodo.");
+            _log.Error(exception, "No longer recording the texts each node is given.");
         }
 
         _setTextTicks += Stopwatch.GetTimestamp() - started;

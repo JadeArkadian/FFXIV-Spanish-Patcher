@@ -54,7 +54,7 @@ public sealed class PluginConfiguration : IPluginConfiguration
 
         if (saved.Version < 0)
         {
-            throw new InvalidOperationException($"La configuración tiene versión inválida {saved.Version}.");
+            throw new InvalidOperationException($"The configuration has an invalid version {saved.Version}.");
         }
 
         if (saved.Version < 3)

@@ -12,7 +12,7 @@ public sealed class TextCacheTests : IDisposable
     private readonly string _dir = Directory.CreateTempSubdirectory("textcache-").FullName;
     private readonly string _path;
 
-    public TextCacheTests() => _path = Path.Combine(_dir, "textos.bin");
+    public TextCacheTests() => _path = Path.Combine(_dir, "texts.bin");
 
     private sealed class OnePage(byte[] page, ExdLayout layout) : IBaseExdSource
     {
@@ -27,10 +27,10 @@ public sealed class TextCacheTests : IDisposable
     private void BuildSynthetic(string path, string stamp)
     {
         var english = SyntheticExd.BuildExd([(1u, ["Potion", "Restores HP."]), (2u, ["Ether", "Restores MP."])], 8);
-        var target = Path.Combine(_dir, "arbol", "files", "exd", "item_0_en.exd");
+        var target = Path.Combine(_dir, "tree", "files", "exd", "item_0_en.exd");
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
         File.WriteAllBytes(target, SyntheticExd.BuildExd([(1u, ["Poción", "Restaura PV."]), (2u, ["Éter", "Restores MP."])], 8));
-        SpanishTextFile.Build(Path.Combine(_dir, "arbol"), new OnePage(english, new ExdLayout(8, [0, 4])), stamp, path);
+        SpanishTextFile.Build(Path.Combine(_dir, "tree"), new OnePage(english, new ExdLayout(8, [0, 4])), stamp, path);
     }
 
     private static void Truncate(string path, bool half)
@@ -102,12 +102,12 @@ public sealed class TextCacheTests : IDisposable
     public void Stamp_carries_format_plugin_game_and_corpus()
         => Assert.Equal("1|0.7.5|2026.11.25.0000.0000|ABC", TextCache.Stamp("0.7.5", "2026.11.25.0000.0000", "ABC"));
 
-    /// <summary>Opt-in: needs a local game (DIRECTO_GAME).</summary>
+    /// <summary>Opt-in: needs a local game (FFXIV_GAME_DIR).</summary>
     [Fact]
     public async Task The_plugin_generates_its_own_texts_and_cleans_up()
     {
-        var gamePath = Environment.GetEnvironmentVariable("DIRECTO_GAME");
-        Assert.SkipWhen(gamePath is null, "DIRECTO_GAME no definido");
+        var gamePath = Environment.GetEnvironmentVariable("FFXIV_GAME_DIR");
+        Assert.SkipWhen(gamePath is null, "FFXIV_GAME_DIR is not set");
         TextCache.Build(GameLocator.Open(gamePath), _dir, "real", _path, CancellationToken.None);
 
         Assert.Equal([_path], Directory.EnumerateFileSystemEntries(_dir));

@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using FFXIVSpanishPatcher.Pipeline;
+using FFXIVSpanishPatcher.Plugin.Resources;
 
 namespace FFXIVSpanishPatcher.Plugin;
 
@@ -65,7 +66,7 @@ public sealed class PluginTextureService(string cacheDirectory, HttpClient http,
 
     public static readonly Uri PublishedRepository = new("https://raw.githubusercontent.com/JadeArkadian/FFXIV-Spanish-Textures/main/");
 
-    private static readonly TextureStatus IdleStatus = new(TextureStatusKind.Idle, "Se descargan al instalar o regenerar la traducción.");
+    private static readonly TextureStatus IdleStatus = new(TextureStatusKind.Idle, Strings.TexturesIdle);
     private CancellationTokenSource? _check;
     private volatile TextureStatus _status = IdleStatus;
     private volatile string _setId = string.Empty;
@@ -136,7 +137,7 @@ public sealed class PluginTextureService(string cacheDirectory, HttpClient http,
                 if (update.Total > 0)
                 {
                     Say(TextureStatusKind.Working,
-                        $"Descargando texturas: {update.Done:N0} de {update.Total:N0} ({Megabytes(update.BytesDone)} de {Megabytes(update.BytesTotal)})");
+                        Loc.Format(Strings.TexturesDownloading, update.Done, update.Total, Megabytes(update.BytesDone), Megabytes(update.BytesTotal)));
                 }
             });
             var result = await CreateDownloader(cache).UpdateAsync(progress, cancellation).ConfigureAwait(false);
@@ -154,9 +155,9 @@ public sealed class PluginTextureService(string cacheDirectory, HttpClient http,
 
             Say(TextureStatusKind.Problem, result.Status switch
             {
-                TextureUpdateStatus.UnsupportedManifest => "Las texturas publicadas necesitan una versión más nueva del plugin.",
-                _ when result.Manifest is null => "No se pudo consultar el repositorio de texturas; se usan las ya descargadas.",
-                _ => $"Faltan {result.Missing:N0} texturas por descargar; se usan las ya descargadas.",
+                TextureUpdateStatus.UnsupportedManifest => Strings.TexturesNeedNewerPlugin,
+                _ when result.Manifest is null => Strings.TexturesRepositoryUnreachableUsingCache,
+                _ => Loc.Format(Strings.TexturesMissingUsingCache, result.Missing),
             });
             return false;
         }
@@ -164,13 +165,13 @@ public sealed class PluginTextureService(string cacheDirectory, HttpClient http,
         {
             // Leave "Working" behind: nobody else resets the status of an abandoned download.
             ReadCache(cache);
-            Say(TextureStatusKind.Problem, "Descarga de texturas cancelada; se conservan las ya descargadas.");
+            Say(TextureStatusKind.Problem, Strings.TexturesDownloadCancelled);
             throw;
         }
         catch (Exception exception) when (exception is IOException or HttpRequestException or UnauthorizedAccessException)
         {
             ReadCache(cache);
-            Say(TextureStatusKind.Problem, $"La descarga de texturas falló: {exception.Message}");
+            Say(TextureStatusKind.Problem, Loc.Format(Strings.TexturesDownloadFailed, exception.Message));
             return false;
         }
     }
@@ -200,13 +201,13 @@ public sealed class PluginTextureService(string cacheDirectory, HttpClient http,
 
             if (manifest is null)
             {
-                _status = new TextureStatus(TextureStatusKind.Problem, "No se pudo consultar el repositorio de texturas.");
+                _status = new TextureStatus(TextureStatusKind.Problem, Strings.TexturesRepositoryUnreachable);
                 return;
             }
 
             if (!manifest.IsSupported)
             {
-                _status = new TextureStatus(TextureStatusKind.Problem, "Las texturas publicadas necesitan una versión más nueva del plugin.");
+                _status = new TextureStatus(TextureStatusKind.Problem, Strings.TexturesNeedNewerPlugin);
                 return;
             }
 
@@ -221,7 +222,7 @@ public sealed class PluginTextureService(string cacheDirectory, HttpClient http,
             var pending = cache.Diff(manifest);
             _status = new TextureStatus(
                 TextureStatusKind.UpdateAvailable,
-                $"Descarga pendiente: {pending.ToDownload.Count:N0} texturas ({Megabytes(pending.DownloadBytes)}). Se incluyen al regenerar la traducción.");
+                Loc.Format(Strings.TexturesPending, pending.ToDownload.Count, Megabytes(pending.DownloadBytes)));
             Interlocked.Exchange(ref _changed, 1);
         }
         catch (OperationCanceledException)
@@ -229,7 +230,7 @@ public sealed class PluginTextureService(string cacheDirectory, HttpClient http,
         }
         catch (Exception exception) when (exception is IOException or HttpRequestException or UnauthorizedAccessException)
         {
-            _status = new TextureStatus(TextureStatusKind.Problem, $"No se pudo comprobar las texturas: {exception.Message}");
+            _status = new TextureStatus(TextureStatusKind.Problem, Loc.Format(Strings.TexturesCheckFailed, exception.Message));
         }
     }
 
@@ -243,7 +244,7 @@ public sealed class PluginTextureService(string cacheDirectory, HttpClient http,
     }
 
     private string ReadyMessage(TextureCache cache)
-        => $"Texturas al día: {cache.Entries().Count:N0} ({Megabytes(CacheBytes)}).";
+        => Loc.Format(Strings.TexturesUpToDate, cache.Entries().Count, Megabytes(CacheBytes));
 
     private static string Identify(IReadOnlyList<TextureManifestEntry> entries)
         => entries.Count == 0
@@ -251,7 +252,7 @@ public sealed class PluginTextureService(string cacheDirectory, HttpClient http,
             : Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(
                 string.Join('\n', entries.OrderBy(entry => entry.Path, StringComparer.Ordinal).Select(entry => $"{entry.Path}:{entry.Sha256}")))));
 
-    public static string Megabytes(long bytes) => $"{bytes / 1048576.0:N1} MB";
+    public static string Megabytes(long bytes) => (bytes / 1048576.0).ToString("N1", Loc.Culture) + " MB";
 
     /// <summary>Reports on the calling thread: there is no UI thread to marshal to here.</summary>
     private sealed class InlineProgress(Action<TextureDownloadProgress> report) : IProgress<TextureDownloadProgress>

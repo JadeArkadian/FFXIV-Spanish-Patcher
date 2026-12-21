@@ -323,3 +323,6 @@ Reglas que no cambian:
 - Desinstalar o descargar el plugin nunca borra el mod de Penumbra.
 - Cada etapa requiere tests, smoke humano y nueva aprobacion antes de su commit.
 - `docs/PLUGIN.md` describe el comportamiento visible: actualizarlo cuando cambie.
+- Código del plugin legible sin saber español: nombres, comentarios, logs, excepciones y diagnóstico
+  en inglés. Todo texto que ve el usuario va en `Resources/Strings.resx` (castellano neutro, claves
+  en inglés) y se formatea con `Loc.Format`; nunca literales en castellano en el código.

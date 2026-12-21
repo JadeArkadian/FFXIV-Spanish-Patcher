@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
@@ -9,6 +8,7 @@ using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
 using FFXIVSpanishPatcher.Pipeline;
 using FFXIVSpanishPatcher.Plugin.Engine;
+using FFXIVSpanishPatcher.Plugin.Resources;
 
 namespace FFXIVSpanishPatcher.Plugin;
 
@@ -43,6 +43,10 @@ internal sealed class TranslationManagerWindow : IDisposable
     private static readonly Vector4 Green = new(0.345f, 0.875f, 0.651f, 1f);
     private static readonly Vector4 Red = new(0.941f, 0.353f, 0.353f, 1f);
     private const string LogoResource = "FFXIVSpanishTranslationManager.logo-git.png";
+    // Popup ids, apart from the text they show, so a translated title never changes them.
+    private const string MilestonesPopup = "milestones";
+    private const string HistoryPopup = "history";
+    private const string LegalPopup = "legal";
     private const ImGuiWindowFlags PopupContentFlags = ImGuiWindowFlags.AlwaysUseWindowPadding;
     private const int VisualStyleColorCount = 21;
     private const int VisualStyleVarCount = 9;
@@ -60,7 +64,6 @@ internal sealed class TranslationManagerWindow : IDisposable
     private readonly IFontHandle _titleFont;
     private readonly IFontHandle _largeIconFont;
     private readonly List<PluginEvent> _eventHistory = [];
-    private static readonly CultureInfo Spanish = CultureInfo.GetCultureInfo("es-ES");
     private bool _windowOpen;
     private bool _openMilestonesRequested;
     private bool _openHistoryRequested;
@@ -119,7 +122,7 @@ internal sealed class TranslationManagerWindow : IDisposable
             // content caps it, and then it scrolls.
             ImGui.SetNextWindowSizeConstraints(Vector2.Zero, ImGui.GetMainViewport().WorkSize);
             if (!ImGui.Begin(
-                    "FFXIV Spanish Translation Manager",
+                    $"{Strings.WindowTitle}###manager",
                     ref _windowOpen,
                     ImGuiWindowFlags.AlwaysAutoResize))
             {
@@ -453,12 +456,12 @@ internal sealed class TranslationManagerWindow : IDisposable
         ImGui.PopStyleVar();
         using (_titleFont.Push())
         {
-            ImGui.TextColored(Cyan, "FFXIV");
+            ImGui.TextColored(Cyan, Strings.HeaderBrand);
             ImGui.SameLine(0f, 8f * Scale);
-            ImGui.TextUnformatted("EN ESPAÑOL");
+            ImGui.TextUnformatted(Strings.HeaderTitle);
         }
 
-        ImGui.TextColored(Gold, "Traducción al castellano");
+        ImGui.TextColored(Gold, Strings.HeaderSubtitle);
         ImGui.EndGroup();
         EndCard();
     }
@@ -469,11 +472,11 @@ internal sealed class TranslationManagerWindow : IDisposable
         // button gets the same padding around its own content and the row still spans the window.
         ReadOnlySpan<(FontAwesomeIcon Icon, string Label)> buttons =
         [
-            (FontAwesomeIcon.Scroll, "Hitos de traducción"),
-            (FontAwesomeIcon.History, "Historial de sesión"),
-            (FontAwesomeIcon.BalanceScale, "Aviso legal"),
-            (FontAwesomeIcon.Clipboard, "Copiar diagnóstico"),
-            (FontAwesomeIcon.Bug, "Reportar errata"),
+            (FontAwesomeIcon.Scroll, Strings.MilestonesButton),
+            (FontAwesomeIcon.History, Strings.HistoryButton),
+            (FontAwesomeIcon.BalanceScale, Strings.LegalButton),
+            (FontAwesomeIcon.Clipboard, Strings.CopyDiagnosticButton),
+            (FontAwesomeIcon.Bug, Strings.ReportTypoButton),
         ];
         var gap = ImGui.GetStyle().ItemSpacing.X;
         var content = 0f;
@@ -541,18 +544,17 @@ internal sealed class TranslationManagerWindow : IDisposable
         ImGui.SameLine(0f, 8f * Scale);
         ImGui.BeginGroup();
         ImGui.PushTextWrapPos(rightColumn - columnGap);
-        ImGui.TextColored(Cyan, $"Nueva versión disponible: {PluginUpdateCheck.Display(published)}");
+        ImGui.TextColored(Cyan, Loc.Format(Strings.UpdateAvailableTitle, PluginUpdateCheck.Display(published)));
         DrawWrapped(
             Muted,
-            $"Tienes instalada la {PluginUpdateCheck.Display(installed)}. "
-            + "Las traducciones y correcciones nuevas llegan con la actualización del plugin.");
+            Loc.Format(Strings.UpdateAvailableBody, PluginUpdateCheck.Display(installed)));
         ImGui.PopTextWrapPos();
         ImGui.EndGroup();
         ImGui.EndGroup();
 
         ImGui.SameLine();
         ImGui.SetCursorPosX(rightColumn);
-        if (IconTextButton(FontAwesomeIcon.Download, "Actualizar plugin", actionWidth, primary: true))
+        if (IconTextButton(FontAwesomeIcon.Download, Strings.UpdatePluginButton, actionWidth, primary: true))
         {
             PluginInterface.OpenPluginInstallerTo(PluginInstallerOpenKind.UpdateablePlugins);
         }
@@ -595,7 +597,7 @@ internal sealed class TranslationManagerWindow : IDisposable
         ImGui.Spacing();
         var enabled = ui.TranslationEnabled;
         ImGui.BeginDisabled(_session.IsConfigurationReadOnly);
-        if (DrawFramedCheckbox("Traducción activa", ref enabled))
+        if (DrawFramedCheckbox(Strings.TranslationEnabledCheckbox, ref enabled))
         {
             _session.SetTranslationEnabled(enabled);
         }
@@ -613,19 +615,19 @@ internal sealed class TranslationManagerWindow : IDisposable
             ImGui.BeginGroup();
             if (ui.State == EngineState.BuildFailed)
             {
-                if (IconTextButton(FontAwesomeIcon.Redo, "Reintentar", actionWidth, primary: true))
+                if (IconTextButton(FontAwesomeIcon.Redo, Strings.RetryButton, actionWidth, primary: true))
                 {
                     _session.RetryBuild();
                 }
             }
             else
             {
-                if (IconTextButton(FontAwesomeIcon.Play, "Activar de nuevo", actionWidth, primary: true))
+                if (IconTextButton(FontAwesomeIcon.Play, Strings.EnableAgainButton, actionWidth, primary: true))
                 {
                     _session.EnableAfterGuard();
                 }
 
-                if (IconTextButton(FontAwesomeIcon.Bug, "Reportar", actionWidth))
+                if (IconTextButton(FontAwesomeIcon.Bug, Strings.ReportButton, actionWidth))
                 {
                     _openReport();
                 }
@@ -664,12 +666,12 @@ internal sealed class TranslationManagerWindow : IDisposable
     {
         var configuration = _session.Configuration;
         BeginCard();
-        DrawCardTitle(FontAwesomeIcon.Eye, "Ver el original");
+        DrawCardTitle(FontAwesomeIcon.Eye, Strings.OriginalCardTitle);
         if (_session.IsConfigurationReadOnly)
         {
             DrawWrapped(
                 Gold,
-                $"Configuración v{configuration.Version}: se usarán los ajustes conocidos, pero los ajustes del plugin no se guardarán. Actualízalo para volver a editarlos.");
+                Loc.Format(Strings.FutureConfiguration, configuration.Version));
         }
 
         ImGui.BeginDisabled(_session.IsConfigurationReadOnly);
@@ -688,19 +690,19 @@ internal sealed class TranslationManagerWindow : IDisposable
         }
 
         ImGui.SameLine(0f, 16f * Scale);
-        if (ImGui.RadioButton("Mantener pulsada", configuration.OriginalKeyMode == OriginalKeyMode.Hold))
+        if (ImGui.RadioButton(Strings.OriginalHoldMode, configuration.OriginalKeyMode == OriginalKeyMode.Hold))
         {
             _session.SetKey(configuration.OriginalKey, OriginalKeyMode.Hold);
         }
 
         ImGui.SameLine();
-        if (ImGui.RadioButton("Pulsar para alternar", configuration.OriginalKeyMode == OriginalKeyMode.Toggle))
+        if (ImGui.RadioButton(Strings.OriginalToggleMode, configuration.OriginalKeyMode == OriginalKeyMode.Toggle))
         {
             _session.SetKey(configuration.OriginalKey, OriginalKeyMode.Toggle);
         }
 
         var indicator = configuration.ShowLanguageIndicator;
-        if (DrawFramedCheckbox("Indicador ES/EN en la barra del juego", ref indicator))
+        if (DrawFramedCheckbox(Strings.LanguageIndicatorCheckbox, ref indicator))
         {
             _session.SetShowLanguageIndicator(indicator);
         }
@@ -714,8 +716,8 @@ internal sealed class TranslationManagerWindow : IDisposable
         var configuration = _session.Configuration;
         var counts = _session.TextCountsByCategory;
         BeginCard();
-        DrawCardTitle(FontAwesomeIcon.LayerGroup, "Qué se traduce");
-        ImGui.TextColored(Cyan, "Textos");
+        DrawCardTitle(FontAwesomeIcon.LayerGroup, Strings.CategoriesCardTitle);
+        ImGui.TextColored(Cyan, Strings.CategoriesTextsColumn);
         ImGui.BeginDisabled(_session.IsConfigurationReadOnly);
         var left = ImGui.GetCursorPosX();
         var columnWidth = CardInnerWidth / 2f;
@@ -730,7 +732,7 @@ internal sealed class TranslationManagerWindow : IDisposable
             var category = TranslationCategoryCatalog.All[index];
             var enabled = !configuration.DisabledTextCategories.Contains(category.Domain);
             ImGui.PushID(category.Domain);
-            if (DrawFramedCheckbox(category.DisplayName, ref enabled))
+            if (DrawFramedCheckbox(Loc.Find($"CategoryName_{category.Domain}") ?? category.DisplayName, ref enabled))
             {
                 _session.SetTextCategory(category.Domain, enabled);
             }
@@ -739,7 +741,7 @@ internal sealed class TranslationManagerWindow : IDisposable
             {
                 ImGui.BeginTooltip();
                 ImGui.PushTextWrapPos(360f * Scale);
-                ImGui.TextUnformatted(category.Description);
+                ImGui.TextUnformatted(Loc.Find($"CategoryDescription_{category.Domain}") ?? category.Description);
                 ImGui.PopTextWrapPos();
                 ImGui.EndTooltip();
             }
@@ -748,13 +750,13 @@ internal sealed class TranslationManagerWindow : IDisposable
             if (counts.TryGetValue(category.Domain, out var count))
             {
                 ImGui.SameLine(0f, 6f * Scale);
-                ImGui.TextDisabled($"{count.ToString("N0", Spanish)} líneas");
+                ImGui.TextDisabled(Loc.Format(Strings.CategoryLineCount, count));
             }
         }
 
         ImGui.EndDisabled();
         ImGui.Spacing();
-        DrawWrapped(Muted, "Se aplica al instante. Pasa el cursor sobre una categoría para ver qué incluye.");
+        DrawWrapped(Muted, Strings.CategoriesHint);
         EndCard();
     }
 
@@ -770,26 +772,26 @@ internal sealed class TranslationManagerWindow : IDisposable
         {
             DrawIcon(FontAwesomeIcon.InfoCircle, Muted);
             ImGui.SameLine(0f, 8f * Scale);
-            ImGui.TextDisabled("No se ha podido comprobar la versión de FFXIV.");
+            ImGui.TextDisabled(Strings.VersionUnknown);
         }
         else if (matches)
         {
             DrawIcon(FontAwesomeIcon.CheckCircle, Green);
             ImGui.SameLine(0f, 8f * Scale);
-            ImGui.TextColored(Green, "Versión de FFXIV compatible");
+            ImGui.TextColored(Green, Strings.VersionCompatible);
         }
         else
         {
             DrawIcon(FontAwesomeIcon.ExclamationTriangle, Gold);
             ImGui.SameLine(0f, 8f * Scale);
-            ImGui.TextColored(Gold, "La versión instalada difiere de la recomendada");
+            ImGui.TextColored(Gold, Strings.VersionDiffers);
         }
 
         // The numbers are reference material: one quiet line, both versions only when they differ.
-        var details = $"Plugin {_session.PluginVersion?.ToString() ?? "sin datos"}  ·  FFXIV {installed ?? "sin datos"}";
+        var details = Loc.Format(Strings.VersionDetails, _session.PluginVersion?.ToString() ?? Strings.NoData, installed ?? Strings.NoData);
         if (!unknown && !matches)
         {
-            details += $"  ·  recomendada {recommended}";
+            details += Loc.Format(Strings.VersionRecommended, recommended);
         }
 
         DrawWrapped(Muted, details);
@@ -800,13 +802,13 @@ internal sealed class TranslationManagerWindow : IDisposable
 
     private void DrawInformationPopups()
     {
-        OpenRequestedPopup(ref _openMilestonesRequested, "Hitos de traducción");
-        OpenRequestedPopup(ref _openHistoryRequested, "Historial de sesión");
-        OpenRequestedPopup(ref _openLegalRequested, "Aviso legal");
+        OpenRequestedPopup(ref _openMilestonesRequested, MilestonesPopup);
+        OpenRequestedPopup(ref _openHistoryRequested, HistoryPopup);
+        OpenRequestedPopup(ref _openLegalRequested, LegalPopup);
 
         DrawMarkdownPopup();
         DrawHistoryPopup();
-        DrawTextPopup("Aviso legal", LegalNotice.Text);
+        DrawTextPopup(LegalPopup, Strings.LegalHeading, LegalNotice.Text);
     }
 
     private static void OpenRequestedPopup(ref bool requested, string name)
@@ -820,18 +822,18 @@ internal sealed class TranslationManagerWindow : IDisposable
         requested = false;
     }
 
-    private static void DrawTextPopup(string title, string text)
+    private static void DrawTextPopup(string id, string heading, string text)
     {
         PlaceNextPopup(760f, 470f);
-        if (!ImGui.BeginPopup(title))
+        if (!ImGui.BeginPopup(id))
         {
             return;
         }
 
-        ImGui.TextColored(Cyan, title.ToUpperInvariant());
+        ImGui.TextColored(Cyan, heading);
         ImGui.Separator();
         if (ImGui.BeginChild(
-                $"Contenido de {title}",
+                $"{id} content",
                 new Vector2(0f, -ImGui.GetFrameHeightWithSpacing()),
                 false,
                 PopupContentFlags))
@@ -839,7 +841,7 @@ internal sealed class TranslationManagerWindow : IDisposable
             ImGui.TextWrapped(text);
         }
         ImGui.EndChild();
-        if (ImGui.Button("Cerrar"))
+        if (ImGui.Button(Strings.CloseButton))
         {
             ImGui.CloseCurrentPopup();
         }
@@ -849,15 +851,15 @@ internal sealed class TranslationManagerWindow : IDisposable
     private void DrawMarkdownPopup()
     {
         PlaceNextPopup(860f, 620f);
-        if (!ImGui.BeginPopup("Hitos de traducción"))
+        if (!ImGui.BeginPopup(MilestonesPopup))
         {
             return;
         }
 
-        ImGui.TextColored(Cyan, "HITOS DE TRADUCCIÓN");
+        ImGui.TextColored(Cyan, Strings.MilestonesHeading);
         ImGui.Separator();
         if (ImGui.BeginChild(
-                "Documento de hitos",
+                "milestones document",
                 new Vector2(0f, -ImGui.GetFrameHeightWithSpacing()),
                 false,
                 PopupContentFlags))
@@ -868,11 +870,11 @@ internal sealed class TranslationManagerWindow : IDisposable
             }
             else
             {
-                ImGui.TextDisabled("El historial aún no está disponible.");
+                ImGui.TextDisabled(Strings.MilestonesUnavailable);
             }
         }
         ImGui.EndChild();
-        if (ImGui.Button("Cerrar"))
+        if (ImGui.Button(Strings.CloseButton))
         {
             ImGui.CloseCurrentPopup();
         }
@@ -882,15 +884,15 @@ internal sealed class TranslationManagerWindow : IDisposable
     private void DrawHistoryPopup()
     {
         PlaceNextPopup(760f, 470f);
-        if (!ImGui.BeginPopup("Historial de sesión"))
+        if (!ImGui.BeginPopup(HistoryPopup))
         {
             return;
         }
 
-        ImGui.TextColored(Cyan, "HISTORIAL DE ESTA SESIÓN");
+        ImGui.TextColored(Cyan, Strings.HistoryHeading);
         ImGui.Separator();
         if (ImGui.BeginChild(
-                "Eventos",
+                "events",
                 new Vector2(0f, -ImGui.GetFrameHeightWithSpacing()),
                 false,
                 PopupContentFlags))
@@ -901,7 +903,7 @@ internal sealed class TranslationManagerWindow : IDisposable
             }
         }
         ImGui.EndChild();
-        if (ImGui.Button("Cerrar"))
+        if (ImGui.Button(Strings.CloseButton))
         {
             ImGui.CloseCurrentPopup();
         }

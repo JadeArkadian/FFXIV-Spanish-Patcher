@@ -255,7 +255,7 @@ internal sealed unsafe class ScreenRefresher(GameHooks hooks)
     public string? LayoutFailure { get; private set; }
 
     private void LayoutChanged(string what)
-        => LayoutFailure ??= $"La memoria de las ventanas no tiene la forma esperada ({what}); probablemente un parche. No se refrescan títulos ni tooltips.";
+        => LayoutFailure ??= $"Window memory is not shaped as expected ({what}), probably after a patch. Titles and tooltips are not refreshed.";
 
     private void RefreshTooltips()
     {
@@ -276,7 +276,7 @@ internal sealed unsafe class ScreenRefresher(GameHooks hooks)
             // A flag the agent clears once it has refreshed: 0 or 1, or the field moved.
             if (item->Flag2 > 1)
             {
-                LayoutChanged($"refresco de ItemDetail {item->Flag2:X}");
+                LayoutChanged($"ItemDetail refresh {item->Flag2:X}");
                 return;
             }
 

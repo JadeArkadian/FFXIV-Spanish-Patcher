@@ -9,7 +9,7 @@ public sealed class TranslationManagerUiModelTests
 
     private static TranslationManagerUiSnapshot Ui(EngineState state, string? detail = null, double? progress = null,
         OriginalKeyMode mode = OriginalKeyMode.Hold, bool enabled = true)
-        => TranslationManagerUiModel.Create(new EngineSnapshot(state, detail, progress, 0, 0, 0), enabled, Key, mode, "diagnóstico");
+        => TranslationManagerUiModel.Create(new EngineSnapshot(state, detail, progress, 0, 0, 0), enabled, Key, mode, "diagnostic");
 
     [Fact]
     public void Preparing_shows_progress_and_neutral_tone()
@@ -73,7 +73,7 @@ public sealed class TranslationManagerUiModelTests
     [Fact]
     public void Waiting_for_update_warns()
     {
-        var ui = Ui(EngineState.WaitingForUpdate, detail: "No hay una única coincidencia para SetText.");
+        var ui = Ui(EngineState.WaitingForUpdate, detail: "No single match for SetText.");
 
         Assert.Equal("Esperando actualización", ui.Title);
         Assert.Equal("El juego se ha actualizado. Sigue en inglés, sin riesgo; el plugin se actualizará solo.", ui.Message);
@@ -104,6 +104,27 @@ public sealed class TranslationManagerUiModelTests
     [Fact]
     public void Diagnostic_is_passed_through()
     {
-        Assert.Equal("diagnóstico", Ui(EngineState.Active).Diagnostic);
+        Assert.Equal("diagnostic", Ui(EngineState.Active).Diagnostic);
+    }
+
+    [Fact]
+    public void Every_status_text_comes_from_the_resources()
+    {
+        foreach (var state in Enum.GetValues<EngineState>())
+        {
+            var ui = Ui(state, detail: "x");
+            Assert.False(string.IsNullOrWhiteSpace(ui.Title));
+            Assert.False(string.IsNullOrWhiteSpace(ui.Message));
+        }
+    }
+
+    [Fact]
+    public void Every_category_has_a_name_and_a_description()
+    {
+        foreach (var category in FFXIVSpanishPatcher.Pipeline.TranslationCategoryCatalog.All)
+        {
+            Assert.NotNull(FFXIVSpanishPatcher.Plugin.Resources.Loc.Find($"CategoryName_{category.Domain}"));
+            Assert.NotNull(FFXIVSpanishPatcher.Plugin.Resources.Loc.Find($"CategoryDescription_{category.Domain}"));
+        }
     }
 }

@@ -1,7 +1,7 @@
 namespace FFXIVSpanishPatcher.Plugin.Engine;
 
 /// <summary>
-/// The «arrancando» marker: written when the engine starts, removed once the game has run for a
+/// The «starting» marker: written when the engine starts, removed once the game has run for a
 /// minute or the plugin unloads cleanly. Found on load, it means the game closed shortly after the
 /// last start, so that session runs without translating, in case the plugin was the cause.
 /// </summary>
@@ -9,7 +9,7 @@ internal sealed class CrashGuard(string directory, Func<long> nowMs)
 {
     public const long WindowMs = 60_000;
 
-    private readonly string _marker = Path.Combine(directory, "arrancando");
+    private readonly string _marker = Path.Combine(directory, "starting");
     private long? _deadline;
 
     /// <summary>True once per crash: the marker is removed as it is reported.</summary>

@@ -3,14 +3,14 @@ using Xunit;
 
 namespace FFXIVSpanishPatcher.Plugin.Tests.Engine;
 
-/// <summary>Opt-in: needs a local game (DIRECTO_GAME). After a patch it names what to fix before the game is started.</summary>
+/// <summary>Opt-in: needs a local game (FFXIV_GAME_DIR). After a patch it names what to fix before the game is started.</summary>
 public sealed class GameCodeTests
 {
     [Fact]
     public void Everything_read_from_the_game_code_is_found_in_the_installed_game()
     {
-        var gamePath = Environment.GetEnvironmentVariable("DIRECTO_GAME");
-        Assert.SkipWhen(gamePath is null, "DIRECTO_GAME no definido");
+        var gamePath = Environment.GetEnvironmentVariable("FFXIV_GAME_DIR");
+        Assert.SkipWhen(gamePath is null, "FFXIV_GAME_DIR is not set");
         var code = File.ReadAllBytes(Path.Combine(gamePath!, "ffxiv_dx11.exe"));
 
         var missing = GameCode.Functions.Where(function => GameCode.FindOnce(code, function.Signature) is null).Select(function => function.Name).ToList();

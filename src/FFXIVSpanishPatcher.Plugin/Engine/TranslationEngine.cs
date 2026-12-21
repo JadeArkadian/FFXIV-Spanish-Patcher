@@ -5,6 +5,7 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using Dalamud.Bindings.ImGui;
 using FFXIVSpanishPatcher.Pipeline;
+using FFXIVSpanishPatcher.Plugin.Resources;
 
 namespace FFXIVSpanishPatcher.Plugin.Engine;
 
@@ -72,7 +73,7 @@ internal sealed class TranslationEngine : IAsyncDisposable
         _dalamud.PluginInterface.UiBuilder.Draw += ReadKeyboardOwner;
     }
 
-    private string CachePath => Path.Combine(_directory, "textos.bin");
+    private string CachePath => Path.Combine(_directory, "texts.bin");
 
     public OriginalSwitch Switch { get; } = new();
 
@@ -101,7 +102,7 @@ internal sealed class TranslationEngine : IAsyncDisposable
     public async Task LoadAsync(CancellationToken cancellation)
     {
 #if DEBUG
-        var faults = Path.Combine(_directory, "fallos.txt");
+        var faults = Path.Combine(_directory, "faults.txt");
         if (File.Exists(faults))
         {
             GameCode.Faults = File.ReadAllLines(faults).Select(line => line.Trim()).Where(line => line.Length > 0).ToHashSet();
@@ -116,7 +117,7 @@ internal sealed class TranslationEngine : IAsyncDisposable
         {
             // The session continues without translating; the configuration is not touched.
             SetState(EngineState.DisabledByGuard);
-            _dalamud.Log.Warning("La sesión anterior se cerró al poco de arrancar: hoy no se traduce.");
+            _dalamud.Log.Warning("The last session closed shortly after starting: not translating in this one.");
             return;
         }
 
@@ -284,17 +285,17 @@ internal sealed class TranslationEngine : IAsyncDisposable
     {
         var snapshot = Snapshot;
         var text = new StringBuilder();
-        text.AppendLine(CultureInfo.InvariantCulture, $"Motor: {snapshot.State}{(snapshot.Detail is { } detail ? $" ({detail})" : "")}");
+        text.AppendLine(CultureInfo.InvariantCulture, $"Engine: {snapshot.State}{(snapshot.Detail is { } detail ? $" ({detail})" : "")}");
         if (_hooks is { } hooks)
         {
             var rows = hooks.Rows;
-            text.AppendLine(CultureInfo.InvariantCulture, $"Filas guardadas por el juego: {hooks.StoredRows:N0} en {hooks.StoreTime.TotalMilliseconds:N0} ms (hilos: {hooks.StoreThreads})");
-            text.AppendLine(CultureInfo.InvariantCulture, $"Filas traducidas vivas: {rows.RowCount:N0}; celdas: {rows.CellCount:N0}; memoria añadida: {rows.ExtraBytes / 1048576.0:N1} MiB; adoptadas al arrancar: {_adoptedRows:N0}");
-            text.AppendLine(CultureInfo.InvariantCulture, $"Celdas que ya llegaban en castellano: {rows.AlreadySpanish:N0}");
-            text.AppendLine(CultureInfo.InvariantCulture, $"SetText: anotar costó {hooks.SetTextTime.TotalMilliseconds:N1} ms; nodos anotados {hooks.Given.Count:N0}{(hooks.SetTextFailure is { } setTextFailure ? $"; fallo: {setTextFailure}" : "")}; parejas de filas liberadas {rows.Retired.Count:N0}");
+            text.AppendLine(CultureInfo.InvariantCulture, $"Rows stored by the game: {hooks.StoredRows:N0} in {hooks.StoreTime.TotalMilliseconds:N0} ms (threads: {hooks.StoreThreads})");
+            text.AppendLine(CultureInfo.InvariantCulture, $"Live translated rows: {rows.RowCount:N0}; cells: {rows.CellCount:N0}; added memory: {rows.ExtraBytes / 1048576.0:N1} MiB; adopted at start: {_adoptedRows:N0}");
+            text.AppendLine(CultureInfo.InvariantCulture, $"Cells that arrived already in Spanish: {rows.AlreadySpanish:N0}");
+            text.AppendLine(CultureInfo.InvariantCulture, $"SetText: recording took {hooks.SetTextTime.TotalMilliseconds:N1} ms; nodes recorded {hooks.Given.Count:N0}{(hooks.SetTextFailure is { } setTextFailure ? $"; failure: {setTextFailure}" : "")}; pairs from freed rows {rows.Retired.Count:N0}");
             if (hooks.Failure is { } failure)
             {
-                text.AppendLine($"Fallo: {failure}");
+                text.AppendLine($"Failure: {failure}");
             }
         }
 
@@ -304,18 +305,18 @@ internal sealed class TranslationEngine : IAsyncDisposable
             {
                 var times = _toggles.ConvertAll(toggle => toggle.TotalMs);
                 times.Sort();
-                text.AppendLine(CultureInfo.InvariantCulture, $"Pulsar o soltar, ms (p50 / máx): {times[times.Count / 2]:F1} / {times[^1]:F1} en {times.Count} veces");
+                text.AppendLine(CultureInfo.InvariantCulture, $"Press or release, ms (p50 / max): {times[times.Count / 2]:F1} / {times[^1]:F1} over {times.Count} times");
             }
 
             if (_toggles.LastOrDefault(toggle => toggle.ToOriginal) is { } last)
             {
-                text.AppendLine(CultureInfo.InvariantCulture, $"Última pulsación, textos visibles: rótulos {last.Labels}, exactos {last.Exact}, compuestos {last.Composed}, ambiguos {last.Ambiguous}, sin origen {last.Unknown}");
+                text.AppendLine(CultureInfo.InvariantCulture, $"Last press, visible texts: labels {last.Labels}, exact {last.Exact}, composed {last.Composed}, ambiguous {last.Ambiguous}, unknown {last.Unknown}");
             }
         }
 
         if (_screen?.LayoutFailure is { } layout)
         {
-            text.AppendLine($"Fallo: {layout}");
+            text.AppendLine($"Failure: {layout}");
         }
 
         return text.ToString();
@@ -415,7 +416,7 @@ internal sealed class TranslationEngine : IAsyncDisposable
                     else
                     {
                         // Building again would loop.
-                        SetState(EngineState.BuildFailed, "Los textos generados no se pueden abrir");
+                        SetState(EngineState.BuildFailed, Strings.BuildFailedCannotOpen);
                     }
                 }).ConfigureAwait(false);
             }
@@ -426,7 +427,7 @@ internal sealed class TranslationEngine : IAsyncDisposable
             catch (Exception exception)
             {
                 SetState(EngineState.BuildFailed, exception.Message);
-                _dalamud.Log.Error(exception, "Generación de textos");
+                _dalamud.Log.Error(exception, "Building the texts failed.");
             }
         });
     }
@@ -464,7 +465,7 @@ internal sealed class TranslationEngine : IAsyncDisposable
             (_hooks, _texts, _screen) = (null, null, null);
             _guard.Disarm();
             SetState(EngineState.WaitingForUpdate, exception.Message);
-            _dalamud.Log.Error(exception, "El plugin no ha tocado el juego.");
+            _dalamud.Log.Error(exception, "The plugin left the game untouched.");
         }
     }
 
@@ -487,7 +488,7 @@ internal sealed class TranslationEngine : IAsyncDisposable
             }
             catch (Exception exception)
             {
-                _dalamud.Log.Error(exception, "No se pudo devolver la pantalla al idioma original.");
+                _dalamud.Log.Error(exception, "Could not return the screen to the original language.");
             }
         }
 
@@ -583,7 +584,7 @@ internal sealed class TranslationEngine : IAsyncDisposable
                 }
                 catch (Exception exception)
                 {
-                    _dalamud.Log.Error(exception, "No se pudo devolver la pantalla al idioma original.");
+                    _dalamud.Log.Error(exception, "Could not return the screen to the original language.");
                 }
             }
 

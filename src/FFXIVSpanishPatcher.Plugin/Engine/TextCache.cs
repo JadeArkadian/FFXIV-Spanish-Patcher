@@ -7,7 +7,7 @@ using XivSpanish.Packager;
 namespace FFXIVSpanishPatcher.Plugin.Engine;
 
 /// <summary>
-/// The Spanish texts file (textos.bin): built once per plugin, game and corpus version by running the
+/// The Spanish texts file (texts.bin): built once per plugin, game and corpus version by running the
 /// same pipeline as the mod and keeping only the cells it changed.
 /// </summary>
 internal static class TextCache
@@ -58,8 +58,8 @@ internal static class TextCache
     internal static void Build(GameData game, string workDirectory, string stamp, string outputPath, CancellationToken cancellation,
         IProgress<PipelineEvent>? progress = null)
     {
-        var tree = Path.Combine(workDirectory, "arbol");
-        var staging = Path.Combine(workDirectory, "preparacion");
+        var tree = Path.Combine(workDirectory, "tree");
+        var staging = Path.Combine(workDirectory, "staging");
         try
         {
             Delete(tree);
@@ -72,7 +72,7 @@ internal static class TextCache
                 {
                     TreeOutputPath = tree,
                     // Never left at its relative default: the current directory is the game's.
-                    OutputPath = Path.Combine(workDirectory, "sin-usar.pmp"),
+                    OutputPath = Path.Combine(workDirectory, "unused.pmp"),
                     StagingPath = staging,
                     CompatibilityMode = PatchCompatibilityMode.BestEffortVersionMismatch,
                     MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount - 1),
@@ -81,7 +81,7 @@ internal static class TextCache
                 cancellation);
             if (!result.Success)
             {
-                throw new InvalidOperationException($"El pipeline terminó con {result.Outcome}.");
+                throw new InvalidOperationException($"The pipeline ended with {result.Outcome}.");
             }
 
             SpanishTextFile.Build(tree, source, stamp, outputPath);
