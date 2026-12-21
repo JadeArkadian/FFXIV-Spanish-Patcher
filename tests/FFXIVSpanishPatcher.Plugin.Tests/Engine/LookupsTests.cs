@@ -1,0 +1,119 @@
+using System.Text;
+using FFXIVSpanishPatcher.Plugin.Engine;
+using Xunit;
+
+namespace FFXIVSpanishPatcher.Plugin.Tests.Engine;
+
+public sealed class LookupsTests
+{
+    /// <summary>Counterparts by text; remembers every text looked up among the cells.</summary>
+    private sealed class Fake : ICounterparts
+    {
+        public Dictionary<string, string> Cells { get; } = [];
+
+        public Dictionary<string, string> Pairs { get; } = [];
+
+        public List<(string Text, nint Pointer)> Searched { get; } = [];
+
+        public byte[]? Find(byte[] text, nint pointer, out bool ambiguous)
+        {
+            ambiguous = false;
+            Searched.Add((Encoding.UTF8.GetString(text), pointer));
+            return Cells.TryGetValue(Encoding.UTF8.GetString(text), out var other) ? [.. Encoding.UTF8.GetBytes(other), 0] : null;
+        }
+
+        public byte[]? Paired(byte[] text)
+            => Pairs.TryGetValue(Encoding.UTF8.GetString(text), out var other) ? [.. Encoding.UTF8.GetBytes(other), 0] : null;
+
+        public byte[]? Shaped(byte[] text) => null;
+
+        public Dictionary<string, string> Starts { get; } = [];
+
+        public byte[]? StartingWith(byte[] prefix)
+            => Starts.TryGetValue(Encoding.UTF8.GetString(prefix), out var full) ? [.. Encoding.UTF8.GetBytes(full), 0] : null;
+    }
+
+    private static readonly byte[] Break = [0x02, 0x10, 0x01, 0x03];
+
+    private static byte[] Text(string text) => Encoding.UTF8.GetBytes(text.Replace("|", Encoding.UTF8.GetString(Break), StringComparison.Ordinal));
+
+    [Fact]
+    public void Every_text_looked_for_among_the_cells_was_asked_for_before_the_switch()
+    {
+        // Each shape of screen text the plugin knows: plain, wrapped, a tooltip, shortened, a duty
+        // description, a capitalized name, a name plate, and one given a different source.
+        string[] shown = ["Cancelar", "Uno dos |tres cuatro", "Título|Uno dos |tres", "Muelles inferiores de Li...",
+            "Uno dos |tres.\r\rCuatro", "Engarzador de Materia", "Faezghim\n《Proveedor de combate》", "Golpe Rápido"];
+        foreach (var text in shown)
+        {
+            foreach (var source in new[] { null, Text("subida de nivel") })
+            {
+                var plan = Lookups.For(Text(text), 1, source, 2, toOriginal: true);
+                var asked = Lookups.Asked(plan).Select(ask => (Encoding.UTF8.GetString(ask.Text), ask.Pointer)).ToHashSet();
+                var fake = new Fake();
+                Assert.Null(Lookups.Choose(plan, fake, out _));
+                Assert.All(fake.Searched, searched => Assert.Contains(searched, asked));
+                Assert.Equal(asked, fake.Searched.ToHashSet());
+            }
+        }
+    }
+
+    [Fact]
+    public void A_wrapped_text_takes_its_counterpart_wrapped_to_the_same_width()
+    {
+        var fake = new Fake { Cells = { ["Uno dos tres cuatro"] = "One two three four" } };
+        var choice = Lookups.Choose(Lookups.For(Text("Uno dos |tres cuatro"), 1, null, 1, toOriginal: true), fake, out _)!;
+        Assert.Equal(Text("One two |three four\0"), choice.Other);
+        Assert.Null(choice.Restore);
+    }
+
+    [Fact]
+    public void A_text_found_through_what_the_node_was_given_writes_that_back()
+    {
+        // Written back wrapped, a node that wraps by itself wraps it again.
+        var given = Text("Bienvenido de nuevo");
+        var fake = new Fake { Cells = { ["Bienvenido de nuevo"] = "Welcome back" } };
+        var choice = Lookups.Choose(Lookups.For(Text("Bienvenido |de nuevo"), 1, given, 2, toOriginal: true), fake, out _)!;
+        Assert.Equal("Welcome back\0"u8, choice.Other);
+        Assert.Equal(given, choice.Restore);
+    }
+
+    [Fact]
+    public void A_tooltip_keeps_its_own_line_break_when_unwrapped_and_wrapped_again()
+    {
+        byte[] lineBreak = [0x02, 0x10, 0x01, 0x03];
+        byte[] shown = [.. "Convertir en grupo del mundo"u8, .. lineBreak, .. "Convierte un grupo cross-world en un grupo del "u8, .. lineBreak, .. "mundo."u8];
+        byte[] cell = [.. "Convertir en grupo del mundo"u8, .. lineBreak, .. "Convierte un grupo cross-world en un grupo del mundo."u8];
+        Assert.Equal(cell, Wrapping.UnwrapSoft(shown));
+
+        // The title's line does not count towards the description's width.
+        byte[] english = [.. "Convert to an In-world Party"u8, .. lineBreak, .. "Convert a cross-world party to an in-world party."u8, 0];
+        byte[] expected = [.. "Convert to an In-world Party"u8, .. lineBreak, .. "Convert a cross-world party to an in-world "u8, .. lineBreak, .. "party."u8, 0];
+        Assert.Equal(expected, Wrapping.Wrap(english, shown));
+    }
+
+    [Fact]
+    public void A_tooltip_formatted_with_line_feeds_is_found_with_carriage_returns()
+    {
+        // The font code module formats Gpose tooltips with line feeds; the tooltip shows carriage returns.
+        var composed = new ComposedTexts();
+        byte[] icon = [0x02, 0x1E, 0x03, 0x0C, 0x01, 0x03];
+        composed.Add([.. "Mirar a cámara:\nMando: "u8, .. icon, .. " Botón"u8], [.. "Face Camera:\nMando: "u8, .. icon, .. " Button"u8], composedIsOriginal: false);
+
+        Assert.Equal([.. "Face Camera:\rMando: "u8, .. icon, .. " Button"u8, 0], composed.Find([.. "Mirar a cámara:\rMando: "u8, .. icon, .. " Botón"u8], toOriginal: true));
+    }
+
+    [Fact]
+    public void A_duty_name_is_found_through_its_lowercase_first_letter()
+    {
+        Assert.Equal("la Vigilia del Ocaso"u8, Naming.LowerFirst("La Vigilia del Ocaso"u8)!);
+        Assert.Null(Naming.LowerFirst("la Vigilia"u8));
+        Assert.Equal("The Vigil\0"u8, Naming.UpperFirst([.. "the Vigil\0"u8]));
+
+        // Action names in title case, and a tooltip's key binding kept apart.
+        Assert.Equal("A distancia de brazo"u8, Naming.SentenceCase("A Distancia de Brazo"u8)!);
+        var tooltip = Parts.Split("Represalia [Alt+7]"u8)!;
+        Assert.Equal("Represalia"u8, tooltip[0].Inner);
+        Assert.Equal(" [Alt+7]"u8, tooltip[0].Close);
+    }
+}

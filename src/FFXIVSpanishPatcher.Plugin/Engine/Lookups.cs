@@ -1,0 +1,213 @@
+using System.Text;
+
+namespace FFXIVSpanishPatcher.Plugin.Engine;
+
+/// <summary>Where a screen text's counterpart may be, besides the cells asked for on the press.</summary>
+internal interface ICounterparts
+{
+    /// <summary>The counterpart among the cells asked for; ambiguous when several fit and none is preferred.</summary>
+    byte[]? Find(byte[] text, nint pointer, out bool ambiguous);
+
+    /// <summary>The counterpart of a text the game composed, or of a cell whose row is gone.</summary>
+    byte[]? Paired(byte[] text);
+
+    /// <summary>The counterpart of a composed text whose payloads a window encoded its own way.</summary>
+    byte[]? Shaped(byte[] text);
+
+    /// <summary>The English cell a shortened text starts, read from the data files.</summary>
+    byte[]? StartingWith(byte[] prefix);
+}
+
+/// <summary>
+/// The ways a screen text is looked up, in order. The same list tells the press which texts to ask
+/// the cells for and then where the counterpart is: a way added to one and not the other used to
+/// leave a text in the wrong language without any error.
+/// </summary>
+internal static class Lookups
+{
+    internal enum Kind
+    {
+        Cell,
+        CellOrPaired,
+        Paired,
+        Shape,
+        Shortened,
+    }
+
+    /// <param name="Back">Turns the counterpart of <paramref name="Text"/> into what the node shows.</param>
+    /// <param name="Restore">Write back what the node was given, not what it shows: a node that wraps by itself would wrap the text again.</param>
+    /// <param name="Composed">Counted as a composed text in the report.</param>
+    /// <param name="Remember">Teach the composed texts the pair: name plates write their text again every frame.</param>
+    internal sealed record Lookup(byte[] Text, nint Pointer, Kind From, Func<byte[], byte[]> Back,
+        bool Restore = false, bool Composed = false, bool Remember = false);
+
+    /// <param name="Parts">For a text of several lines (a name and its 《title》), the ways to look up each line alone.</param>
+    internal sealed record Plan(byte[] Text, byte[]? Source, List<Lookup> Whole, List<(Parts.Part Part, List<Lookup> Ways)>? Parts);
+
+    /// <param name="Remember">The pair to add to the composed texts, from the text shown to <paramref name="Other"/>.</param>
+    internal sealed record Choice(byte[] Other, byte[]? Restore, bool Composed, bool Remember);
+
+    /// <param name="text">What the node shows, without its NUL.</param>
+    /// <param name="source">What the node was given before wrapping or shortening it, when different.</param>
+    public static Plan For(byte[] text, nint pointer, byte[]? source, nint sourcePointer, bool toOriginal)
+    {
+        static byte[] Same(byte[] other) => other;
+        var whole = new List<Lookup> { new(text, pointer, Kind.Cell, Same) };
+        if (source is not null)
+        {
+            // Given back wrapped, the node would wrap it again and add a line each time.
+            whole.Add(new(source, sourcePointer, Kind.CellOrPaired, Same, Restore: true));
+        }
+
+        whole.Add(new(text, pointer, Kind.Paired, Same, Composed: true));
+
+        // A window may encode a composed text's payloads its own way (Gpose tooltips and their gamepad icons).
+        whole.Add(new(text, pointer, Kind.Shape, Same, Composed: true));
+
+        // Talk and the objective list wrap a cell by inserting line breaks: look it up without them and
+        // wrap the other version to the same width.
+        if (Wrapping.Unwrap(text) is { } plain)
+        {
+            whole.Add(new(plain, pointer, Kind.CellOrPaired, other => Wrapping.Wrap(other, text)));
+        }
+
+        // A tooltip wraps a cell that has its own line break, between title and description.
+        if (Wrapping.UnwrapSoft(text) is { } soft)
+        {
+            whole.Add(new(soft, pointer, Kind.CellOrPaired, other => Wrapping.Wrap(other, text)));
+        }
+
+        // A window shortened a name to fit («Muelles inferiores de Li...»): the text it starts.
+        if (toOriginal && text.AsSpan().EndsWith("..."u8))
+        {
+            var prefix = text[..^3];
+            var characters = Encoding.UTF8.GetCharCount(prefix);
+            whole.Add(new(prefix, pointer, Kind.Shortened, other => Naming.Shorten(other, characters), Composed: true));
+        }
+
+        // Same as unwrapping, for windows (duty descriptions) that also show the cell's own breaks as
+        // carriage returns.
+        if (Wrapping.UnwrapReturns(text) is { } plainBreaks)
+        {
+            whole.Add(new(plainBreaks, pointer, Kind.Cell, other => Wrapping.Wrap(ComposedTexts.Returns(other), text)));
+        }
+
+        // Event NPC names are capitalized copies of a lowercase cell.
+        if (Naming.Lower(text) is { } lower)
+        {
+            whole.Add(new(lower, pointer, Kind.Cell, Naming.Capitalize, Remember: true));
+        }
+
+        // Duty names capitalize a cell that starts in lowercase, and action names show one in title case.
+        var basis = source ?? text;
+        if (Naming.LowerFirst(basis) is { } lowerFirst)
+        {
+            whole.Add(new(lowerFirst, sourcePointer, Kind.CellOrPaired, Naming.UpperFirst, Restore: true));
+        }
+
+        if (Naming.SentenceCase(basis) is { } sentence)
+        {
+            whole.Add(new(sentence, sourcePointer, Kind.CellOrPaired, Naming.Capitalize, Restore: true));
+        }
+
+        // Name plates join a name and a 《title》, and detail windows several cells, on separate lines.
+        var parts = Parts.Split(basis)?.ConvertAll(part => (part, PartWays(part.Inner, pointer)));
+        return new Plan(text, source, whole, parts);
+    }
+
+    private static List<Lookup> PartWays(byte[] inner, nint pointer)
+    {
+        static byte[] Same(byte[] other) => other;
+        var ways = new List<Lookup>();
+        if (inner.Length == 0)
+        {
+            return ways;
+        }
+
+        ways.Add(new(inner, pointer, Kind.Cell, Same));
+        if (Naming.Lower(inner) is { } lower)
+        {
+            ways.Add(new(lower, pointer, Kind.Cell, Naming.Capitalize));
+        }
+
+        if (Naming.LowerFirst(inner) is { } lowerFirst)
+        {
+            ways.Add(new(lowerFirst, pointer, Kind.CellOrPaired, Naming.UpperFirst));
+        }
+
+        if (Naming.SentenceCase(inner) is { } sentence)
+        {
+            ways.Add(new(sentence, pointer, Kind.CellOrPaired, Naming.Capitalize));
+        }
+
+        ways.Add(new(inner, pointer, Kind.Paired, Same));
+        return ways;
+    }
+
+    /// <summary>Every text the plan looks for among the cells, to ask for before the switch.</summary>
+    public static IEnumerable<(byte[] Text, nint Pointer)> Asked(Plan plan)
+    {
+        var all = plan.Whole.Concat(plan.Parts?.SelectMany(part => part.Ways) ?? []);
+        return all.Where(way => way.From is Kind.Cell or Kind.CellOrPaired).Select(way => (way.Text, way.Pointer));
+    }
+
+    /// <summary>The first way that finds a counterpart, or null; <paramref name="ambiguous"/> when a cell lookup found several.</summary>
+    public static Choice? Choose(Plan plan, ICounterparts from, out bool ambiguous)
+    {
+        ambiguous = false;
+        foreach (var way in plan.Whole)
+        {
+            if (Answer(way, from, ref ambiguous) is { } found)
+            {
+                return new Choice(way.Back(found), way.Restore ? plan.Source : null, way.Composed, way.Remember);
+            }
+        }
+
+        if (plan.Parts is null)
+        {
+            return null;
+        }
+
+        var changed = false;
+        var rebuilt = new List<byte>();
+        foreach (var (part, ways) in plan.Parts)
+        {
+            byte[]? found = null;
+            foreach (var way in ways)
+            {
+                if (Answer(way, from, ref ambiguous) is { } answer)
+                {
+                    found = way.Back(answer);
+                    break;
+                }
+            }
+
+            changed |= found is not null;
+            rebuilt.AddRange(part.Before);
+            rebuilt.AddRange(part.Open);
+            rebuilt.AddRange(found is null ? part.Inner : found.AsSpan(0, found.Length - 1).ToArray());
+            rebuilt.AddRange(part.Close);
+        }
+
+        // The name plate writes its text again every frame: let it find the other one.
+        return changed ? new Choice([.. rebuilt, 0], plan.Source, Composed: false, Remember: plan.Source is null) : null;
+    }
+
+    private static byte[]? Answer(Lookup way, ICounterparts from, ref bool ambiguous)
+    {
+        byte[]? found = null;
+        if (way.From is Kind.Cell or Kind.CellOrPaired)
+        {
+            found = from.Find(way.Text, way.Pointer, out var several);
+            ambiguous |= several;
+        }
+
+        return found ?? way.From switch
+        {
+            Kind.CellOrPaired or Kind.Paired => from.Paired(way.Text),
+            Kind.Shape => from.Shaped(way.Text),
+            Kind.Shortened => from.StartingWith(way.Text),
+            _ => null,
+        };
+    }
+}
