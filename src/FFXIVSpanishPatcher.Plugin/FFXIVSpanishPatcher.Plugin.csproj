@@ -17,9 +17,11 @@
     <LoadSync>true</LoadSync>
     <CanUnloadAsync>true</CanUnloadAsync>
     <LoadPriority>0</LoadPriority>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="FFXIVSpanishPatcher.Plugin.Tests" />
     <ProjectReference Include="..\FFXIVSpanishPatcher.Pipeline\FFXIVSpanishPatcher.Pipeline.csproj" />
   </ItemGroup>
 

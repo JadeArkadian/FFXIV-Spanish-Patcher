@@ -4,6 +4,7 @@
     <IsPackable>false</IsPackable>
     <IsPublishable>false</IsPublishable>
     <IsTestProject>true</IsTestProject>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
@@ -20,14 +21,15 @@
       <HintPath>$(DalamudLibPath)Dalamud.dll</HintPath>
       <Private>true</Private>
     </Reference>
+    <!-- PluginConfigurationTests round-trips the configuration through the serializer Dalamud uses. -->
+    <Reference Include="Newtonsoft.Json">
+      <HintPath>$(DalamudLibPath)Newtonsoft.Json.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
   </ItemGroup>
 
-  <!-- DalamudStartupWaitMembersTests loads Dalamud's own dependencies from the folder it was built against. -->
   <ItemGroup>
-    <AssemblyMetadata Include="DalamudLibPath" Value="$(DalamudLibPath)" />
-  </ItemGroup>
-
-  <ItemGroup>
+    <Compile Include="..\FFXIVSpanishPatcher.Tests\SyntheticExd.cs" />
     <ProjectReference Include="..\..\src\FFXIVSpanishPatcher.Plugin\FFXIVSpanishPatcher.Plugin.csproj" />
   </ItemGroup>
 </Project>
