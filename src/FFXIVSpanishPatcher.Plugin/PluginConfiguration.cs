@@ -1,64 +1,77 @@
 using Dalamud.Configuration;
 using Dalamud.Plugin;
+using FFXIVSpanishPatcher.Pipeline;
+using FFXIVSpanishPatcher.Plugin.Engine;
 
 namespace FFXIVSpanishPatcher.Plugin;
 
-/// <summary>Persisted plugin settings. Migrations never discard a successful fingerprint.</summary>
+/// <summary>Persisted plugin settings.</summary>
 [Serializable]
 public sealed class PluginConfiguration : IPluginConfiguration
 {
-    public const int CurrentVersion = 2;
+    public const int CurrentVersion = 3;
 
     public int Version { get; set; } = CurrentVersion;
 
-    public bool AutoRegenerationEnabled { get; set; } = true;
+    public bool TranslationEnabled { get; set; } = true;
 
-    /// <summary>
-    /// User's desired state. A verified installation persists this choice in Base/Default so
-    /// Penumbra can apply translation resources during early game startup.
-    /// </summary>
+    /// <summary>Virtual key that shows the original; right Ctrl by default.</summary>
+    public int OriginalKey { get; set; } = 0xA3;
+
+    public OriginalKeyMode OriginalKeyMode { get; set; } = OriginalKeyMode.Hold;
+
+    public bool ShowLanguageIndicator { get; set; } = true;
+
+    // Empty by default and seeded only in Migrate: Newtonsoft adds saved items on top of a filled default.
+    public HashSet<string> DisabledTextCategories { get; set; } = [];
+
+    public HashSet<string> DisabledTextureCategories { get; set; } = [];
+
+    public bool PenumbraMigrationDone { get; set; }
+
+    public bool CategoriesMigrated { get; set; }
+
+    public bool WelcomeSeen { get; set; }
+
+    /// <summary>Version 2 only: read once by the migration.</summary>
     public bool? ManagedModEnabled { get; set; }
 
-    /// <summary>
-    /// True from the moment an installation may have switched the mod off until the user's choice
-    /// is back in Penumbra. While it is set, <see cref="ManagedModEnabled"/> outranks Penumbra's
-    /// state; otherwise Penumbra's state is adopted. It survives a crash in between.
-    /// </summary>
-    public bool ActivationPending { get; set; }
-
-    /// <summary>Whether the managed mod carries the translated textures. Off until the user asks.</summary>
+    /// <summary>Version 2 only: read once by the migration.</summary>
     public bool IncludeTextures { get; set; }
 
-    public BuildFingerprint? LastSuccessfulFingerprint { get; set; }
-
-    public static PluginConfiguration Migrate(PluginConfiguration? savedConfiguration)
+    public static PluginConfiguration Migrate(PluginConfiguration? saved)
     {
-        if (savedConfiguration is null)
+        if (saved is null)
         {
-            return new PluginConfiguration();
+            // Textures stay off until the user asks for them.
+            return new PluginConfiguration { DisabledTextureCategories = AllTextureCategories() };
         }
 
-        var configuration = savedConfiguration;
-
-        if (configuration.Version > CurrentVersion)
+        if (saved.Version > CurrentVersion)
         {
-            return configuration;
+            return saved;
         }
 
-        if (configuration.Version < 0)
+        if (saved.Version < 0)
         {
-            throw new InvalidOperationException($"La configuración tiene versión inválida {configuration.Version}.");
+            throw new InvalidOperationException($"La configuración tiene versión inválida {saved.Version}.");
         }
 
-        if (configuration.Version == 0)
+        if (saved.Version < 3)
         {
-            configuration.AutoRegenerationEnabled = true;
+            saved.DisabledTextureCategories = saved.IncludeTextures ? [] : AllTextureCategories();
+            if (saved.ManagedModEnabled == false)
+            {
+                // The user had switched the mod off: the translation stays off.
+                saved.TranslationEnabled = false;
+            }
         }
 
-        // Version 2 added only settings that no longer exist: nothing to carry over from 1.
-        configuration.Version = CurrentVersion;
-        return configuration;
+        saved.Version = CurrentVersion;
+        return saved;
     }
+
+    private static HashSet<string> AllTextureCategories() => [.. TextureCategoryCatalog.All.Select(category => category.Id)];
 }
 
 /// <summary>Storage boundary; unit tests use configuration instances without touching Dalamud storage.</summary>
@@ -69,27 +82,6 @@ public interface IPluginConfigurationStore
     PluginConfiguration Load();
 
     void Save(PluginConfiguration configuration);
-}
-
-/// <summary>Persists a fingerprint only after the complete filesystem and Penumbra transaction succeeds.</summary>
-public static class BuildFingerprintPersistence
-{
-    public static bool SaveIfSuccessful(IPluginConfigurationStore store, PluginConfiguration configuration, ModInstallResult result)
-    {
-        if (!result.Succeeded || result.PersistedFingerprint is null)
-        {
-            return false;
-        }
-
-        configuration.LastSuccessfulFingerprint = result.PersistedFingerprint;
-        if (store.IsReadOnly)
-        {
-            return false;
-        }
-
-        store.Save(configuration);
-        return true;
-    }
 }
 
 internal sealed class DalamudPluginConfigurationStore(IDalamudPluginInterface pluginInterface) : IPluginConfigurationStore

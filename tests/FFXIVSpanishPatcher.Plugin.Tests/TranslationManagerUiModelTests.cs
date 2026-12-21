@@ -1,148 +1,109 @@
-using FFXIVSpanishPatcher.Plugin;
+using FFXIVSpanishPatcher.Plugin.Engine;
 using Xunit;
 
 namespace FFXIVSpanishPatcher.Plugin.Tests;
 
 public sealed class TranslationManagerUiModelTests
 {
-    [Fact]
-    public void FirstInstallation_OffersInstallAndDoesNotExposeFullCorpusHash()
-    {
-        var snapshot = TranslationManagerUiModel.Create(
-            new PluginStateSnapshot(PluginPhase.WelcomeRequired, Guid.NewGuid(), "Bienvenida.", null),
-            StartupWait(DalamudStartupWaitStatus.Ready),
-            new PenumbraAvailability(PenumbraAvailabilityStatus.Ready, 5, 1, "mods", "Listo."),
-            Categories(CategorySyncStatus.ModUnavailable),
-            null,
-            new PluginConfiguration(),
-            Fingerprint());
+    private const string Key = "Ctrl derecho";
 
-        Assert.Equal("Instalar traducción", snapshot.PrimaryActionLabel);
-        Assert.True(snapshot.CanStartRegeneration);
-        Assert.False(snapshot.CanCancelRegeneration);
-        Assert.Contains("0123456789ab…", snapshot.Diagnostic, StringComparison.Ordinal);
-        Assert.DoesNotContain("0123456789abcdef", snapshot.Diagnostic, StringComparison.Ordinal);
+    private static TranslationManagerUiSnapshot Ui(EngineState state, string? detail = null, double? progress = null,
+        OriginalKeyMode mode = OriginalKeyMode.Hold, bool enabled = true)
+        => TranslationManagerUiModel.Create(new EngineSnapshot(state, detail, progress, 0, 0, 0), enabled, Key, mode, "diagnóstico");
+
+    [Fact]
+    public void Preparing_shows_progress_and_neutral_tone()
+    {
+        var ui = Ui(EngineState.Preparing, progress: 0.4);
+
+        Assert.Equal("Preparando textos", ui.Title);
+        Assert.Equal("El juego sigue en inglés hasta que termine. Solo pasa al instalar o actualizar.", ui.Message);
+        Assert.Equal(StatusTone.Neutral, ui.Tone);
+        Assert.Equal(0.4, ui.Progress);
     }
 
     [Fact]
-    public void RunningOperation_OnlyOffersCancellation()
+    public void Active_in_hold_mode_names_the_key()
     {
-        var configuration = new PluginConfiguration { LastSuccessfulFingerprint = Fingerprint() };
-        var snapshot = TranslationManagerUiModel.Create(
-            new PluginStateSnapshot(PluginPhase.Generating, Guid.NewGuid(), "Generando.", null),
-            StartupWait(DalamudStartupWaitStatus.Ready),
-            new PenumbraAvailability(PenumbraAvailabilityStatus.Ready, 5, 1, "mods", "Listo."),
-            Categories(CategorySyncStatus.Ready),
-            null,
-            configuration,
-            Fingerprint());
+        var ui = Ui(EngineState.Active);
 
-        Assert.Equal("Regenerar traducción", snapshot.PrimaryActionLabel);
-        Assert.False(snapshot.CanStartRegeneration);
-        Assert.True(snapshot.CanCancelRegeneration);
-        Assert.False(snapshot.CanEditCategories);
-    }
-
-    [Theory]
-    [InlineData(DalamudStartupWaitStatus.Disabled)]
-    [InlineData(DalamudStartupWaitStatus.RestartRequired)]
-    [InlineData(DalamudStartupWaitStatus.Unavailable)]
-    public void StartupWaitRequirement_BlocksRegenerationAndCategories(DalamudStartupWaitStatus status)
-    {
-        var snapshot = TranslationManagerUiModel.Create(
-            new PluginStateSnapshot(PluginPhase.Ready, Guid.NewGuid(), "Listo.", null),
-            StartupWait(status),
-            new PenumbraAvailability(PenumbraAvailabilityStatus.Ready, 5, 1, "mods", "Listo."),
-            Categories(CategorySyncStatus.Ready),
-            null,
-            new PluginConfiguration(),
-            Fingerprint());
-
-        Assert.False(snapshot.CanStartRegeneration);
-        Assert.False(snapshot.CanEditCategories);
-        Assert.Contains($"Carga temprana de Dalamud: {status}", snapshot.Diagnostic, StringComparison.Ordinal);
-    }
-
-    [Theory]
-    [InlineData(RegenerationDecisionKind.InstallationMissing)]
-    [InlineData(RegenerationDecisionKind.InstallationMissingAutoRepairDisabled)]
-    public void MissingManagedInstallation_OffersReinstall(RegenerationDecisionKind kind)
-    {
-        var snapshot = TranslationManagerUiModel.Create(
-            new PluginStateSnapshot(PluginPhase.Ready, Guid.NewGuid(), "Listo.", null),
-            StartupWait(DalamudStartupWaitStatus.Ready),
-            new PenumbraAvailability(PenumbraAvailabilityStatus.Ready, 5, 1, "mods", "Listo."),
-            Categories(CategorySyncStatus.ModUnavailable),
-            new RegenerationDecision(kind, "La instalación ha desaparecido."),
-            new PluginConfiguration { LastSuccessfulFingerprint = Fingerprint() },
-            Fingerprint());
-
-        Assert.Equal("Reinstalar traducción", snapshot.PrimaryActionLabel);
-        Assert.True(snapshot.CanStartRegeneration);
+        Assert.Equal("Traducción activa", ui.Title);
+        Assert.Equal("Mantén Ctrl derecho para ver el original.", ui.Message);
+        Assert.Equal(StatusTone.Neutral, ui.Tone);
+        Assert.Null(ui.Progress);
     }
 
     [Fact]
-    public void CancelledRegeneration_IsNotPresentedAsAppliedWhenARestartWasAlreadyPending()
+    public void Active_in_toggle_mode_names_the_key()
     {
-        var snapshot = Status(PluginPhase.Cancelled, installed: true, missing: false, restartRequired: true);
-
-        Assert.Equal("Operación cancelada. La traducción instalada no ha cambiado.", snapshot.StatusMessage);
-        Assert.Equal(StatusTone.Warning, snapshot.StatusTone);
-        Assert.True(snapshot.CanStartRegeneration);
-        Assert.True(snapshot.CanRestartGame);
+        Assert.Equal("Pulsa Ctrl derecho para alternar con el original.", Ui(EngineState.Active, mode: OriginalKeyMode.Toggle).Message);
     }
 
     [Fact]
-    public void CancelledReinstallation_SaysNothingIsInstalledAndOffersNoRestart()
+    public void Disabled_by_user()
     {
-        var snapshot = Status(PluginPhase.Cancelled, installed: true, missing: true, restartRequired: true);
+        var ui = Ui(EngineState.DisabledByUser, enabled: false);
 
-        Assert.Equal("Operación cancelada. La traducción no está instalada.", snapshot.StatusMessage);
-        Assert.True(snapshot.CanStartRegeneration);
-        Assert.False(snapshot.CanRestartGame);
+        Assert.Equal("Traducción desactivada", ui.Title);
+        Assert.Equal("El juego está en inglés.", ui.Message);
+        Assert.Equal(StatusTone.Neutral, ui.Tone);
+        Assert.False(ui.TranslationEnabled);
     }
 
     [Fact]
-    public void FailedRegeneration_ShowsItsErrorAheadOfAPendingRestart()
+    public void Restart_after_migration_warns()
     {
-        var snapshot = Status(PluginPhase.ErrorRecoverable, installed: true, missing: false, restartRequired: true);
+        var ui = Ui(EngineState.RestartAfterMigration);
 
-        Assert.Equal("Estado.", snapshot.StatusMessage);
-        Assert.Equal(StatusTone.Error, snapshot.StatusTone);
-        Assert.True(snapshot.CanStartRegeneration);
+        Assert.Equal("Reinicia el juego una vez", ui.Title);
+        Assert.Equal("Hemos quitado el mod antiguo. Reinicia el juego una vez para que la tecla funcione en todo.", ui.Message);
+        Assert.Equal(StatusTone.Warning, ui.Tone);
     }
 
     [Fact]
-    public void CompletedRegeneration_AsksForRestart()
+    public void Other_translation_loaded_warns()
     {
-        var snapshot = Status(PluginPhase.Ready, installed: true, missing: false, restartRequired: true);
+        var ui = Ui(EngineState.OtherTranslationLoaded);
 
-        Assert.StartsWith("Hay cambios pendientes de aplicar.", snapshot.StatusMessage, StringComparison.Ordinal);
-        Assert.True(snapshot.CanRestartGame);
+        Assert.Equal("Hay otra traducción cargada", ui.Title);
+        Assert.Equal("Hay un mod de traducción en Penumbra que no es de este plugin. La traducción funciona, pero la tecla no mostrará el original hasta que lo quites.", ui.Message);
+        Assert.Equal(StatusTone.Warning, ui.Tone);
     }
 
-    private static TranslationManagerUiSnapshot Status(
-        PluginPhase phase,
-        bool installed,
-        bool missing,
-        bool restartRequired)
-        => TranslationManagerUiModel.Create(
-            new PluginStateSnapshot(phase, Guid.NewGuid(), "Estado.", null),
-            StartupWait(DalamudStartupWaitStatus.Ready),
-            new PenumbraAvailability(PenumbraAvailabilityStatus.Ready, 5, 15, "mods", "Listo."),
-            Categories(CategorySyncStatus.Ready),
-            new RegenerationDecision(RegenerationDecisionKind.UpToDate, "Al día."),
-            new PluginConfiguration { LastSuccessfulFingerprint = installed ? Fingerprint() : null },
-            Fingerprint(),
-            installationMissing: missing,
-            translationRestartRequired: restartRequired);
+    [Fact]
+    public void Waiting_for_update_warns()
+    {
+        var ui = Ui(EngineState.WaitingForUpdate, detail: "No hay una única coincidencia para SetText.");
 
-    private static CategorySyncSnapshot Categories(CategorySyncStatus status)
-        => new(status, "Default", new HashSet<string>(), "Categorías.");
+        Assert.Equal("Esperando actualización", ui.Title);
+        Assert.Equal("El juego se ha actualizado. Sigue en inglés, sin riesgo; el plugin se actualizará solo.", ui.Message);
+        Assert.Equal(StatusTone.Warning, ui.Tone);
+        Assert.Equal(EngineState.WaitingForUpdate, ui.State);
+    }
 
-    private static DalamudStartupWaitSnapshot StartupWait(DalamudStartupWaitStatus status)
-        => new(status, "Carga temprana.");
+    [Fact]
+    public void Disabled_by_guard_is_an_error()
+    {
+        var ui = Ui(EngineState.DisabledByGuard);
 
-    private static BuildFingerprint Fingerprint()
-        => new(1, "0.0.0", "0123456789abcdef0123456789abcdef", "recommended", "installed", 1, 4, "identity", "payload", DateTimeOffset.UnixEpoch);
+        Assert.Equal("Desactivada por precaución", ui.Title);
+        Assert.Equal("El juego se cerró al poco de arrancar la última vez. Por si fue el plugin, hoy no traduce.", ui.Message);
+        Assert.Equal(StatusTone.Error, ui.Tone);
+    }
+
+    [Fact]
+    public void Build_failed_shows_the_detail()
+    {
+        var ui = Ui(EngineState.BuildFailed, detail: "Disco lleno");
+
+        Assert.Equal("No se pudieron preparar los textos", ui.Title);
+        Assert.Equal("Disco lleno.", ui.Message);
+        Assert.Equal(StatusTone.Error, ui.Tone);
+    }
+
+    [Fact]
+    public void Diagnostic_is_passed_through()
+    {
+        Assert.Equal("diagnóstico", Ui(EngineState.Active).Diagnostic);
+    }
 }

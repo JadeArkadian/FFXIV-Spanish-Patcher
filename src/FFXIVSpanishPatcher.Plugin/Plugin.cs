@@ -25,6 +25,9 @@ public sealed class Plugin : IAsyncDalamudPlugin
     [PluginService] internal static ITextureProvider TextureProvider { get; private set; } = null!;
     [PluginService] internal static INotificationManager NotificationManager { get; private set; } = null!;
     [PluginService] internal static IClientState ClientState { get; private set; } = null!;
+    [PluginService] internal static ISigScanner SigScanner { get; private set; } = null!;
+    [PluginService] internal static IGameInteropProvider Interop { get; private set; } = null!;
+    [PluginService] internal static IDtrBar DtrBar { get; private set; } = null!;
 
     private readonly TranslationManagerSession _session;
     private readonly TranslationManagerWindow _window;
@@ -38,12 +41,12 @@ public sealed class Plugin : IAsyncDalamudPlugin
             CommandManager,
             Framework,
             TextureProvider,
-            NotificationManager);
-        // A notification can be clicked only after the window exists; until then it has nothing to open.
-        TranslationManagerWindow? window = null;
-        var notifications = new TranslationManagerNotifications(dalamud, () => window?.Open());
-        _session = new TranslationManagerSession(dalamud, notifications);
-        _window = window = new TranslationManagerWindow(dalamud, _session, OpenReport);
+            NotificationManager,
+            SigScanner,
+            Interop,
+            DtrBar);
+        _session = new TranslationManagerSession(dalamud, new TranslationManagerNotifications(dalamud));
+        _window = new TranslationManagerWindow(dalamud, _session, OpenReport);
 
         CommandManager.AddHandler(OpenCommandName, new CommandInfo(OnCommand)
         {

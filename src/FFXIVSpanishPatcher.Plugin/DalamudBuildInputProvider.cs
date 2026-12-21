@@ -6,7 +6,9 @@ using FFXIVSpanishPatcher.Pipeline;
 
 namespace FFXIVSpanishPatcher.Plugin;
 
-/// <summary>Reads deterministic fingerprint inputs from the same resources and game installation as the plugin.</summary>
+/// <summary>What the texts cache is stamped with, read from the same resources and game installation as the plugin.</summary>
+public sealed record GameDataBuildInput(string InstalledGameVersion, string CorpusSha256);
+
 internal sealed class DalamudBuildInputProvider(Assembly assembly, IDataManager dataManager)
 {
     public Task<GameDataBuildInput> GetBuildInputAsync(CancellationToken cancellationToken)
@@ -26,30 +28,6 @@ internal sealed class DalamudBuildInputProvider(Assembly assembly, IDataManager 
                           ?? GameVersionText.Unknown;
         return new GameDataBuildInput(gameVersion, corpusHash);
     }
-}
-
-public static class BuildFingerprintFactory
-{
-    public static BuildFingerprint Create(
-        Assembly assembly,
-        GameDataBuildInput input,
-        string recommendedGameVersion,
-        DateTimeOffset completedAtUtc,
-        string textureSetId = "")
-        => new(
-            SchemaVersion: 1,
-            PluginAssemblyVersion: assembly.GetName().Version?.ToString() ?? "0.0.0",
-            CorpusSha256: input.CorpusSha256,
-            RecommendedGameVersion: recommendedGameVersion,
-            InstalledGameVersion: input.InstalledGameVersion,
-            CategorySchemaVersion: 1,
-            PackageFormatVersion: 4,
-            ModIdentity: PenumbraModIdentity.CanonicalDirectory,
-            SuccessfulPayloadId: Guid.NewGuid().ToString("N"),
-            CompletedAtUtc: completedAtUtc)
-        {
-            TextureSetId = textureSetId,
-        };
 
     public static string ReadRecommendedGameVersion(Assembly assembly)
     {

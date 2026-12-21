@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
@@ -7,17 +8,18 @@ using Dalamud.Interface.Utility;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
 using FFXIVSpanishPatcher.Pipeline;
+using FFXIVSpanishPatcher.Plugin.Engine;
 
 namespace FFXIVSpanishPatcher.Plugin;
 
 /// <summary>
 /// The manager's ImGui window. It shows the session's state and forwards the user's clicks to it;
-/// it performs no IPC, filesystem or regeneration work itself.
+/// it performs no filesystem or game work itself.
 /// </summary>
 /// <remarks>
 /// Layout rule: nothing has a hand-picked height. The window sizes itself to its content and every
-/// card wraps exactly what it holds, so each view (dashboard, missing Penumbra, pending restart)
-/// is as large as it needs and no larger, at any interface scale.
+/// card wraps exactly what it holds, so the window is as large as it needs and no larger, at any
+/// interface scale.
 /// </remarks>
 internal sealed class TranslationManagerWindow : IDisposable
 {
@@ -40,7 +42,6 @@ internal sealed class TranslationManagerWindow : IDisposable
     private static readonly Vector4 Gold = new(0.941f, 0.741f, 0.345f, 1f);
     private static readonly Vector4 Green = new(0.345f, 0.875f, 0.651f, 1f);
     private static readonly Vector4 Red = new(0.941f, 0.353f, 0.353f, 1f);
-    private const string PenumbraRepositoryUrl = "https://raw.githubusercontent.com/xivdev/Penumbra/master/repo.json";
     private const string LogoResource = "FFXIVSpanishTranslationManager.logo-git.png";
     private const ImGuiWindowFlags PopupContentFlags = ImGuiWindowFlags.AlwaysUseWindowPadding;
     private const int VisualStyleColorCount = 21;
@@ -59,16 +60,11 @@ internal sealed class TranslationManagerWindow : IDisposable
     private readonly IFontHandle _titleFont;
     private readonly IFontHandle _largeIconFont;
     private readonly List<PluginEvent> _eventHistory = [];
-    private string? _pendingInheritedCategoryDomain;
-
-    /// <summary>Stands for the texture option in <see cref="_pendingInheritedCategoryDomain"/>; no category uses it.</summary>
-    private const string TextureOptionKey = "\0texturas";
+    private static readonly CultureInfo Spanish = CultureInfo.GetCultureInfo("es-ES");
     private bool _windowOpen;
     private bool _openMilestonesRequested;
     private bool _openHistoryRequested;
     private bool _openLegalRequested;
-    private bool _openStartupWaitConfirmationRequested;
-    private bool _openGameRestartConfirmationRequested;
     private Vector2 _cardStart;
     private float _cardWidth;
     private Vector4? _cardAccent;
@@ -91,11 +87,7 @@ internal sealed class TranslationManagerWindow : IDisposable
 
     private IDalamudPluginInterface PluginInterface => _dalamud.PluginInterface;
 
-    private ICommandManager CommandManager => _dalamud.CommandManager;
-
     private ITextureProvider TextureProvider => _dalamud.TextureProvider;
-
-    private INotificationManager NotificationManager => _dalamud.NotificationManager;
 
     private IFontHandle IconFont => PluginInterface.UiBuilder.IconFontFixedWidthHandle;
 
@@ -138,18 +130,7 @@ internal sealed class TranslationManagerWindow : IDisposable
             DrainEvents();
             DrawHeader();
             DrawPluginUpdateNotice();
-            // A working IPC connection always wins over the plugin list, which can hold a
-            // second, unloaded Penumbra entry (dev + repository installs).
-            if (!_session.PenumbraAvailability.IsReady
-                && (!_session.IsPenumbraInstalled || !_session.IsPenumbraLoaded))
-            {
-                DrawPenumbraDependency();
-            }
-            else
-            {
-                DrawDashboard();
-            }
-
+            DrawDashboard();
             DrawFooter();
             DrawInformationPopups();
 
@@ -436,15 +417,14 @@ internal sealed class TranslationManagerWindow : IDisposable
         _ => Text,
     };
 
-    private static (FontAwesomeIcon Icon, Vector4 Color) StatusVisual(ManagedModHeaderStatus status) => status switch
+    private static (FontAwesomeIcon Icon, Vector4 Color) StatusVisual(EngineState state) => state switch
     {
-        ManagedModHeaderStatus.Active => (FontAwesomeIcon.CheckCircle, Green),
-        ManagedModHeaderStatus.BestEffort => (FontAwesomeIcon.CheckCircle, Gold),
-        ManagedModHeaderStatus.Regenerating => (FontAwesomeIcon.SyncAlt, Cyan),
-        ManagedModHeaderStatus.RestartRequired => (FontAwesomeIcon.PowerOff, Gold),
-        ManagedModHeaderStatus.Disabled => (FontAwesomeIcon.PauseCircle, Muted),
-        ManagedModHeaderStatus.NotInstalled => (FontAwesomeIcon.Download, Cyan),
-        _ => (FontAwesomeIcon.ExclamationTriangle, Red),
+        EngineState.Active => (FontAwesomeIcon.CheckCircle, Green),
+        EngineState.Preparing => (FontAwesomeIcon.SyncAlt, Cyan),
+        EngineState.DisabledByUser => (FontAwesomeIcon.PauseCircle, Muted),
+        EngineState.RestartAfterMigration => (FontAwesomeIcon.PowerOff, Gold),
+        EngineState.OtherTranslationLoaded or EngineState.WaitingForUpdate => (FontAwesomeIcon.ExclamationTriangle, Gold),
+        _ => (FontAwesomeIcon.TimesCircle, Red),
     };
 
     // ---------------------------------------------------------------- header and footer
@@ -479,8 +459,6 @@ internal sealed class TranslationManagerWindow : IDisposable
         }
 
         ImGui.TextColored(Gold, "Traducción al castellano");
-        ImGui.SameLine(0f, 6f * Scale);
-        ImGui.TextDisabled("· gestionada mediante Penumbra");
         ImGui.EndGroup();
         EndCard();
     }
@@ -535,102 +513,9 @@ internal sealed class TranslationManagerWindow : IDisposable
     {
         var ui = _session.UiSnapshot();
         DrawStatusCard(ui);
-        // Without an installed mod, or before the early-load requirement is met, there are no
-        // categories to act on; the status card already says why.
-        if (_session.StartupWait.IsReady && !String.IsNullOrWhiteSpace(_session.ManagedModDirectory))
-        {
-            DrawCategoriesCard(ui);
-        }
-
-        DrawTexturesCard(ui);
-        DrawAutomationCard(ui);
+        DrawOriginalCard();
+        DrawCategoriesCard();
         DrawCompatibilityCard();
-    }
-
-    private void DrawPenumbraDependency()
-    {
-        BeginCard(accent: Gold);
-        using (_largeIconFont.Push())
-        {
-            ImGui.TextColored(Gold, FontAwesomeIcon.Plug.ToIconString());
-        }
-
-        ImGui.SameLine(0f, 14f * Scale);
-        ImGui.BeginGroup();
-        if (!_session.IsPenumbraInstalled)
-        {
-            using (_titleFont.Push())
-            {
-                ImGui.TextUnformatted("Penumbra es necesario");
-            }
-
-            DrawWrapped(
-                Muted,
-                "Este gestor instala y administra la traducción mediante Penumbra. Son dos pasos y solo hay que hacerlos una vez.");
-
-            ImGui.Spacing();
-            ImGui.TextColored(Cyan, "1 · Añade el repositorio oficial de Penumbra");
-            ImGui.TextWrapped("Copia este enlace y pégalo en los repositorios personalizados de Dalamud.");
-            ImGui.TextDisabled(PenumbraRepositoryUrl);
-            if (IconTextButton(FontAwesomeIcon.Copy, "Copiar enlace"))
-            {
-                ImGui.SetClipboardText(PenumbraRepositoryUrl);
-            }
-
-            ImGui.SameLine();
-            if (IconTextButton(FontAwesomeIcon.Cog, "Abrir ajustes de Dalamud"))
-            {
-                PluginInterface.OpenDalamudSettingsTo(SettingsOpenKind.Experimental);
-            }
-
-            ImGui.Spacing();
-            ImGui.TextColored(Cyan, "2 · Instala Penumbra");
-            ImGui.TextWrapped("Con el repositorio añadido, búscalo en el instalador de plugins y pulsa Instalar.");
-            if (IconTextButton(FontAwesomeIcon.Search, "Buscar Penumbra en el instalador", primary: true))
-            {
-                PluginInterface.OpenPluginInstallerTo(
-                    PluginInstallerOpenKind.AllPlugins,
-                    TranslationManagerSession.PenumbraInternalName);
-            }
-
-            ImGui.SameLine();
-            if (IconTextButton(FontAwesomeIcon.SyncAlt, "Comprobar de nuevo"))
-            {
-                _session.RecheckPenumbra();
-            }
-
-        }
-        else
-        {
-            using (_titleFont.Push())
-            {
-                ImGui.TextUnformatted("Penumbra no está cargado");
-            }
-
-            DrawWrapped(
-                Muted,
-                _session.IsPenumbraOutdated
-                    ? "Dalamud detecta Penumbra instalado, pero su versión no es compatible con la API actual. Actualízalo desde el instalador de plugins."
-                    : "Penumbra está instalado, pero no aparece cargado en esta sesión. Este gestor no puede activarlo; habilítalo desde sus controles en Dalamud.");
-            ImGui.Spacing();
-            if (IconTextButton(FontAwesomeIcon.Plug, "Abrir Penumbra en plugins instalados", primary: true))
-            {
-                PluginInterface.OpenPluginInstallerTo(
-                    PluginInstallerOpenKind.InstalledPlugins,
-                    TranslationManagerSession.PenumbraInternalName);
-            }
-
-            ImGui.SameLine();
-            if (IconTextButton(FontAwesomeIcon.SyncAlt, "Volver a comprobar"))
-            {
-                _session.RecheckPenumbra();
-            }
-
-            ImGui.TextDisabled("En cuanto Penumbra cargue, esta pantalla se actualiza sola.");
-        }
-
-        ImGui.EndGroup();
-        EndCard();
     }
 
     // ---------------------------------------------------------------- status
@@ -677,14 +562,14 @@ internal sealed class TranslationManagerWindow : IDisposable
 
     private void DrawStatusCard(TranslationManagerUiSnapshot ui)
     {
-        var header = _session.HeaderSnapshot();
-        var (icon, color) = StatusVisual(header.Status);
+        var (icon, color) = StatusVisual(ui.State);
         BeginCard(accent: color);
 
+        var hasActions = ui.State is EngineState.DisabledByGuard or EngineState.BuildFailed;
         var actionWidth = 210f * Scale;
         var columnGap = 18f * Scale;
         var left = ImGui.GetCursorPosX();
-        var rightColumn = left + CardInnerWidth - actionWidth;
+        var rightColumn = hasActions ? left + CardInnerWidth - actionWidth : left + CardInnerWidth + columnGap;
 
         // Left: what is going on, in one headline and one sentence.
         ImGui.BeginGroup();
@@ -698,168 +583,71 @@ internal sealed class TranslationManagerWindow : IDisposable
         ImGui.PushTextWrapPos(rightColumn - columnGap);
         using (_titleFont.Push())
         {
-            ImGui.TextColored(color, header.Label);
+            ImGui.TextColored(color, ui.Title);
         }
 
-        DrawStatusBody(ui, rightColumn - columnGap - ImGui.GetCursorPosX());
+        DrawWrapped(ui.Tone == StatusTone.Neutral ? Muted : ToneColor(ui.Tone), ui.Message);
+        if (ui.Progress is { } progress)
+        {
+            DrawProgressBar(rightColumn - columnGap - ImGui.GetCursorPosX(), (float)progress);
+        }
+
+        ImGui.Spacing();
+        var enabled = ui.TranslationEnabled;
+        ImGui.BeginDisabled(_session.IsConfigurationReadOnly);
+        if (DrawFramedCheckbox("Traducción activa", ref enabled))
+        {
+            _session.SetTranslationEnabled(enabled);
+        }
+
+        ImGui.EndDisabled();
         ImGui.PopTextWrapPos();
         ImGui.EndGroup();
         ImGui.EndGroup();
 
         // Right: what can be done about it.
-        ImGui.SameLine();
-        ImGui.SetCursorPosX(rightColumn);
-        ImGui.BeginGroup();
-        DrawStatusActions(ui, actionWidth);
-        ImGui.EndGroup();
+        if (hasActions)
+        {
+            ImGui.SameLine();
+            ImGui.SetCursorPosX(rightColumn);
+            ImGui.BeginGroup();
+            if (ui.State == EngineState.BuildFailed)
+            {
+                if (IconTextButton(FontAwesomeIcon.Redo, "Reintentar", actionWidth, primary: true))
+                {
+                    _session.RetryBuild();
+                }
+            }
+            else
+            {
+                if (IconTextButton(FontAwesomeIcon.Play, "Activar de nuevo", actionWidth, primary: true))
+                {
+                    _session.EnableAfterGuard();
+                }
+
+                if (IconTextButton(FontAwesomeIcon.Bug, "Reportar", actionWidth))
+                {
+                    _openReport();
+                }
+            }
+
+            ImGui.EndGroup();
+        }
+
         EndCard();
     }
 
-    private void DrawStatusBody(TranslationManagerUiSnapshot ui, float width)
-    {
-        if (ui.CanCancelRegeneration)
-        {
-            // Live pipeline step: a multi-second build must never look frozen.
-            DrawWrapped(Muted, _session.GenerationProgress ?? _session.State.Message);
-            DrawActivityBar(width);
-            return;
-        }
-
-        if (!_session.StartupWait.IsReady)
-        {
-            ImGui.TextWrapped(_session.StartupWait.Message);
-            DrawWrapped(Muted, _session.StartupWait.Status switch
-            {
-                DalamudStartupWaitStatus.Disabled => "Las categorías se podrán editar al activar la carga temprana.",
-                DalamudStartupWaitStatus.RestartRequired => "Las categorías estarán disponibles después de reiniciar.",
-                _ => "Las categorías no están disponibles hasta verificar la carga temprana.",
-            });
-            return;
-        }
-
-        if (!_session.PenumbraAvailability.IsReady)
-        {
-            ImGui.TextWrapped(_session.PenumbraAvailability.UserMessage);
-            return;
-        }
-
-        // Outcome of the last operation, missing installation, pending restart or the plain
-        // regeneration summary: the model picks the one that matters most.
-        DrawWrapped(ui.StatusTone == StatusTone.Neutral ? Muted : ToneColor(ui.StatusTone), ui.StatusMessage);
-
-        var categories = _session.Categories;
-        if (_session.ManagedModDirectory is null || categories.ModEnabled is null)
-        {
-            return;
-        }
-
-        ImGui.Spacing();
-        var modEnabled = _session.Configuration?.ManagedModEnabled ?? categories.ModEnabled.Value;
-        ImGui.BeginDisabled(
-            _session.IsModStateUpdateRunning
-            || (modEnabled == false && !categories.SessionActivationAllowed));
-        if (DrawFramedCheckbox("Traducción activa", ref modEnabled))
-        {
-            _session.StartModStateUpdate(modEnabled);
-        }
-
-        ImGui.EndDisabled();
-        ImGui.SameLine();
-        ImGui.TextDisabled("en Base/Default");
-    }
-
-    private void DrawStatusActions(TranslationManagerUiSnapshot ui, float width)
-    {
-        if (ui.CanCancelRegeneration)
-        {
-            if (IconTextButton(FontAwesomeIcon.Stop, "Cancelar", width))
-            {
-                _session.CancelActiveOperation();
-            }
-
-            return;
-        }
-
-        if (!_session.StartupWait.IsReady)
-        {
-            if (_session.StartupWait.CanEnable)
-            {
-                if (IconTextButton(FontAwesomeIcon.Magic, "Activar carga temprana", width, primary: true))
-                {
-                    _openStartupWaitConfirmationRequested = true;
-                }
-            }
-            else if (_session.StartupWait.Status == DalamudStartupWaitStatus.RestartRequired)
-            {
-                DrawRestartGameButton(width, primary: true);
-            }
-
-            return;
-        }
-
-        if (!_session.PenumbraAvailability.IsReady)
-        {
-            if (_session.PenumbraAvailability.Status is PenumbraAvailabilityStatus.Disabled
-                or PenumbraAvailabilityStatus.IncompatibleBreakingVersion
-                or PenumbraAvailabilityStatus.InsufficientFeatureVersion)
-            {
-                if (IconTextButton(FontAwesomeIcon.Plug, "Abrir Penumbra", width, primary: true))
-                {
-                    PluginInterface.OpenPluginInstallerTo(
-                        PluginInstallerOpenKind.InstalledPlugins,
-                        TranslationManagerSession.PenumbraInternalName);
-                }
-            }
-            else if (IconTextButton(FontAwesomeIcon.SyncAlt, "Reintentar conexión", width, primary: true))
-            {
-                _session.RetryPenumbraNow();
-            }
-
-            return;
-        }
-
-        // A pending restart is the thing to do; otherwise the action is emphasised only when the
-        // translation actually needs it. Regenerating stays available either way: after a
-        // cancelled or failed operation it is the only way to finish the job.
-        if (ui.CanRestartGame)
-        {
-            DrawRestartGameButton(width, primary: true);
-        }
-
-        if (ui.CanStartRegeneration
-            && IconTextButton(
-                ui.ActionRecommended ? FontAwesomeIcon.Download : FontAwesomeIcon.Redo,
-                ui.PrimaryActionLabel,
-                width,
-                primary: ui.ActionRecommended && !ui.CanRestartGame))
-        {
-            _session.StartRegeneration(requestedByUser: true);
-        }
-    }
-
-    private void DrawRestartGameButton(float width, bool primary)
-    {
-        if (IconTextButton(FontAwesomeIcon.PowerOff, "Reiniciar juego", width, primary))
-        {
-            _openGameRestartConfirmationRequested = true;
-        }
-    }
-
-    /// <summary>An indeterminate bar: the pipeline reports steps, not a percentage.</summary>
-    private static void DrawActivityBar(float width)
+    private static void DrawProgressBar(float width, float fraction)
     {
         var size = new Vector2(MathF.Max(width, 1f), 5f * Scale);
         var start = ImGui.GetCursorScreenPos();
         var drawList = ImGui.GetWindowDrawList();
         drawList.AddRectFilled(start, start + size, ImGui.GetColorU32(Line), size.Y / 2f);
-        var chunk = size.X * 0.28f;
-        var travel = (float)(ImGui.GetTime() % 1.6 / 1.6) * (size.X + chunk);
-        var from = MathF.Max(start.X, start.X + travel - chunk);
-        var to = MathF.Min(start.X + size.X, start.X + travel);
-        if (to > from)
+        var to = start.X + (size.X * Math.Clamp(fraction, 0f, 1f));
+        if (to > start.X)
         {
             drawList.AddRectFilledMultiColor(
-                new Vector2(from, start.Y),
+                start,
                 new Vector2(to, start.Y + size.Y),
                 ImGui.GetColorU32(Blue),
                 ImGui.GetColorU32(Cyan),
@@ -870,26 +658,65 @@ internal sealed class TranslationManagerWindow : IDisposable
         ImGui.Dummy(size);
     }
 
-    // ---------------------------------------------------------------- categories
+    // ---------------------------------------------------------------- settings
 
-    private void DrawCategoriesCard(TranslationManagerUiSnapshot ui)
+    private void DrawOriginalCard()
     {
-        var categories = _session.Categories;
+        var configuration = _session.Configuration;
         BeginCard();
-        if (!ui.CanEditCategories)
+        DrawCardTitle(FontAwesomeIcon.Eye, "Ver el original");
+        if (_session.IsConfigurationReadOnly)
         {
-            // Not editable right now: say why instead of showing switches that would do nothing.
-            DrawCardTitle(FontAwesomeIcon.LayerGroup, "Categorías de traducción");
             DrawWrapped(
-                ui.CanCancelRegeneration ? Muted : Gold,
-                ui.CanCancelRegeneration
-                    ? "Las categorías se podrán editar cuando termine la operación en curso."
-                    : categories.Message);
-            EndCard();
-            return;
+                Gold,
+                $"Configuración v{configuration.Version}: se usarán los ajustes conocidos, pero los ajustes del plugin no se guardarán. Actualízalo para volver a editarlos.");
         }
 
-        DrawCardTitle(FontAwesomeIcon.LayerGroup, "Categorías de traducción", categories.Message);
+        ImGui.BeginDisabled(_session.IsConfigurationReadOnly);
+        ImGui.SetNextItemWidth(180f * Scale);
+        if (ImGui.BeginCombo("##tecla", _session.KeyName))
+        {
+            foreach (var (name, key) in TranslationManagerSession.Keys)
+            {
+                if (ImGui.Selectable(name, key == configuration.OriginalKey))
+                {
+                    _session.SetKey(key, configuration.OriginalKeyMode);
+                }
+            }
+
+            ImGui.EndCombo();
+        }
+
+        ImGui.SameLine(0f, 16f * Scale);
+        if (ImGui.RadioButton("Mantener pulsada", configuration.OriginalKeyMode == OriginalKeyMode.Hold))
+        {
+            _session.SetKey(configuration.OriginalKey, OriginalKeyMode.Hold);
+        }
+
+        ImGui.SameLine();
+        if (ImGui.RadioButton("Pulsar para alternar", configuration.OriginalKeyMode == OriginalKeyMode.Toggle))
+        {
+            _session.SetKey(configuration.OriginalKey, OriginalKeyMode.Toggle);
+        }
+
+        var indicator = configuration.ShowLanguageIndicator;
+        if (DrawFramedCheckbox("Indicador ES/EN en la barra del juego", ref indicator))
+        {
+            _session.SetShowLanguageIndicator(indicator);
+        }
+
+        ImGui.EndDisabled();
+        EndCard();
+    }
+
+    private void DrawCategoriesCard()
+    {
+        var configuration = _session.Configuration;
+        var counts = _session.TextCountsByCategory;
+        BeginCard();
+        DrawCardTitle(FontAwesomeIcon.LayerGroup, "Qué se traduce");
+        ImGui.TextColored(Cyan, "Textos");
+        ImGui.BeginDisabled(_session.IsConfigurationReadOnly);
         var left = ImGui.GetCursorPosX();
         var columnWidth = CardInnerWidth / 2f;
         for (var index = 0; index < TranslationCategoryCatalog.All.Count; index++)
@@ -900,175 +727,42 @@ internal sealed class TranslationManagerWindow : IDisposable
                 ImGui.SetCursorPosX(left + columnWidth);
             }
 
-            DrawCategoryToggle(TranslationCategoryCatalog.All[index], categories);
-        }
-
-        // Only a mod built with textures has this option to switch.
-        if (categories.TexturesEnabled is { } texturesEnabled)
-        {
-            if (TranslationCategoryCatalog.All.Count % 2 == 1)
+            var category = TranslationCategoryCatalog.All[index];
+            var enabled = !configuration.DisabledTextCategories.Contains(category.Domain);
+            ImGui.PushID(category.Domain);
+            if (DrawFramedCheckbox(category.DisplayName, ref enabled))
             {
-                ImGui.SameLine();
-                ImGui.SetCursorPosX(left + columnWidth);
+                _session.SetTextCategory(category.Domain, enabled);
             }
 
-            DrawTextureOptionToggle(texturesEnabled, categories);
-        }
+            if (ImGui.IsItemHovered())
+            {
+                ImGui.BeginTooltip();
+                ImGui.PushTextWrapPos(360f * Scale);
+                ImGui.TextUnformatted(category.Description);
+                ImGui.PopTextWrapPos();
+                ImGui.EndTooltip();
+            }
 
-        ImGui.Spacing();
-        DrawWrapped(
-            _pendingInheritedCategoryDomain is null ? Muted : Gold,
-            _pendingInheritedCategoryDomain is null
-                ? "Pasa el cursor sobre una categoría para ver qué contenido incluye."
-                : "Cambio pendiente: confirma cómo tratar la herencia.");
-        EndCard();
-    }
-
-    private void DrawTextureOptionToggle(bool enabled, CategorySyncSnapshot categories)
-    {
-        ImGui.PushID(TextureOptionKey);
-        var changed = DrawFramedCheckbox(TranslationCategoryCatalog.TextureGroupName, ref enabled);
-        if (ImGui.IsItemHovered())
-        {
-            ImGui.BeginTooltip();
-            ImGui.PushTextWrapPos(360f * Scale);
-            ImGui.TextUnformatted("Rótulos y logos del juego en castellano. Apagarla vuelve a los originales sin regenerar ni borrar la descarga.");
-            ImGui.PopTextWrapPos();
-            ImGui.EndTooltip();
-        }
-
-        ImGui.PopID();
-        if (!changed)
-        {
-            return;
-        }
-
-        if (categories.Status == CategorySyncStatus.Inherited)
-        {
-            _pendingInheritedCategoryDomain = TextureOptionKey;
-        }
-        else
-        {
-            _session.StartTextureOptionUpdate(enabled, confirmBreakInheritance: false);
-        }
-    }
-
-    private void DrawCategoryToggle(TranslationCategoryDefinition category, CategorySyncSnapshot categories)
-    {
-        var enabled = categories.EnabledDomains.Contains(category.Domain);
-        ImGui.PushID(category.Domain);
-        var changed = DrawFramedCheckbox(category.DisplayName, ref enabled);
-        if (ImGui.IsItemHovered())
-        {
-            ImGui.BeginTooltip();
-            ImGui.PushTextWrapPos(360f * Scale);
-            ImGui.TextUnformatted(category.Description);
-            ImGui.PopTextWrapPos();
-            ImGui.EndTooltip();
-        }
-
-        ImGui.PopID();
-
-        if (!changed)
-        {
-            return;
-        }
-
-        var desired = new HashSet<string>(categories.EnabledDomains, StringComparer.OrdinalIgnoreCase);
-        if (enabled)
-        {
-            desired.Add(category.Domain);
-        }
-        else
-        {
-            desired.Remove(category.Domain);
-        }
-
-        if (categories.Status == CategorySyncStatus.Inherited)
-        {
-            _pendingInheritedCategoryDomain = category.Domain;
-        }
-        else
-        {
-            _session.StartCategoryUpdate(desired, confirmBreakInheritance: false);
-        }
-    }
-
-    // ---------------------------------------------------------------- settings and compatibility
-
-    private void DrawTexturesCard(TranslationManagerUiSnapshot ui)
-    {
-        if (_session.Configuration is not { } configuration)
-        {
-            return;
-        }
-
-        BeginCard();
-        DrawCardTitle(FontAwesomeIcon.Image, "Descarga de texturas");
-        // Opt-in, flagged as new, downloaded by the regeneration rather than by the tick.
-        // Locked while a regeneration runs: the mod being built must not change under it.
-        var includeTextures = configuration.IncludeTextures;
-        ImGui.BeginDisabled(_session.IsConfigurationReadOnly || ui.CanCancelRegeneration);
-        if (DrawFramedCheckbox("Incluir texturas traducidas (rótulos y logos del juego)", ref includeTextures))
-        {
-            _session.SetIncludeTextures(includeTextures);
+            ImGui.PopID();
+            if (counts.TryGetValue(category.Domain, out var count))
+            {
+                ImGui.SameLine(0f, 6f * Scale);
+                ImGui.TextDisabled($"{count.ToString("N0", Spanish)} líneas");
+            }
         }
 
         ImGui.EndDisabled();
-        ImGui.SameLine(0f, 8f * Scale);
-        ImGui.TextColored(Gold, "NUEVO");
-        var textures = _session.TextureStatus;
-        DrawWrapped(textures.Kind == TextureStatusKind.Problem ? Gold : Muted, textures.Message);
-        // Offered only while there is something downloaded to delete.
-        if (_session.HasTextureCache)
-        {
-            ImGui.BeginDisabled(textures.Kind == TextureStatusKind.Working || ui.CanCancelRegeneration);
-            if (ImGui.SmallButton($"Vaciar caché de texturas ({PluginTextureService.Megabytes(_session.TextureCacheBytes)})"))
-            {
-                _session.PurgeTextureCache();
-            }
-
-            ImGui.EndDisabled();
-        }
-        EndCard();
-    }
-
-    private void DrawAutomationCard(TranslationManagerUiSnapshot ui)
-    {
-        BeginCard();
-        DrawCardTitle(FontAwesomeIcon.Cog, "Automatización");
-        if (_session.IsConfigurationReadOnly && _session.Configuration is { } futureConfiguration)
-        {
-            DrawWrapped(
-                Gold,
-                $"Configuración v{futureConfiguration.Version}: se usarán los ajustes conocidos, pero los ajustes del plugin no se guardarán. Actualízalo para volver a editarlos.");
-        }
-
-        if (_session.Configuration is { } configuration)
-        {
-            var autoRegeneration = configuration.AutoRegenerationEnabled;
-            // Not while a regeneration runs: it reads this setting to decide the mod's final state.
-            ImGui.BeginDisabled(_session.IsConfigurationReadOnly || ui.CanCancelRegeneration);
-            if (DrawFramedCheckbox("Mantener la traducción instalada y actualizada automáticamente", ref autoRegeneration))
-            {
-                _session.SetAutomaticRegeneration(autoRegeneration);
-            }
-
-            ImGui.EndDisabled();
-        }
-
-        DrawWrapped(Muted, "Administra únicamente Base/Default; no altera otras colecciones.");
+        ImGui.Spacing();
+        DrawWrapped(Muted, "Se aplica al instante. Pasa el cursor sobre una categoría para ver qué incluye.");
         EndCard();
     }
 
     private void DrawCompatibilityCard()
     {
-        var fingerprint = _session.CurrentFingerprint ?? _session.Configuration?.LastSuccessfulFingerprint;
-        var installed = fingerprint?.InstalledGameVersion;
-        var recommended = fingerprint?.RecommendedGameVersion;
-        var unknown = fingerprint is null
-            || GameVersionText.IsUnknown(installed)
-            || GameVersionText.IsUnknown(recommended);
+        var installed = _session.InstalledGameVersion;
+        var recommended = _session.RecommendedGameVersion;
+        var unknown = GameVersionText.IsUnknown(installed) || GameVersionText.IsUnknown(recommended);
         var matches = !unknown && StringComparer.Ordinal.Equals(installed, recommended);
 
         BeginCard();
@@ -1092,7 +786,7 @@ internal sealed class TranslationManagerWindow : IDisposable
         }
 
         // The numbers are reference material: one quiet line, both versions only when they differ.
-        var details = $"Plugin {fingerprint?.PluginAssemblyVersion ?? "sin datos"}  ·  FFXIV {installed ?? "sin datos"}";
+        var details = $"Plugin {_session.PluginVersion?.ToString() ?? "sin datos"}  ·  FFXIV {installed ?? "sin datos"}";
         if (!unknown && !matches)
         {
             details += $"  ·  recomendada {recommended}";
@@ -1109,15 +803,10 @@ internal sealed class TranslationManagerWindow : IDisposable
         OpenRequestedPopup(ref _openMilestonesRequested, "Hitos de traducción");
         OpenRequestedPopup(ref _openHistoryRequested, "Historial de sesión");
         OpenRequestedPopup(ref _openLegalRequested, "Aviso legal");
-        OpenRequestedPopup(ref _openStartupWaitConfirmationRequested, "Activar carga temprana");
-        OpenRequestedPopup(ref _openGameRestartConfirmationRequested, "Confirmar reinicio del juego");
 
         DrawMarkdownPopup();
         DrawHistoryPopup();
         DrawTextPopup("Aviso legal", LegalNotice.Text);
-        DrawStartupWaitConfirmationPopup();
-        DrawGameRestartConfirmationPopup();
-        DrawInheritedCategoryPopup();
     }
 
     private static void OpenRequestedPopup(ref bool requested, string name)
@@ -1213,127 +902,6 @@ internal sealed class TranslationManagerWindow : IDisposable
         }
         ImGui.EndChild();
         if (ImGui.Button("Cerrar"))
-        {
-            ImGui.CloseCurrentPopup();
-        }
-        ImGui.EndPopup();
-    }
-
-    private void DrawInheritedCategoryPopup()
-    {
-        if (_pendingInheritedCategoryDomain is not { } pending)
-        {
-            return;
-        }
-
-        ImGui.OpenPopup("Confirmar categorías heredadas");
-        PlaceNextPopup(560f, 0f);
-        if (!ImGui.BeginPopup("Confirmar categorías heredadas"))
-        {
-            return;
-        }
-
-        ImGui.TextWrapped("Estas categorías se heredan. Crear un ajuste propio en Base/Default dejará de heredar cambios de la colección superior.");
-        if (ImGui.Button("Crear ajuste propio"))
-        {
-            if (pending == TextureOptionKey)
-            {
-                _session.StartTextureOptionUpdate(_session.Categories.TexturesEnabled != true, confirmBreakInheritance: true);
-            }
-            else
-            {
-                var desired = new HashSet<string>(_session.Categories.EnabledDomains, StringComparer.OrdinalIgnoreCase);
-                if (!desired.Add(pending))
-                {
-                    desired.Remove(pending);
-                }
-
-                _session.StartCategoryUpdate(desired, confirmBreakInheritance: true);
-            }
-            _pendingInheritedCategoryDomain = null;
-            ImGui.CloseCurrentPopup();
-        }
-
-        ImGui.SameLine();
-        if (ImGui.Button("Cancelar cambio"))
-        {
-            _pendingInheritedCategoryDomain = null;
-            ImGui.CloseCurrentPopup();
-        }
-        ImGui.EndPopup();
-    }
-
-    private void DrawStartupWaitConfirmationPopup()
-    {
-        PlaceNextPopup(600f, 0f);
-        if (!ImGui.BeginPopup("Activar carga temprana"))
-        {
-            return;
-        }
-
-        ImGui.TextColored(Cyan, "ACTIVAR AJUSTE DE DALAMUD");
-        ImGui.Separator();
-        ImGui.TextWrapped(
-            "Se activará Wait for plugins before game loads en la configuración de Dalamud. " +
-            "El juego deberá reiniciarse para garantizar que el gestor y Penumbra carguen antes que sus recursos.");
-        ImGui.Spacing();
-        if (ImGui.Button("Activar y requerir reinicio"))
-        {
-            if (!_session.TryEnableStartupWait())
-            {
-                NotificationManager.AddNotification(new Notification
-                {
-                    Title = "No se pudo activar el ajuste",
-                    Content = "Actívalo manualmente en /xlsettings → General.",
-                    Type = NotificationType.Error,
-                    InitialDuration = TimeSpan.FromSeconds(12),
-                });
-            }
-            ImGui.CloseCurrentPopup();
-        }
-
-        ImGui.SameLine();
-        if (ImGui.Button("Cancelar"))
-        {
-            ImGui.CloseCurrentPopup();
-        }
-        ImGui.EndPopup();
-    }
-
-    private void DrawGameRestartConfirmationPopup()
-    {
-        PlaceNextPopup(560f, 0f);
-        if (!ImGui.BeginPopupModal(
-                "Confirmar reinicio del juego",
-                ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoResize))
-        {
-            return;
-        }
-
-        ImGui.TextColored(Gold, "REINICIAR FINAL FANTASY XIV");
-        ImGui.Separator();
-        ImGui.TextWrapped(
-            "El cliente se cerrará inmediatamente y XIVLauncher volverá a iniciarlo. " +
-            "Confirma únicamente cuando puedas abandonar la sesión actual.");
-        ImGui.Spacing();
-        if (ImGui.Button("Reiniciar ahora"))
-        {
-            if (!CommandManager.ProcessCommand("/xlrestart"))
-            {
-                NotificationManager.AddNotification(new Notification
-                {
-                    Title = "No se pudo reiniciar el juego",
-                    Content = "El comando interno de reinicio de Dalamud no está disponible.",
-                    Type = NotificationType.Error,
-                    InitialDuration = TimeSpan.FromSeconds(12),
-                });
-            }
-
-            ImGui.CloseCurrentPopup();
-        }
-
-        ImGui.SameLine();
-        if (ImGui.Button("Cancelar"))
         {
             ImGui.CloseCurrentPopup();
         }

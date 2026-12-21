@@ -1,116 +1,100 @@
-using FFXIVSpanishPatcher.Plugin;
+using FFXIVSpanishPatcher.Pipeline;
+using FFXIVSpanishPatcher.Plugin.Engine;
+using Newtonsoft.Json;
 using Xunit;
 
 namespace FFXIVSpanishPatcher.Plugin.Tests;
 
 public sealed class PluginConfigurationTests
 {
+    private static readonly string[] TextureIds = [.. TextureCategoryCatalog.All.Select(category => category.Id)];
+
     [Fact]
-    public void Migrate_NullConfiguration_CreatesCurrentDefaults()
+    public void New_configuration_has_textures_off_and_text_on()
     {
         var configuration = PluginConfiguration.Migrate(null);
 
         Assert.Equal(PluginConfiguration.CurrentVersion, configuration.Version);
-        Assert.True(configuration.AutoRegenerationEnabled);
-        Assert.Null(configuration.ManagedModEnabled);
-        Assert.Null(configuration.LastSuccessfulFingerprint);
+        Assert.Equal(3, PluginConfiguration.CurrentVersion);
+        Assert.True(configuration.TranslationEnabled);
+        Assert.Equal(0xA3, configuration.OriginalKey);
+        Assert.Equal(OriginalKeyMode.Hold, configuration.OriginalKeyMode);
+        Assert.True(configuration.ShowLanguageIndicator);
+        Assert.Empty(configuration.DisabledTextCategories);
+        Assert.Equal(TextureIds.Order(), configuration.DisabledTextureCategories.Order());
+        Assert.Equal(5, configuration.DisabledTextureCategories.Count);
     }
 
     [Fact]
-    public void Migrate_CurrentConfiguration_PreservesManagedModState()
+    public void Version2_with_textures_enables_every_texture_category()
     {
-        var saved = new PluginConfiguration { ManagedModEnabled = false };
+        var configuration = PluginConfiguration.Migrate(new PluginConfiguration { Version = 2, IncludeTextures = true });
 
-        var configuration = PluginConfiguration.Migrate(saved);
-
-        Assert.False(configuration.ManagedModEnabled);
+        Assert.Equal(3, configuration.Version);
+        Assert.Empty(configuration.DisabledTextureCategories);
+        Assert.True(configuration.TranslationEnabled);
     }
 
     [Fact]
-    public void Migrate_VersionZero_PreservesFingerprintAndAppliesNewDefault()
+    public void Version2_without_textures_disables_every_texture_category()
     {
-        var fingerprint = TestFingerprint();
-        var saved = new PluginConfiguration
-        {
-            Version = 0,
-            AutoRegenerationEnabled = false,
-            LastSuccessfulFingerprint = fingerprint,
-        };
+        var configuration = PluginConfiguration.Migrate(new PluginConfiguration { Version = 2 });
+
+        Assert.Equal(TextureIds.Order(), configuration.DisabledTextureCategories.Order());
+    }
+
+    [Fact]
+    public void Version2_with_mod_disabled_keeps_translation_off()
+    {
+        var configuration = PluginConfiguration.Migrate(new PluginConfiguration { Version = 2, ManagedModEnabled = false });
+
+        Assert.False(configuration.TranslationEnabled);
+    }
+
+    [Fact]
+    public void Future_version_is_left_untouched()
+    {
+        var saved = new PluginConfiguration { Version = 4, TranslationEnabled = false };
 
         var configuration = PluginConfiguration.Migrate(saved);
 
         Assert.Same(saved, configuration);
-        Assert.Equal(PluginConfiguration.CurrentVersion, configuration.Version);
-        Assert.True(configuration.AutoRegenerationEnabled);
-        Assert.Same(fingerprint, configuration.LastSuccessfulFingerprint);
+        Assert.Equal(4, configuration.Version);
+        Assert.Empty(configuration.DisabledTextureCategories);
+        Assert.False(configuration.TranslationEnabled);
     }
 
     [Fact]
-    public void Migrate_VersionOne_KeepsTheUsersChoicesAndReachesTheCurrentVersion()
+    public void Empty_sets_survive_a_newtonsoft_round_trip()
     {
-        var saved = new PluginConfiguration
-        {
-            Version = 1,
-            AutoRegenerationEnabled = false,
-            ManagedModEnabled = false,
-        };
+        var migrated = PluginConfiguration.Migrate(null);
+        migrated.DisabledTextureCategories.Clear();
+        migrated.DisabledTextCategories.Clear();
 
-        var configuration = PluginConfiguration.Migrate(saved);
+        var json = JsonConvert.SerializeObject(migrated);
+        var loaded = PluginConfiguration.Migrate(JsonConvert.DeserializeObject<PluginConfiguration>(json));
 
-        Assert.Equal(PluginConfiguration.CurrentVersion, configuration.Version);
-        Assert.False(configuration.AutoRegenerationEnabled);
-        Assert.False(configuration.ManagedModEnabled);
+        Assert.Empty(loaded.DisabledTextureCategories);
+        Assert.Empty(loaded.DisabledTextCategories);
     }
 
     [Fact]
-    public void Migrate_NegativeVersion_Throws()
+    public void Saved_sets_are_not_added_to_defaults_by_newtonsoft()
     {
-        var saved = new PluginConfiguration { Version = -1 };
+        var migrated = PluginConfiguration.Migrate(null);
+        migrated.DisabledTextureCategories = ["videos"];
+        migrated.DisabledTextCategories = ["items"];
 
-        Assert.Throws<InvalidOperationException>(() => PluginConfiguration.Migrate(saved));
+        var json = JsonConvert.SerializeObject(migrated);
+        var loaded = PluginConfiguration.Migrate(JsonConvert.DeserializeObject<PluginConfiguration>(json));
+
+        Assert.Equal(["videos"], loaded.DisabledTextureCategories);
+        Assert.Equal(["items"], loaded.DisabledTextCategories);
     }
 
     [Fact]
-    public void SaveIfSuccessful_PersistsOnlySuccessfulFingerprint()
+    public void Negative_version_throws()
     {
-        var store = new RecordingStore();
-        var configuration = new PluginConfiguration();
-        var fingerprint = TestFingerprint();
-
-        var saved = BuildFingerprintPersistence.SaveIfSuccessful(
-            store,
-            configuration,
-            new ModInstallResult(true, "ok", "FFXIVSpanish", fingerprint));
-
-        Assert.True(saved);
-        Assert.Same(fingerprint, configuration.LastSuccessfulFingerprint);
-        Assert.Same(configuration, store.Saved);
-    }
-
-    [Fact]
-    public void SaveIfSuccessful_FailedInstallation_DoesNotChangeConfiguration()
-    {
-        var store = new RecordingStore();
-        var configuration = new PluginConfiguration { LastSuccessfulFingerprint = TestFingerprint() };
-
-        var saved = BuildFingerprintPersistence.SaveIfSuccessful(
-            store,
-            configuration,
-            new ModInstallResult(false, "fallo"));
-
-        Assert.False(saved);
-        Assert.Null(store.Saved);
-        Assert.NotNull(configuration.LastSuccessfulFingerprint);
-    }
-
-    private static BuildFingerprint TestFingerprint()
-        => new(1, "0.6.0", "hash", "recommended", "installed", 1, 4, "identity", "payload", DateTimeOffset.UnixEpoch);
-
-    private sealed class RecordingStore : IPluginConfigurationStore
-    {
-        public PluginConfiguration? Saved { get; private set; }
-        public bool IsReadOnly => false;
-        public PluginConfiguration Load() => new();
-        public void Save(PluginConfiguration configuration) => Saved = configuration;
+        Assert.Throws<InvalidOperationException>(() => PluginConfiguration.Migrate(new PluginConfiguration { Version = -1 }));
     }
 }
