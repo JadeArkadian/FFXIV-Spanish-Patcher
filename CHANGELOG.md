@@ -2,6 +2,47 @@
 
 Resumen de todos los cambios relevantes del proyecto.
 
+## v0.7.5
+
+### Texturas traducidas
+
+- **Ya están todos los rótulos que se traducen: 2.353/2.353 (100 %)**, frente a 2.094 en la v0.7.4:
+  - **Eventos, colaboraciones y minijuegos**: las carreras de chocobos (las 15 clases, los
+    circuitos, el marcador y su emblema), el Gold Saucer (los 16 carteles de las máquinas
+    recreativas, los GATE, «¡CACTBOTE!» y el Cactpot), las 18 reglas y rótulos de partida de Triple
+    Triad, 30 de Fall Guys, los 8 avisos de la colaboración con Final Fantasy XVI, Monster Hunter, el
+    Vínculo Eterno, el santuario de la isla y el minijuego de los huevos, entre otros.
+  - **Los 44 subtítulos de las cinemáticas**, en la Trump Gothic del juego, y 3 versos manuscritos.
+  - **Rótulos dorados**: los 8 títulos de los episodios de Hildibrand, los 27 avisos de las series
+    de incursiones, los 5 de las armas reliquia, los ataques de Manderville, «RITMO PERFECTO» y la
+    exploración cósmica, entre otros.
+  - Los nombres de zona y de combate que faltaban, y 9 rótulos que no tenían fila propia en el
+    corpus.
+- **Los 44 rótulos de clase y job desbloqueados, rehechos sin «de»**: «Clase conjurador
+  desbloqueada», «Job monje desbloqueado».
+- El total baja de 3.145 a 2.353: se quedan en inglés las capturas de los tutoriales (631) y los
+  sellos de rango, porque no son rótulos (habría que rehacer las capturas con la interfaz en
+  castellano). También salen del recuento los duplicados, los marcadores de desarrollo y las
+  texturas sin texto que redibujar.
+
+### Correcciones
+
+- **Dawntrail, revisado entero**: los 131 lotes de guiones de misión (42.567 líneas de 697 hojas),
+  con 4.303 correcciones nuevas.
+- **Endwalker, revisión en curso**: 59 de 136 lotes (20.507 líneas), con 3.220 correcciones.
+- Entre las dos, 7.523 correcciones: 5.653 de fluidez, 574 de ortografía, 472 de coherencia, 464
+  de significado, 244 de género y 116 de tipografía.
+- Las PNJ que el guion trata como mujeres ya tienen el nombre en femenino.
+- Los nombres de PNJ, objetos y elementos del escenario de las misiones secundarias coinciden ya
+  con el guion y el glosario. Además, «Karryorzar el Bondadoso» y «leyenda viva» quedan unificados
+  en todo el juego, y «lémure» recupera la tilde.
+
+### Herramientas
+
+- El exportador de texturas ya no se salta los rótulos cuya versión de resolución estándar el juego
+  redondea a bloques de 4×4 píxeles (1200×180 da 600×92, no 600×90): la mitad del original se
+  centra sobre un lienzo transparente del tamaño del juego. Afectaba a 21 rótulos de eventos.
+
 ## v0.7.4
 
 ### Texturas traducidas
