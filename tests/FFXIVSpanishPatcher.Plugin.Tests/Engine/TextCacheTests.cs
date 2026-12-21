@@ -1,0 +1,129 @@
+using FFXIVSpanishPatcher.Pipeline;
+using FFXIVSpanishPatcher.Plugin.Engine;
+using FFXIVSpanishPatcher.Tests;
+using XivSpanish.GameData;
+using XivSpanish.Packager;
+using Xunit;
+
+namespace FFXIVSpanishPatcher.Plugin.Tests.Engine;
+
+public sealed class TextCacheTests : IDisposable
+{
+    private readonly string _dir = Directory.CreateTempSubdirectory("textcache-").FullName;
+    private readonly string _path;
+
+    public TextCacheTests() => _path = Path.Combine(_dir, "textos.bin");
+
+    private sealed class OnePage(byte[] page, ExdLayout layout) : IBaseExdSource
+    {
+        public byte[]? ReadBaseExd(string exdPath) => exdPath == "exd/item_0_en.exd" ? page : null;
+
+        public ExdLayout? ReadStringLayout(string sheet) => sheet == "item" ? layout : null;
+
+        public IReadOnlyList<string> ResolveFieldNames(string sheet, int stringColumnCount) => [];
+    }
+
+    /// <summary>One Item page in English and its Spanish copy, as the pipeline's tree would hold them.</summary>
+    private void BuildSynthetic(string path, string stamp)
+    {
+        var english = SyntheticExd.BuildExd([(1u, ["Potion", "Restores HP."]), (2u, ["Ether", "Restores MP."])], 8);
+        var target = Path.Combine(_dir, "arbol", "files", "exd", "item_0_en.exd");
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+        File.WriteAllBytes(target, SyntheticExd.BuildExd([(1u, ["Poción", "Restaura PV."]), (2u, ["Éter", "Restores MP."])], 8));
+        SpanishTextFile.Build(Path.Combine(_dir, "arbol"), new OnePage(english, new ExdLayout(8, [0, 4])), stamp, path);
+    }
+
+    private static void Truncate(string path, bool half)
+    {
+        using var file = File.Open(path, FileMode.Open);
+        file.SetLength(half ? file.Length / 2 : file.Length - 1);
+    }
+
+    [Fact]
+    public void Missing_file_opens_null() => Assert.Null(TextCache.TryOpen(Path.Combine(_dir, "no"), "s"));
+
+    [Fact]
+    public void Other_stamp_opens_null()
+    {
+        BuildSynthetic(_path, "a");
+        Assert.Null(TextCache.TryOpen(_path, "b"));
+    }
+
+    [Fact]
+    public void Same_stamp_opens()
+    {
+        BuildSynthetic(_path, "a");
+        using var f = TextCache.TryOpen(_path, "a");
+        Assert.NotNull(f);
+    }
+
+    [Fact]
+    public void Truncated_file_opens_null()
+    {
+        BuildSynthetic(_path, "a");
+        Truncate(_path, half: true);
+        Assert.Null(TextCache.TryOpen(_path, "a"));
+    }
+
+    [Fact]
+    public void File_missing_its_last_byte_opens_null()
+    {
+        BuildSynthetic(_path, "a");
+        Truncate(_path, half: false);
+        Assert.Null(TextCache.TryOpen(_path, "a"));
+    }
+
+    [Fact]
+    public void Empty_file_opens_null()
+    {
+        File.WriteAllBytes(_path, []);
+        Assert.Null(TextCache.TryOpen(_path, "a"));
+    }
+
+    [Fact]
+    public void Leftover_tmp_is_ignored_and_replaced()
+    {
+        File.WriteAllText(_path + ".tmp", "basura");
+        BuildSynthetic(_path, "a");
+        Assert.False(File.Exists(_path + ".tmp"));
+    }
+
+    [Fact]
+    public void Sheets_carry_their_category()
+    {
+        BuildSynthetic(_path, "a");
+        using var f = TextCache.TryOpen(_path, "a")!;
+        Assert.Equal("items", f.Find("Item")!.Domain);
+        Assert.Equal(new Dictionary<string, int> { ["items"] = 3 }, f.CountByDomain());
+        Assert.Single(f.Sheets);
+    }
+
+    [Fact]
+    public void Stamp_carries_format_plugin_game_and_corpus()
+        => Assert.Equal("1|0.7.5|2026.11.25.0000.0000|ABC", TextCache.Stamp("0.7.5", "2026.11.25.0000.0000", "ABC"));
+
+    /// <summary>Opt-in: needs a local game (DIRECTO_GAME).</summary>
+    [Fact]
+    public async Task The_plugin_generates_its_own_texts_and_cleans_up()
+    {
+        var gamePath = Environment.GetEnvironmentVariable("DIRECTO_GAME");
+        Assert.SkipWhen(gamePath is null, "DIRECTO_GAME no definido");
+        TextCache.Build(GameLocator.Open(gamePath), _dir, "real", _path, CancellationToken.None);
+
+        Assert.Equal([_path], Directory.EnumerateFileSystemEntries(_dir));
+        using var texts = TextCache.TryOpen(_path, "real")!;
+        Assert.True(texts.CellCount > 500_000);
+        Assert.Equal(texts.CellCount, texts.CountByDomain().Values.Sum());
+        Assert.Subset(TranslationCategoryCatalog.All.Select(category => category.Domain).ToHashSet(), texts.CountByDomain().Keys.ToHashSet());
+
+        // A label in many sheets still finds the English of its window text, read from the data files.
+        var game = new GameTexts(texts, GameLocator.Open(gamePath));
+        await game.Start();
+        Assert.Equal("Cancel\0"u8, game.English("Cancelar"u8)!);
+        Assert.Equal("Limsa Lominsa Lower Decks\0"u8, game.English("Muelles inferiores de Limsa Lominsa"u8)!);
+        Assert.Equal("Limsa Lominsa Lower Decks\0"u8, game.EnglishStartingWith("Muelles inferiores de Li"u8)!);
+        Assert.Equal("Limsa Lominsa Lower...\0"u8, Naming.Shorten(game.EnglishStartingWith("Muelles inferiores de Li"u8)!, 20));
+    }
+
+    public void Dispose() => Directory.Delete(_dir, recursive: true);
+}
