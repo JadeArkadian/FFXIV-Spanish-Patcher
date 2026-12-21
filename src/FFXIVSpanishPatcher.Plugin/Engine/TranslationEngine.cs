@@ -1,0 +1,623 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Text;
+using Dalamud.Bindings.ImGui;
+using FFXIVSpanishPatcher.Pipeline;
+
+namespace FFXIVSpanishPatcher.Plugin.Engine;
+
+public enum EngineState
+{
+    Preparing,
+    Active,
+    DisabledByUser,
+    RestartAfterMigration,
+    OtherTranslationLoaded,
+    WaitingForUpdate,
+    DisabledByGuard,
+    BuildFailed,
+}
+
+public sealed record EngineSnapshot(EngineState State, string? Detail, double? Progress,
+    int AdoptedRows, int TranslatedCells, long ExtraBytes);
+
+/// <summary>
+/// Translates in memory: opens or builds the Spanish texts, hooks the rows and switches the screen
+/// with the key. Best effort: anything that does not look as expected leaves the game in English.
+/// Addresses and their meaning are documented in docs/evolucion-v0.7.5/MECANISMO.md.
+/// </summary>
+internal sealed class TranslationEngine : IAsyncDisposable
+{
+    // Cells already Spanish when adopted: above this another translation mod is loaded.
+    private const int OtherTranslationCells = 1000;
+
+    private readonly DalamudServices _dalamud;
+    private readonly string _directory;
+    private readonly string _pluginVersion;
+    private readonly CrashGuard _guard;
+    private readonly CancellationTokenSource _stopping = new();
+    private readonly Lock _gate = new();
+    private readonly List<ToggleReport> _toggles = [];
+    private EngineState _state = EngineState.Preparing;
+    private string? _detail;
+    private double? _progress;
+    private bool _enabled = true;
+    private bool _loaded;
+    private bool _migrationDeletedMods;
+    private string? _stamp;
+    private IReadOnlySet<string> _inactiveDomains = new HashSet<string>();
+    private int _key = 0xA3;
+    private SpanishTextFile? _texts;
+    private GameHooks? _hooks;
+    private ScreenRefresher? _screen;
+    private Task? _building;
+    private Task? _warming;
+    private Task? _warm;
+    private Task? _releasing;
+    private bool _adopted;
+    private int _adoptedRows;
+    private bool _switchPending;
+    private bool _showing;
+    private bool _layoutWarned;
+    private volatile bool _typing;
+
+    public TranslationEngine(DalamudServices dalamud, string directory, string pluginVersion)
+    {
+        _dalamud = dalamud;
+        _directory = directory;
+        _pluginVersion = pluginVersion;
+        _guard = new CrashGuard(directory, () => Environment.TickCount64);
+        _dalamud.PluginInterface.UiBuilder.Draw += ReadKeyboardOwner;
+    }
+
+    private string CachePath => Path.Combine(_directory, "textos.bin");
+
+    public OriginalSwitch Switch { get; } = new();
+
+    /// <summary>Translated cells per category; empty until the texts are open.</summary>
+    public IReadOnlyDictionary<string, int> TextCountsByCategory { get; private set; } = new Dictionary<string, int>();
+
+    public EngineSnapshot Snapshot
+    {
+        get
+        {
+            lock (_gate)
+            {
+                var rows = _hooks?.Rows;
+                var state = _state;
+                if (state == EngineState.Active && rows?.AlreadySpanish > OtherTranslationCells)
+                {
+                    state = _migrationDeletedMods ? EngineState.RestartAfterMigration : EngineState.OtherTranslationLoaded;
+                }
+
+                return new EngineSnapshot(state, _detail, _progress, _adoptedRows, rows?.CellCount ?? 0, rows?.ExtraBytes ?? 0);
+            }
+        }
+    }
+
+    /// <summary>Checks the guard, then opens or builds the texts and starts translating.</summary>
+    public async Task LoadAsync(CancellationToken cancellation)
+    {
+#if DEBUG
+        var faults = Path.Combine(_directory, "fallos.txt");
+        if (File.Exists(faults))
+        {
+            GameCode.Faults = File.ReadAllLines(faults).Select(line => line.Trim()).Where(line => line.Length > 0).ToHashSet();
+        }
+#endif
+        Directory.CreateDirectory(_directory);
+        var input = await new DalamudBuildInputProvider(typeof(TranslationEngine).Assembly, _dalamud.DataManager)
+            .GetBuildInputAsync(cancellation).ConfigureAwait(false);
+        _stamp = TextCache.Stamp(_pluginVersion, input.InstalledGameVersion, input.CorpusSha256);
+        _loaded = true;
+        if (_guard.PreviousStartCrashed())
+        {
+            // The session continues without translating; the configuration is not touched.
+            SetState(EngineState.DisabledByGuard);
+            _dalamud.Log.Warning("La sesión anterior se cerró al poco de arrancar: hoy no se traduce.");
+            return;
+        }
+
+        // Never queued on the framework thread: a load before the game starts holds that thread
+        // until this returns. Start leaves _screen for last, so Update ignores it until it is whole.
+        OpenOrBuild();
+    }
+
+    /// <summary>Framework thread, every frame.</summary>
+    public void Update()
+    {
+        // Memory known readable last frame may be freed by now.
+        SafeMemory.Forget();
+        _guard.Tick();
+        if (_hooks is null || _screen is null)
+        {
+            return;
+        }
+
+        if (!_adopted)
+        {
+            // The game may have loaded rows before the hooks existed, even on an automatic start.
+            var (adopted, done) = _hooks.AdoptLoadedRows(budgetMs: 4);
+            _adoptedRows += adopted;
+            if (done)
+            {
+                _adopted = true;
+                _switchPending = true;
+                if (_hooks.Failure is { } failure)
+                {
+                    // Only the rows loaded before the hooks stay in English; the rest is translated.
+                    SetState(EngineState.WaitingForUpdate, failure);
+                }
+
+                // Afterwards, so its work does not add to those frames.
+                var game = _hooks.Game;
+                _warming = game.Start().ContinueWith(_ =>
+                {
+                    // Opens the window texts' sheet, the one most lookups read first.
+                    game.English("Cancelar"u8);
+                }, TaskScheduler.Default);
+            }
+        }
+
+        // Activated with the game running, after a deactivation left it in the original language:
+        // what is on screen comes back as a release would, once the code is compiled. At a cold
+        // start nothing changes. A press before that does it itself.
+        // shortcut: a name the player chose that matches a game text in an open window turns Spanish too (no press tells them apart).
+        if (_switchPending && _warm?.IsCompleted != false)
+        {
+            _switchPending = false;
+            if (!_showing)
+            {
+                _screen.Toggle(false);
+            }
+        }
+
+        // Never switched while typing in a window, the plugin's own included.
+        var keyDown = !_typing && KeyboardState.IsDown(_key);
+        var held = Switch.Update(keyDown, KeyboardState.GameFocused());
+        if (held == _showing)
+        {
+            if (held)
+            {
+                _screen.KeepOriginal();
+            }
+
+            return;
+        }
+
+        _showing = held;
+        Keep(_screen.Toggle(held));
+        if (_screen.LayoutFailure is { } layout && !_layoutWarned)
+        {
+            _layoutWarned = true;
+            _dalamud.Log.Warning(layout);
+        }
+    }
+
+    /// <summary>Framework thread. Takes effect at once: no restart.</summary>
+    public void SetEnabled(bool enabled)
+    {
+        if (_enabled == enabled)
+        {
+            return;
+        }
+
+        _enabled = enabled;
+        if (!_loaded || State is EngineState.DisabledByGuard)
+        {
+            return;
+        }
+
+        if (enabled)
+        {
+            OpenOrBuild();
+        }
+        else
+        {
+            Stop();
+            SetState(EngineState.DisabledByUser);
+        }
+    }
+
+    /// <summary>Framework thread. While the original is shown, the release applies it.</summary>
+    public void SetInactiveTextCategories(IReadOnlySet<string> domains)
+    {
+        _inactiveDomains = domains;
+        if (_hooks is null || _texts is null)
+        {
+            return;
+        }
+
+        _hooks.Rows.SetInactiveSheets(InactiveSheets(_texts));
+        if (!_showing && _adopted)
+        {
+            _screen?.Toggle(false);
+        }
+    }
+
+    public void SetKey(int virtualKey, OriginalKeyMode mode)
+    {
+        _key = virtualKey;
+        Switch.Mode = mode;
+    }
+
+    /// <summary>Framework thread: «Reintentar» after a failed build.</summary>
+    public void RetryBuild()
+    {
+        if (State == EngineState.BuildFailed && _enabled)
+        {
+            Build();
+        }
+    }
+
+    /// <summary>Framework thread: «Activar de nuevo» after the guard stopped this session.</summary>
+    public void EnableAfterGuard()
+    {
+        if (State != EngineState.DisabledByGuard)
+        {
+            return;
+        }
+
+        if (_enabled)
+        {
+            OpenOrBuild();
+        }
+        else
+        {
+            SetState(EngineState.DisabledByUser);
+        }
+    }
+
+    /// <summary>The migration removed the old mod in this session: its cells stay loaded until a restart.</summary>
+    public void NoteMigrationDeletedMods()
+    {
+        lock (_gate)
+        {
+            _migrationDeletedMods = true;
+        }
+    }
+
+    /// <summary>Diagnostic for the window and bug reports.</summary>
+    public string Report()
+    {
+        var snapshot = Snapshot;
+        var text = new StringBuilder();
+        text.AppendLine(CultureInfo.InvariantCulture, $"Motor: {snapshot.State}{(snapshot.Detail is { } detail ? $" ({detail})" : "")}");
+        if (_hooks is { } hooks)
+        {
+            var rows = hooks.Rows;
+            text.AppendLine(CultureInfo.InvariantCulture, $"Filas guardadas por el juego: {hooks.StoredRows:N0} en {hooks.StoreTime.TotalMilliseconds:N0} ms (hilos: {hooks.StoreThreads})");
+            text.AppendLine(CultureInfo.InvariantCulture, $"Filas traducidas vivas: {rows.RowCount:N0}; celdas: {rows.CellCount:N0}; memoria añadida: {rows.ExtraBytes / 1048576.0:N1} MiB; adoptadas al arrancar: {_adoptedRows:N0}");
+            text.AppendLine(CultureInfo.InvariantCulture, $"Celdas que ya llegaban en castellano: {rows.AlreadySpanish:N0}");
+            text.AppendLine(CultureInfo.InvariantCulture, $"SetText: anotar costó {hooks.SetTextTime.TotalMilliseconds:N1} ms; nodos anotados {hooks.Given.Count:N0}{(hooks.SetTextFailure is { } setTextFailure ? $"; fallo: {setTextFailure}" : "")}; parejas de filas liberadas {rows.Retired.Count:N0}");
+            if (hooks.Failure is { } failure)
+            {
+                text.AppendLine($"Fallo: {failure}");
+            }
+        }
+
+        lock (_toggles)
+        {
+            if (_toggles.Count > 0)
+            {
+                var times = _toggles.ConvertAll(toggle => toggle.TotalMs);
+                times.Sort();
+                text.AppendLine(CultureInfo.InvariantCulture, $"Pulsar o soltar, ms (p50 / máx): {times[times.Count / 2]:F1} / {times[^1]:F1} en {times.Count} veces");
+            }
+
+            if (_toggles.LastOrDefault(toggle => toggle.ToOriginal) is { } last)
+            {
+                text.AppendLine(CultureInfo.InvariantCulture, $"Última pulsación, textos visibles: rótulos {last.Labels}, exactos {last.Exact}, compuestos {last.Composed}, ambiguos {last.Ambiguous}, sin origen {last.Unknown}");
+            }
+        }
+
+        if (_screen?.LayoutFailure is { } layout)
+        {
+            text.AppendLine($"Fallo: {layout}");
+        }
+
+        return text.ToString();
+    }
+
+    // ImGui is only certain to exist while it draws: a frame before it, its context may not.
+    private void ReadKeyboardOwner() => _typing = ImGui.GetIO().WantTextInput;
+
+    private EngineState State
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _state;
+            }
+        }
+    }
+
+    private void SetState(EngineState state, string? detail = null, double? progress = null)
+    {
+        lock (_gate)
+        {
+            (_state, _detail, _progress) = (state, detail, progress);
+        }
+    }
+
+    private void Keep(ToggleReport report)
+    {
+        lock (_toggles)
+        {
+            if (_toggles.Count == 200)
+            {
+                _toggles.RemoveAt(0);
+            }
+
+            _toggles.Add(report);
+        }
+    }
+
+    private HashSet<nint> InactiveSheets(SpanishTextFile texts)
+        => texts.Sheets.Where(sheet => _inactiveDomains.Contains(sheet.Domain)).Select(sheet => sheet.Id).ToHashSet();
+
+    /// <summary>Framework thread, or the load's own before the first frame.</summary>
+    private void OpenOrBuild()
+    {
+        if (!_enabled)
+        {
+            SetState(EngineState.DisabledByUser);
+            return;
+        }
+
+        if (_hooks is not null)
+        {
+            return;
+        }
+
+        if (_building is { IsCompleted: false })
+        {
+            // Switched off and on while building: the build still ends in Start.
+            SetState(EngineState.Preparing);
+            return;
+        }
+
+        if (TextCache.TryOpen(CachePath, _stamp!) is { } texts)
+        {
+            Start(texts);
+        }
+        else
+        {
+            // A patch changed the game, or a new version the corpus: the texts follow by themselves.
+            Build();
+        }
+    }
+
+    private void Build()
+    {
+        SetState(EngineState.Preparing, progress: 0);
+        var stamp = _stamp!;
+        _building = Task.Run(async () =>
+        {
+            try
+            {
+                TextCache.Build(_dalamud.DataManager, _directory, stamp, CachePath, _stopping.Token, new Phases(this));
+                if (_stopping.IsCancellationRequested)
+                {
+                    return;
+                }
+
+                // Awaited here so that unloading, which awaits the build, never runs before Start ends.
+                await _dalamud.Framework.RunOnFrameworkThread(() =>
+                {
+                    if (TextCache.TryOpen(CachePath, stamp) is { } texts)
+                    {
+                        Start(texts);
+                    }
+                    else
+                    {
+                        // Building again would loop.
+                        SetState(EngineState.BuildFailed, "Los textos generados no se pueden abrir");
+                    }
+                }).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (_stopping.IsCancellationRequested)
+            {
+                // Unloaded while building: nothing went wrong.
+            }
+            catch (Exception exception)
+            {
+                SetState(EngineState.BuildFailed, exception.Message);
+                _dalamud.Log.Error(exception, "Generación de textos");
+            }
+        });
+    }
+
+    /// <summary>Framework thread. Never leaves anything half-hooked.</summary>
+    private void Start(SpanishTextFile texts)
+    {
+        if (!_enabled)
+        {
+            texts.Dispose();
+            SetState(EngineState.DisabledByUser);
+            return;
+        }
+
+        TextCountsByCategory = texts.CountByDomain();
+        try
+        {
+            (_adopted, _adoptedRows, _showing, _layoutWarned) = (false, 0, false, false);
+            _texts = texts;
+            _hooks = new GameHooks(_dalamud.SigScanner, _dalamud.Interop, _dalamud.Log, texts, new GameTexts(texts, _dalamud.DataManager.GameData));
+            _hooks.Rows.SetInactiveSheets(InactiveSheets(texts));
+            _guard.Arm();
+            _hooks.Enable();
+            _screen = new ScreenRefresher(_hooks);
+
+            // Compiles the plugin's code while the rows are adopted: the first switch of the screen
+            // compiled it on the spot, about 50 ms in one frame.
+            _warm ??= Task.Run(Warm);
+            SetState(EngineState.Active);
+        }
+        catch (Exception exception)
+        {
+            _hooks?.Dispose();
+            texts.Dispose();
+            (_hooks, _texts, _screen) = (null, null, null);
+            _guard.Disarm();
+            SetState(EngineState.WaitingForUpdate, exception.Message);
+            _dalamud.Log.Error(exception, "El plugin no ha tocado el juego.");
+        }
+    }
+
+    /// <summary>
+    /// Framework thread, at run time. Leaves the screen in the original language as a press would; the
+    /// rows go back to it as the hooks leave. The texts file is unmapped once nothing reads it.
+    /// </summary>
+    private void Stop()
+    {
+        if (_hooks is null)
+        {
+            return;
+        }
+
+        if (!_showing && _screen is not null)
+        {
+            try
+            {
+                _screen.Toggle(true);
+            }
+            catch (Exception exception)
+            {
+                _dalamud.Log.Error(exception, "No se pudo devolver la pantalla al idioma original.");
+            }
+        }
+
+        _hooks.Dispose();
+        _guard.Disarm();
+        var (texts, warming) = (_texts, _warming);
+        (_hooks, _texts, _screen, _warming) = (null, null, null, null);
+        _showing = false;
+
+        // It reads the texts' file: unmapping it before it ends kills the game. Chained, so a
+        // quick off-on-off leaves every release for DisposeAsync to await.
+        var previous = _releasing ?? Task.CompletedTask;
+        _releasing = Task.Run(async () =>
+        {
+            if (warming is not null)
+            {
+                await warming.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            }
+
+            texts?.Dispose();
+            await previous.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        });
+    }
+
+    /// <summary>
+    /// Compiles the plugin's code off the main thread, so the first press does not pay for it (it took
+    /// some 60 ms against about 4 ms for the next ones).
+    /// </summary>
+    private static void Warm()
+    {
+        const BindingFlags all = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+        foreach (var type in typeof(TranslationEngine).Assembly.GetTypes())
+        {
+            if (type.ContainsGenericParameters)
+            {
+                continue;
+            }
+
+            foreach (var method in type.GetMethods(all).Concat<MethodBase>(type.GetConstructors(all)))
+            {
+                if (method.IsAbstract || method.ContainsGenericParameters || method.GetMethodBody() is null)
+                {
+                    continue;
+                }
+
+                try
+                {
+                    RuntimeHelpers.PrepareMethod(method.MethodHandle);
+                }
+                catch (Exception)
+                {
+                    // Best effort: a method that cannot be compiled ahead is compiled on first use.
+                }
+            }
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _dalamud.PluginInterface.UiBuilder.Draw -= ReadKeyboardOwner;
+        await _stopping.CancelAsync().ConfigureAwait(false);
+        if (_building is { } building)
+        {
+            await building.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        }
+
+        // It reads the texts' file, which is unmapped below: reading it afterwards kills the game.
+        if (_warming is { } warming)
+        {
+            await warming.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        }
+
+        // Runs the plugin's own code, which must not be unloaded under it.
+        if (_warm is { } warm)
+        {
+            await warm.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        }
+
+        if (_releasing is { } releasing)
+        {
+            await releasing.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        }
+
+        await _dalamud.Framework.RunOnFrameworkThread(() =>
+        {
+            // Unloaded with the game running: leave what is on screen in the original language, as a
+            // press would, and never release. The rows go back to it as the hooks leave.
+            if (!_showing && _screen is not null && !_dalamud.Framework.IsFrameworkUnloading)
+            {
+                try
+                {
+                    _screen.Toggle(true);
+                }
+                catch (Exception exception)
+                {
+                    _dalamud.Log.Error(exception, "No se pudo devolver la pantalla al idioma original.");
+                }
+            }
+
+            _hooks?.Dispose();
+        }).ConfigureAwait(false);
+        _texts?.Dispose();
+        _guard.Disarm();
+        _stopping.Dispose();
+    }
+
+    /// <summary>
+    /// The pipeline reports phases, not a fraction: each component maps to how far along it starts.
+    /// shortcut: the page patching, most of the time, shows as one step; upgrade if the pipeline counts pages.
+    /// </summary>
+    private sealed class Phases(TranslationEngine engine) : IProgress<PipelineEvent>
+    {
+        public void Report(PipelineEvent value)
+        {
+            var at = value.Component switch
+            {
+                PipelineComponent.Pipeline => 0.05,
+                PipelineComponent.Patcher => 0.1,
+                PipelineComponent.Extractor => 0.2,
+                PipelineComponent.Verifier => 0.85,
+                PipelineComponent.Packager => 0.9,
+                _ => 0,
+            };
+            lock (engine._gate)
+            {
+                if (engine._state == EngineState.Preparing && at > (engine._progress ?? 0))
+                {
+                    engine._progress = at;
+                }
+            }
+        }
+    }
+}
