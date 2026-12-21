@@ -55,8 +55,9 @@ el mismo mod.
 ## Avance del proyecto
 
 Todas las líneas de texto del seguimiento ya están traducidas: interfaz, objetos, sistemas, misiones,
-cinemáticas y conversaciones con NPC, de *A Realm Reborn* a *Dawntrail*. Siguen en progreso los
-rótulos, que son imágenes con el texto dibujado, y la revisión de lo ya traducido.
+cinemáticas y conversaciones con NPC, de *A Realm Reborn* a *Dawntrail*. Los rótulos, que son
+imágenes con el texto dibujado, también están completos. Sigue en curso la revisión de lo ya
+traducido.
 
 Datos del seguimiento EXD actual. El porcentaje principal mide líneas traducidas reales sobre líneas
 traducibles exactas.
@@ -66,20 +67,13 @@ traducibles exactas.
 | Avance total por líneas | 746.461/746.461 (100,0%) | ![100,0%](https://geps.dev/progress/100?barColor=2ea043) |
 | Hojas OK | 7.021/7.021 (100,0%) | ![100,0%](https://geps.dev/progress/100?barColor=2ea043) |
 | Líneas GOLD (revisadas por el autor) | 2.178/746.461 (0,3%) | ![0,3%](https://geps.dev/progress/0.3?barColor=d29922) |
-| Rótulos traducidos (texturas) | 2.094/3.145 (66,6%) | ![66,6%](https://geps.dev/progress/66.6?barColor=f0883e) |
+| Rótulos traducidos (texturas) | 2.353/2.353 (100,0%) | ![100,0%](https://geps.dev/progress/100?barColor=2ea043) |
 
 Una línea está en **GOLD** cuando el autor la ha leído y aprobado personalmente, una a una. El
 resto está traducido y validado, pero aún sin esa revisión individual.
 
 Los rótulos son opcionales y vienen desactivados: se activan con **Incluir texturas traducidas** en
-el patcher o con la tarjeta **Descarga de texturas** en el plugin. La v0.7.4 añade 1.101, más que
-todos los anteriores juntos:
-
-- 511 rótulos dorados de Shadowbringers en adelante;
-- 157 de mazmorras y combates y 51 de región;
-- 115 títulos de jefe (ya están los 158) y las 52 cabeceras de la creación de personaje;
-- 30 versos y títulos de las expansiones y los parches;
-- 185 de eventos, colaboraciones y minijuegos.
+el patcher o con la tarjeta **Descarga de texturas** en el plugin.
 
 El desglose por expansión agrupa misiones, cinemáticas y conversaciones con NPC. La interfaz, los
 objetos, el combate, los sistemas y el contenido narrativo que abarca varias expansiones se reúnen
