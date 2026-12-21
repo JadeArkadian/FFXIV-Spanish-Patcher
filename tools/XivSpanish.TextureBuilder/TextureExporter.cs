@@ -88,7 +88,8 @@ public static class TextureExporter
                     if (tex is null)
                     {
                         image ??= PsdComposite.Read(source);
-                        tex = TexFile.Build(i == 0 ? image : image.Halve(), vanilla[i], targets[i]);
+                        var (width, height, _) = TexFile.ReadShape(vanilla[i]);
+                        tex = TexFile.Build(i == 0 ? image : image.Halve().PadTo(width, height), vanilla[i], targets[i]);
                     }
 
                     var packed = dictionaries.Compress(tex, dictionary);

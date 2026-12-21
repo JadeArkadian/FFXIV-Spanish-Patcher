@@ -48,6 +48,28 @@ public sealed record PsdImage(int Width, int Height, byte[] Bgra)
 
         return new PsdImage(w, h, half);
     }
+
+    /// <summary>
+    /// Copy centred on a transparent canvas of the given size. The game rounds some low-resolution
+    /// twins up to whole 4x4 blocks (1200x180 gives 600x92, not 600x90), so the halved picture falls
+    /// a few pixels short. Any other difference returns this image unchanged for Build to report.
+    /// </summary>
+    public PsdImage PadTo(int width, int height)
+    {
+        int extraX = width - Width, extraY = height - Height;
+        if ((extraX | extraY) == 0 || extraX is < 0 or > 3 || extraY is < 0 or > 3)
+        {
+            return this;
+        }
+
+        var padded = new byte[width * height * 4];
+        for (var y = 0; y < Height; y++)
+        {
+            Bgra.AsSpan(y * Width * 4, Width * 4).CopyTo(padded.AsSpan(((((extraY / 2) + y) * width) + (extraX / 2)) * 4));
+        }
+
+        return new PsdImage(width, height, padded);
+    }
 }
 
 /// <summary>

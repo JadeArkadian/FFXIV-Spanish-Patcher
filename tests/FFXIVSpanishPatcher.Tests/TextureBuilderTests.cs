@@ -216,6 +216,29 @@ public class TextureBuilderTests
     public void Halve_RejectsOddSizes() =>
         Assert.Throws<InvalidDataException>(() => new PsdImage(3, 2, new byte[3 * 2 * 4]).Halve());
 
+    [Fact]
+    public void PadTo_CentresThePictureOnATransparentCanvas()
+    {
+        var pixel = new byte[] { 30, 170, 220, 255 };
+
+        var padded = new PsdImage(1, 1, pixel).PadTo(3, 3);
+
+        Assert.Equal((3, 3), (padded.Width, padded.Height));
+        Assert.Equal(pixel, padded.Bgra[16..20]);
+        Assert.Equal(pixel.Sum(b => b), padded.Bgra.Sum(b => b));
+    }
+
+    [Theory]
+    [InlineData(16, 8)]     // same size
+    [InlineData(20, 8)]     // more than the rounding to whole 4x4 blocks
+    [InlineData(14, 8)]     // smaller
+    public void PadTo_LeavesAnyOtherSizeForBuildToReport(int width, int height)
+    {
+        var image = new PsdImage(Width, Height, StraightBgra());
+
+        Assert.Same(image, image.PadTo(width, height));
+    }
+
     [Theory]
     [InlineData("ui/icon/124000/en/124308_hr1.tex", "ui/icon/124000/en/124308.tex")]
     [InlineData("ui/icon/124000/en/124308.tex", null)]
@@ -306,6 +329,20 @@ public class TextureBuilderTests
 
         fixture.Game[ExportFixture.Lo][0] ^= 1;     // a game patch touched only the low-res texture
         Assert.Equal(new ExportSummary(Exported: 1, Unchanged: 1, Removed: 0, Failed: 0), fixture.Run());
+    }
+
+    [Fact]
+    public void Export_PadsATwinTheGameRoundedUpToWholeBlocks()
+    {
+        using var fixture = new ExportFixture();
+        fixture.Game[ExportFixture.Lo] = VanillaHeader(Width / 2, (Height / 2) + 2);     // like 1200x180 -> 600x92
+
+        var summary = fixture.Run();
+
+        Assert.Equal(new ExportSummary(Exported: 2, Unchanged: 0, Removed: 0, Failed: 0), summary);
+        using var decompressor = new Decompressor();
+        var twin = decompressor.Unwrap(File.ReadAllBytes(fixture.Published(ExportFixture.Lo))).ToArray();
+        Assert.Equal((Width / 2, (Height / 2) + 2, 1), TexFile.ReadShape(twin));
     }
 
     [Fact]
