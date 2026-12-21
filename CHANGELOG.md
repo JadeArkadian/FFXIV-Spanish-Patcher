@@ -2,6 +2,47 @@
 
 Resumen de todos los cambios relevantes del proyecto.
 
+## v0.7.4
+
+### Texturas traducidas
+
+- **1.101 rótulos nuevos**, más que todos los publicados hasta ahora:
+  - **511 rótulos dorados de Shadowbringers en adelante**: avisos de contenido accesible,
+    desbloqueado o completado, reputación de las tribus aliadas, cadenas, exploración cósmica,
+    satisfacción de clientes y armas reliquia, entre otros.
+  - **157 rótulos de mazmorras y combates** y **51 de región** (el nombre pequeño y subrayado que
+    aparece al entrar en una zona).
+  - **115 títulos de jefe**: ya están los 158.
+  - **Las 52 cabeceras de la creación de personaje**: razas, clanes, deidades, clases y calendario.
+  - **30 versos y títulos** de las expansiones y los parches.
+  - **185 rótulos de eventos, colaboraciones y minijuegos**: 96 de eventos de temporada, 28 de
+    colaboraciones (FFXI, FFVII, FFXV, FFXVI, Dragon Quest, Yo-kai Watch y Fall Guys), los 35 del
+    Mahjong domano y los 26 de la Sala de los Principiantes.
+- **23 rótulos rehechos**: los 19 versos rojos de las expansiones, con el brillo más denso y las
+  letras más planas de los originales; los 3 de cadenas, cuyo número era pequeño y cuya exclamación
+  quedaba demasiado ancha y baja; y un rótulo de duty.
+- Ya hay **2.094/3.145 rótulos traducidos (66,6 %)**; unos 180 MB de descarga incremental. El total
+  baja de 3.169 a 3.145 al descontar las texturas que no tienen texto que redibujar.
+
+### Correcciones
+
+- **Textos a medio traducir**: 755 nombres de PNJ y enemigos y 277 textos de objetos, interfaz y
+  misiones conservaban palabras en inglés; ya están enteros en castellano.
+- Las criaturas que aún tenían nombre inglés en descripciones y cartas usan ya su nombre en
+  castellano.
+- Los libros, retratos, canciones y cartas que se citan en las descripciones de objetos llevan ya
+  el mismo nombre que el objeto traducido.
+- Los nombres de las aetheritas que se desviaban (15 líneas) siguen ya la forma canónica.
+- Los PNJ koyin ya no salen con «Red» y «Blue» en inglés.
+- 15 PNJ dejan de mostrar un título que no tienen en el juego en inglés.
+
+### Traducción
+
+- **343 nombres de PNJ y enemigos** que se habían quedado sin traducir.
+- **21 títulos de canciones del orquestrión**, pendientes desde el parche 2026.07.16.
+- **8 nombres de jobs fantasma**.
+- Avance global: **746.461/746.461 líneas (100 %)** (+355) y **7.021/7.021 hojas OK**.
+
 ## v0.7.3
 
 ### Texturas traducidas

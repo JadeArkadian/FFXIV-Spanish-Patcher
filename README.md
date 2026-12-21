@@ -63,35 +63,38 @@ traducibles exactas.
 
 | Métrica | Valor | Avance |
 | --- | ---: | --- |
-| Avance total por líneas | 746.106/746.106 (100,0%) | ![100,0%](https://geps.dev/progress/100?barColor=2ea043) |
-| Hojas OK | 7.021/7.023 (100,0%) | ![100,0%](https://geps.dev/progress/100?barColor=2ea043) |
-| Rótulos traducidos (texturas) | 993/3.169 (31,3%) | ![31,3%](https://geps.dev/progress/31.3?barColor=f0883e) |
+| Avance total por líneas | 746.461/746.461 (100,0%) | ![100,0%](https://geps.dev/progress/100?barColor=2ea043) |
+| Hojas OK | 7.021/7.021 (100,0%) | ![100,0%](https://geps.dev/progress/100?barColor=2ea043) |
+| Líneas GOLD (revisadas por el autor) | 2.178/746.461 (0,3%) | ![0,3%](https://geps.dev/progress/0.3?barColor=d29922) |
+| Rótulos traducidos (texturas) | 2.094/3.145 (66,6%) | ![66,6%](https://geps.dev/progress/66.6?barColor=f0883e) |
 
-Las dos hojas que no cuentan como OK no tienen ninguna línea traducible.
+Una línea está en **GOLD** cuando el autor la ha leído y aprobado personalmente, una a una. El
+resto está traducido y validado, pero aún sin esa revisión individual.
 
 Los rótulos son opcionales y vienen desactivados: se activan con **Incluir texturas traducidas** en
-el patcher o con la tarjeta **Descarga de texturas** en el plugin. La v0.7.3 añade 284:
+el patcher o con la tarjeta **Descarga de texturas** en el plugin. La v0.7.4 añade 1.101, más que
+todos los anteriores juntos:
 
-- más avisos de contenido accesible, desbloqueado o completado: leves, corrientes aethéreas,
-  incursiones, Frontline y entregas personalizadas;
-- subidas de nivel y de rango, grandes compañías y reputación y misiones de las tribus aliadas;
-- pasos de las armas reliquia, minijuegos, puzles y JcJ;
-- los versos rojos de las expansiones.
+- 511 rótulos dorados de Shadowbringers en adelante;
+- 157 de mazmorras y combates y 51 de región;
+- 115 títulos de jefe (ya están los 158) y las 52 cabeceras de la creación de personaje;
+- 30 versos y títulos de las expansiones y los parches;
+- 185 de eventos, colaboraciones y minijuegos.
 
 El desglose por expansión agrupa misiones, cinemáticas y conversaciones con NPC. La interfaz, los
 objetos, el combate, los sistemas y el contenido narrativo que abarca varias expansiones se reúnen
 en **Elementos comunes**, sin contarlos de nuevo en cada expansión.
 
-| Icono | Contenido | Líneas traducidas | Avance |
-| :---: | --- | ---: | --- |
-| <img src="docs/assets/arr-icon.png" alt="A Realm Reborn" width="40"> | **A Realm Reborn** | 38.897/38.897 (100,0%) | ![100,0%](https://geps.dev/progress/100?barColor=2ea043) |
-| <img src="docs/assets/hw-icon.png" alt="Heavensward" width="40"> | **Heavensward** | 25.268/25.268 (100,0%) | ![100,0%](https://geps.dev/progress/100?barColor=2ea043) |
-| <img src="docs/assets/stb-icon.png" alt="Stormblood" width="40"> | **Stormblood** | 31.661/31.661 (100,0%) | ![100,0%](https://geps.dev/progress/100?barColor=2ea043) |
-| <img src="docs/assets/shb-icon.png" alt="Shadowbringers" width="40"> | **Shadowbringers** | 44.094/44.094 (100,0%) | ![100,0%](https://geps.dev/progress/100?barColor=2ea043) |
-| <img src="docs/assets/ew-icon.png" alt="Endwalker" width="40"> | **Endwalker** | 47.184/47.184 (100,0%) | ![100,0%](https://geps.dev/progress/100?barColor=2ea043) |
-| <img src="docs/assets/dt-icon.png" alt="Dawntrail" width="40"> | **Dawntrail** | 42.567/42.567 (100,0%) | ![100,0%](https://geps.dev/progress/100?barColor=2ea043) |
-| <img src="docs/assets/ec-icon.png" alt="Evercold" width="40"> | **Evercold** | — (progreso desconocido) | ![0,0%](https://geps.dev/progress/0?barColor=da3633) |
-| — | **Elementos comunes** | 516.435/516.435 (100,0%) | ![100,0%](https://geps.dev/progress/100?barColor=2ea043) |
+| Icono | Contenido | Líneas traducidas | Avance | GOLD |
+| :---: | --- | ---: | --- | ---: |
+| <img src="docs/assets/arr-icon.png" alt="A Realm Reborn" width="40"> | **A Realm Reborn** | 38.897/38.897 (100,0%) | ![100,0%](https://geps.dev/progress/100?barColor=2ea043) | 29 (0,1%) |
+| <img src="docs/assets/hw-icon.png" alt="Heavensward" width="40"> | **Heavensward** | 25.268/25.268 (100,0%) | ![100,0%](https://geps.dev/progress/100?barColor=2ea043) | 0 (0,0%) |
+| <img src="docs/assets/stb-icon.png" alt="Stormblood" width="40"> | **Stormblood** | 31.661/31.661 (100,0%) | ![100,0%](https://geps.dev/progress/100?barColor=2ea043) | 0 (0,0%) |
+| <img src="docs/assets/shb-icon.png" alt="Shadowbringers" width="40"> | **Shadowbringers** | 44.094/44.094 (100,0%) | ![100,0%](https://geps.dev/progress/100?barColor=2ea043) | 0 (0,0%) |
+| <img src="docs/assets/ew-icon.png" alt="Endwalker" width="40"> | **Endwalker** | 47.184/47.184 (100,0%) | ![100,0%](https://geps.dev/progress/100?barColor=2ea043) | 0 (0,0%) |
+| <img src="docs/assets/dt-icon.png" alt="Dawntrail" width="40"> | **Dawntrail** | 42.567/42.567 (100,0%) | ![100,0%](https://geps.dev/progress/100?barColor=2ea043) | 0 (0,0%) |
+| <img src="docs/assets/ec-icon.png" alt="Evercold" width="40"> | **Evercold** | — (progreso desconocido) | ![0,0%](https://geps.dev/progress/0?barColor=da3633) | — |
+| — | **Elementos comunes** | 516.790/516.790 (100,0%) | ![100,0%](https://geps.dev/progress/100?barColor=2ea043) | 2.149 (0,4%) |
 
 Evercold todavía no se ha publicado. Se muestra al 0 % hasta que exista contenido con el que medir
 su progreso real.
