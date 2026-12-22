@@ -76,7 +76,7 @@ public sealed class TranslationManagerUiModelTests
         var ui = Ui(EngineState.WaitingForUpdate, detail: "No single match for SetText.");
 
         Assert.Equal("Esperando actualización", ui.Title);
-        Assert.Equal("El juego se ha actualizado. Sigue sin traducir, sin riesgo. El plugin se actualizará solo.", ui.Message);
+        Assert.Equal("El juego se ha actualizado. Sigue sin traducir, sin riesgo. Actualiza el plugin desde /xlplugins cuando haya versión nueva.", ui.Message);
         Assert.Equal(StatusTone.Warning, ui.Tone);
         Assert.Equal(EngineState.WaitingForUpdate, ui.State);
     }

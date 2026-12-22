@@ -16,7 +16,7 @@
   <data name="StatusOtherTranslationTitle" xml:space="preserve"><value>Hay otra traducción cargada</value></data>
   <data name="StatusOtherTranslationMessage" xml:space="preserve"><value>Hay un mod de traducción en Penumbra que no es de este plugin. La traducción funciona, pero la tecla no mostrará el original hasta que lo quites.</value></data>
   <data name="StatusWaitingForUpdateTitle" xml:space="preserve"><value>Esperando actualización</value></data>
-  <data name="StatusWaitingForUpdateMessage" xml:space="preserve"><value>El juego se ha actualizado. Sigue sin traducir, sin riesgo. El plugin se actualizará solo.</value></data>
+  <data name="StatusWaitingForUpdateMessage" xml:space="preserve"><value>El juego se ha actualizado. Sigue sin traducir, sin riesgo. Actualiza el plugin desde /xlplugins cuando haya versión nueva.</value></data>
   <data name="StatusGuardTitle" xml:space="preserve"><value>Desactivada por precaución</value></data>
   <data name="StatusGuardMessage" xml:space="preserve"><value>El juego se ha cerrado dos veces seguidas al poco de arrancar. No sabemos la causa, así que esta vez no traduce para descartar que sea el plugin.</value></data>
   <data name="StatusBuildFailedTitle" xml:space="preserve"><value>No se pudieron preparar los textos</value></data>
