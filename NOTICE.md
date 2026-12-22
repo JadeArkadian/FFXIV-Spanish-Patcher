@@ -54,6 +54,7 @@ Mention of third-party projects does not imply endorsement by their authors or m
 
 The plugin package includes Markdig (BSD 2-Clause License), ZstdSharp.Port (MIT License),
 CommunityToolkit.HighPerformance (MIT License) and BCnEncoder.Net (MIT License or Unlicense).
+Their license texts are in `THIRD-PARTY-LICENSES.txt`, inside the package.
 Lumina and Lumina.Excel are provided by Dalamud and are not included. These and other
 development dependencies remain subject to their respective licenses and copyright notices.
 

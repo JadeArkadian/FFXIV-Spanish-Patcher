@@ -1,6 +1,6 @@
 # Contributing
 
-Thank you for considering a contribution to FFXIVSpanish Patcher.
+Thank you for considering a contribution to FFXIV en Español.
 
 This project accepts contributions to the application source code, documentation, tooling, localization workflow, terminology, and Spanish translation quality.
 

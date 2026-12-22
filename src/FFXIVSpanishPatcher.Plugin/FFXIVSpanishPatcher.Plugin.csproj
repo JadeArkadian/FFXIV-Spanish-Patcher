@@ -30,6 +30,8 @@
     <!-- Dalamud's plugin list shows images/icon.png found next to the plugin DLL. It must be
          square and at most 512 px; this one is the crystal cropped from docs/assets/logo-git.png. -->
     <Content Include="images\icon.png" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Everything in the output folder goes into the ZIP. -->
+    <Content Include="THIRD-PARTY-LICENSES.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

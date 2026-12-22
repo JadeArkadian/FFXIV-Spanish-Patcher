@@ -65,6 +65,25 @@ public sealed class PluginPackageTests
         Assert.True(manifest.RootElement.GetProperty("CanUnloadAsync").GetBoolean());
     }
 
+    /// <summary>Their licenses ask for it: a library added to the package needs its text here too.</summary>
+    [Fact]
+    public void ReleasePackage_CarriesTheLicenseOfEveryLibraryInside()
+    {
+        using var archive = ZipFile.OpenRead(ReleasePackagePath());
+        var entry = archive.GetEntry("THIRD-PARTY-LICENSES.txt");
+        Assert.NotNull(entry);
+        using var reader = new StreamReader(entry.Open());
+        var licenses = reader.ReadToEnd();
+
+        var libraries = archive.Entries.Select(file => file.FullName)
+            .Where(name => name.EndsWith(".dll", StringComparison.Ordinal)
+                && !name.StartsWith("FFXIVSpanish", StringComparison.Ordinal)
+                && !name.StartsWith("XivSpanish.", StringComparison.Ordinal))
+            .ToArray();
+        Assert.NotEmpty(libraries);
+        Assert.All(libraries, library => Assert.Contains($"({library})", licenses));
+    }
+
     [Fact]
     public void ReleasePackage_ManifestAssemblyAndModMetadataShareOneVersion()
     {
