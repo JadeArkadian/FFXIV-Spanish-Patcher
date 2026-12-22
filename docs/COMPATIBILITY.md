@@ -2,83 +2,71 @@
 
 ## Principio
 
-El patcher compara la versión instalada (`ffxivgame.ver`) con la versión para la que se preparó el
-corpus (`data/recommended-game-version.txt`). La comparación es una igualdad exacta de cadenas; el
-programa no intenta decidir cuál es más antigua.
+Cada versión del plugin se prepara para una versión concreta de FFXIV
+(`data/recommended-game-version.txt`). Al cargar, la compara con la instalada (`ffxivgame.ver`). La
+comparación es una igualdad exacta de cadenas: el programa no intenta decidir cuál es más antigua.
 
-Una diferencia no bloquea la generación. La interfaz avisa, explica la pérdida de cobertura posible
-y exige una confirmación explícita. Tras confirmarla, el pipeline aplica *best effort*: conserva todas
-las páginas válidas y omite de forma auditable el contenido que no existe en esa instalación.
+Una diferencia no bloquea nada. El plugin trabaja en modo *best effort*: traduce todo lo que
+encaja, omite lo que no y muestra las dos versiones en su ventana. No pide confirmación, porque
+puede estar cargando durante el arranque del juego.
 
-Esto permite probar deliberadamente con una versión antigua del juego sin esconder el riesgo ni
-convertir la prueba en un falso error.
+Un parche puede afectar a dos cosas distintas: los textos y el código del juego.
 
-## Decisiones recuperables y fatales
+## Textos: qué se omite
+
+Los textos se preparan con el pipeline a partir de los archivos instalados. Cada fila lleva la huella
+del texto original, y solo se traduce si coincide con la del juego.
 
 | Situación | Acción | Resultado posible |
 | --- | --- | --- |
 | Hoja EXH inexistente | Omitir hoja y contar entradas | Parcial |
 | Fila fuera del rango de páginas | Omitir fila y agrupar aviso por hoja | Parcial |
 | Página EXD inexistente o ilegible de forma aislada | Omitir página y contar entradas | Parcial |
-| Fuente esperada no encontrada (`miss`) | Omitir reemplazo y registrar `rowId` | Parcial |
-| SeString incompatible | Omitir fila salvo diagnóstico forzado | Parcial |
+| Texto original cambiado o no encontrado (`miss`) | Omitir la fila | Parcial |
+| SeString incompatible | Omitir la fila | Parcial |
 | Variante EXD no soportada | Omitir página y avisar | Parcial |
-| Coincidencia baja con versiones iguales/desconocidas | Abortar por contaminación | Fatal |
-| Coincidencia baja después de confirmar mismatch | Conservar páginas válidas | Parcial |
-| Ninguna traducción aplicada | No crear paquete vacío | Fatal |
+| Coincidencia baja con versiones iguales o desconocidas | Abortar por contaminación | Fatal |
+| Coincidencia baja con versiones distintas | Conservar páginas válidas | Parcial |
+| Ninguna traducción aplicada | Abortar | Fatal |
 | Ninguna página legible | Abortar por datos del juego | Fatal |
-| Error de escritura | No reemplazar la salida | Fatal |
-| Fallo de integridad | No reemplazar la salida | Fatal |
+| Error de escritura o de integridad | Abortar | Fatal |
 
-`Ok` indica un paquete verificado sin omisiones. `PackagedWithMisses` indica un paquete verificado y
-utilizable con menos cobertura. Cualquier otro estado significa que no se ha publicado un `.pmp`
-nuevo.
+Un resultado parcial traduce menos, pero es válido. Uno fatal muestra **No se pudieron preparar los
+textos** con el motivo, y el juego sigue en su idioma.
 
-## Estadísticas
+Los textos preparados se guardan en `texts.bin`, con una marca que une la versión del plugin, la del
+juego y el corpus. Si cambia cualquiera de las tres, se preparan de nuevo.
 
-`PatchStatistics` separa:
+## Código del juego: qué se comprueba
 
-- entradas candidatas;
-- escrituras aplicadas;
-- reemplazos fallidos;
-- hojas y páginas ausentes;
-- entradas afectadas por esas ausencias;
-- filas no resolubles en la versión instalada;
-- filas SeString omitidas;
-- páginas no soportadas;
-- páginas parcheadas y omitidas.
+El plugin localiza las funciones del juego por su firma, y lee de su código la forma de la memoria
+que toca. Antes de enganchar nada comprueba que cada firma aparece una sola vez y que la forma es la
+esperada.
 
-La tasa del guard de contaminación usa únicamente filas de páginas que pudieron leerse. Una hoja o
-página ausente no se interpreta como una base contaminada.
+| Lo que falla | Qué pasa |
+| --- | --- |
+| Carga o liberación de filas, asignador de memoria, escritura de textos o rótulos de ventana | **Esperando actualización**. No se engancha nada y el juego sigue en su idioma |
+| Forma de una fila ya en marcha | Se deja de traducir filas nuevas |
+| Lista de hojas cargadas o tabla de filas | Lo que se cargó antes que el plugin se traduce cuando el juego lo vuelve a cargar |
+| Composición de textos | Los textos compuestos se ven en castellano, pero algunos no cambian con la tecla |
+| Nombres de personajes, títulos o tooltips | Se ven en castellano, pero no cambian al momento con la tecla |
+| Texturas | Se ven las originales. Los textos siguen traducidos |
 
-## Integridad
+El diagnóstico (**Copiar diagnóstico**) dice qué parte ha fallado.
 
-La verificación es siempre obligatoria. El pipeline construye un `.pmp` temporal junto a la salida,
-lo verifica y solo entonces lo promueve atómicamente. Si la comprobación falla, conserva el paquete
-anterior, informa en consola y limpia staging y temporales.
+Además, si el juego se cierra dos veces seguidas en los primeros 15 segundos, la siguiente sesión
+arranca sin traducir (**Desactivada por precaución**).
 
-## Plugin de Dalamud
+## Texturas
 
-El plugin usa el mismo pipeline y las mismas reglas de esta página, con dos diferencias:
+Cada textura publicada lleva la huella de la imagen original. Si un parche cambia la original, esa
+textura no se usa hasta que se publique una nueva.
 
-- **Sin confirmación previa.** Si la versión instalada difiere de la recomendada, genera en modo
-  *best effort* directamente, porque puede estar ejecutándose durante el arranque del juego. El
-  estado de la ventana pasa a **Traducción activa · best effort** y la tarjeta de compatibilidad
-  muestra ambas versiones.
-- **El resultado es un mod instalado, no un `.pmp`.** Donde esta página dice que no se publica un
-  paquete nuevo, en el plugin significa que no se instala nada y el mod anterior se conserva.
+## Comprobación tras un parche
 
-La verificación sigue siendo obligatoria y no existe forma de saltarla desde el plugin.
+Antes de abrir el juego, este test busca las firmas y las formas de memoria en el ejecutable
+instalado, y dice cuáles faltan:
 
-## Prueba manual con una instalación antigua
-
-1. Mantener intacta la instalación de prueba y su `ffxivgame.ver`.
-2. Abrir el patcher y confirmar que aparece **Versión diferente**.
-3. Pulsar **Crear traducción para Penumbra**.
-4. Leer el modal y elegir **Generar de todos modos**.
-5. Comprobar que la consola avisa del modo *best effort*.
-6. Verificar que hojas, páginas y `misses` aparecen como avisos agrupados.
-7. Si se crea un paquete, confirmar el estado **Mod verificado con omisiones**.
-8. Si no existe ninguna coincidencia útil, confirmar que no se crea un paquete vacío.
-
-Esta prueba no autoriza a modificar ni actualizar automáticamente la instalación.
+```bash
+FFXIV_GAME_DIR=<ruta>/game dotnet test --project tests/FFXIVSpanishPatcher.Plugin.Tests -c Release
+```

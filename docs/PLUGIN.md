@@ -1,4 +1,4 @@
-# FFXIV Spanish Translation Manager — plugin de Dalamud
+# FFXIV en Español — plugin de Dalamud
 
 Guía de uso y soporte del plugin. Las dudas habituales están en [`PLUGIN_FAQ.md`](PLUGIN_FAQ.md).
 
@@ -10,8 +10,8 @@ modifica ningún archivo del juego.
 - La primera vez, y después de cada actualización del juego o del plugin, prepara sus textos a
   partir de tu instalación de FFXIV. Suele tardar menos de un minuto y no hace falta reiniciar: el
   juego pasa al castellano en cuanto termina.
-- Las traducciones van dentro del plugin: no se descargan mientras juegas. La única conexión que
-  hace es una consulta al arrancar para saber si hay una versión nueva.
+- Las traducciones van dentro del plugin: no se descargan mientras juegas. Solo se conecta para saber
+  si hay una versión nueva y, si activas texturas, para descargarlas.
 - Mantén una tecla (Ctrl derecho, por defecto) para ver el texto original en el idioma del juego.
 
 ## Requisitos
@@ -27,7 +27,7 @@ modifica ningún archivo del juego.
    https://raw.githubusercontent.com/JadeArkadian/FFXIV-Spanish-Patcher/main/dalamud/pluginmaster.json
    ```
 
-3. Escribe `/xlplugins`, busca **FFXIV Spanish Translation Manager** y pulsa **Install**.
+3. Escribe `/xlplugins`, busca **FFXIV en Español** y pulsa **Install**.
 4. Espera a que termine **Preparando textos**. Puedes seguir jugando mientras tanto, sin traducir.
 
 ### Si ya usabas el mod de Penumbra
@@ -76,6 +76,10 @@ La casilla **Traducir el juego** enciende o apaga la traducción al instante, si
 - **Indicador ES/EN en la barra del juego**: muestra el idioma (EN, FR, DE o JA según el juego) en la barra de información del
   servidor. Al pulsarlo cambia de idioma, como la tecla. Si después mantienes la tecla, ves el otro.
 
+Cambian los textos de las ventanas, los nombres y títulos sobre los personajes, los tooltips y las
+texturas. Lo que no cambia está en la
+[FAQ](PLUGIN_FAQ.md#qué-no-cambia-con-la-tecla).
+
 La tecla no hace nada mientras escribes en el chat o en una ventana, ni con el juego en segundo
 plano.
 
@@ -108,7 +112,7 @@ se activan por categorías, en la pestaña **Texturas**:
 - Vídeos y versos
 - Otros
 
-Al activar una categoría, el gestor descarga en segundo plano solo las texturas de esa categoría y
+Al activar una categoría, el plugin descarga en segundo plano solo las texturas de esa categoría y
 muestra el progreso. Puedes seguir jugando mientras tanto. Cada textura se ve en castellano la
 próxima vez que el juego la carga, por ejemplo al volver a abrir la ventana o al cambiar de zona. En
 cada arranque descarga lo que falte o haya cambiado en las categorías activas.
@@ -122,19 +126,19 @@ se publique una nueva.
 
 ### Aviso de versión nueva
 
-Al arrancar, el gestor consulta el repositorio del plugin en GitHub. Si hay una versión más reciente
+Al arrancar, el plugin consulta su repositorio en GitHub. Si hay una versión más reciente
 que la instalada, muestra una notificación que no desaparece hasta que la pulses o la cierres y,
 mientras no actualices, un aviso en la parte superior de la ventana con el botón **Actualizar
 plugin**. Tanto la notificación como el botón abren las actualizaciones de `/xlplugins`.
 
-El gestor no se actualiza solo: sigue funcionando con la versión que tengas, pero con sus
+El plugin no se actualiza solo: sigue funcionando con la versión que tengas, pero con sus
 traducciones antiguas. Si la consulta falla (sin conexión, por ejemplo) no muestra nada. Las
 compilaciones de desarrollo no hacen esta consulta.
 
 ### Compatibilidad
 
-Cada versión del plugin se prepara para una versión concreta de FFXIV. La tarjeta muestra la
-versión del plugin, la del juego instalado y la recomendada.
+Cada versión del plugin se prepara para una versión concreta de FFXIV. Bajo las pestañas se ven la
+versión del plugin y la del juego instalado, y también la recomendada si no coinciden.
 
 Si no coinciden —lo habitual justo después de un parche del juego— el plugin prepara los textos en
 modo *best effort*, omitiendo lo que ya no encaje. Si además no reconoce el código del juego,
@@ -159,9 +163,8 @@ siguiente versión del plugin. Los detalles de qué se omite están en
 
 ## Solución de problemas
 
-Los problemas comunes al plugin y al patcher (macros, cierres del juego, errores de traducción)
-están en [`PATCHER_FAQ.md`](PATCHER_FAQ.md#problemas-en-el-juego), y las preguntas generales sobre
-el plugin en [`PLUGIN_FAQ.md`](PLUGIN_FAQ.md). Aquí se tratan los problemas propios del plugin.
+Las macros, los cierres del juego y los errores de traducción están en
+[`PLUGIN_FAQ.md`](PLUGIN_FAQ.md#problemas-en-el-juego).
 
 ### El juego no se traduce
 
@@ -189,7 +192,7 @@ la que estás ya rellenados. No se envía nada hasta que pulses enviar en el for
 ## Seguridad y límites
 
 - El plugin no modifica los archivos originales del juego ni redistribuye archivos de Square Enix.
-- Proyecto no oficial hecho por fans, sin afiliación con Square Enix.
+- Proyecto no oficial, sin afiliación con Square Enix.
 - Usar Dalamud y plugins en FFXIV queda bajo tu responsabilidad.
 
 El aviso legal completo está en [`NOTICE.md`](../NOTICE.md).

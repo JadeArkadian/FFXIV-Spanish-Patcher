@@ -8,7 +8,8 @@
 - [ ] Regenerar el blob y la versión recomendada cuando corresponda.
 - [ ] Actualizar `data/translation-milestones.md`.
 - [ ] Sincronizar la tabla completa del README con `FFXIV-Spanish/Remaining_EXD.md`.
-- [ ] Actualizar `CHANGELOG.md`.
+- [ ] Actualizar `CHANGELOG.md`, con un resumen de unas cinco líneas justo debajo de `## vX.Y.Z`: es lo
+  que se ve en `/xlplugins`.
 
 ## Dependencias
 
@@ -86,32 +87,53 @@ Publicar `win-x64`, `linux-x64` y `osx-arm64` con las mismas propiedades que el 
 
 ## Plugin de Dalamud
 
-Antes del tag, con el plugin cargado como dev plugin o desde el artifact `dalamud-plugin` de CI:
+Antes del tag, con el ZIP de Release:
 
-- [ ] Primera instalación: **Instalar traducción**, reinicio y textos en castellano.
-- [ ] Arranque sin cambios: no regenera.
-- [ ] Categorías y activación: un cambio en el plugin llega a Penumbra y al revés.
-- [ ] Cancelar una regeneración conserva la traducción instalada.
-- [ ] Penumbra desactivado y reactivado: el plugin se recupera sin recargar.
-- [ ] Adopta un mod creado con el patcher conservando sus categorías.
-- [ ] Desinstalar el plugin conserva el mod en Penumbra.
-- [ ] Windows y Linux (XIVLauncher.Core).
+- [ ] Test de firmas y formas de memoria contra el juego instalado:
+  `FFXIV_GAME_DIR=<ruta>/game dotnet test -c Release --no-build`. Ningún test omitido.
+- [ ] Fallos provocados con la build Debug: un nombre por arranque en `faults.txt`, en la carpeta de
+  configuración del plugin. El juego sigue en inglés, o pierde solo esa parte, sin cerrarse y con el
+  motivo en el diagnóstico. Nombres:
+  - `table StoreRow`, `ring StoreRow`, `ExcelRow.Clear`, `AllocatorLoad`, `LabelCall`: no se traduce
+    nada (**Esperando actualización**).
+  - `TableLayout`, `SheetListLayout`: se traduce lo que se carga después.
+  - `macro formatting`, `object name`, `titles`, `tooltips`: solo falla la tecla en esa parte.
+- [ ] Guardián: cerrar el juego a la fuerza dos veces seguidas en los primeros 15 segundos. La
+  siguiente sesión arranca con **Desactivada por precaución**, y **Activar de nuevo** funciona.
+- [ ] Primera instalación: bienvenida, **Preparando textos** y castellano sin reiniciar.
+- [ ] Tecla: diálogos con nombres insertados, placas, títulos de jugador, tooltips de objetos y de
+  acciones, texturas. Mantener y alternar.
+- [ ] Categorías de textos y texturas: el cambio se ve al instante.
+- [ ] Texturas: descarga con progreso, **Vaciar**, y sin red.
+- [ ] Desactivar y desinstalar con el juego abierto: vuelve al idioma del juego sin cierres.
+- [ ] Todo lo anterior en **Windows nativo** y en **Linux (Wine)**.
+- [ ] Una sesión de 3 horas sin cierres, con cambios de zona.
+
+Ensayo de actualización, el camino real de quien ya lo usa:
+
+- [ ] Instalar la versión publicada desde el repositorio real, con categorías cambiadas y texturas
+  activadas. Para llegar a la v0.7.5, partir de una versión con mod de Penumbra.
+- [ ] Generar el ZIP y el `pluginmaster.json` con los scripts de la release (`package-plugin.sh` y
+  `write-pluginmaster.sh`, en `.github/scripts/release/`), en una copia del repositorio si el juego
+  tiene cargado el plugin de desarrollo. En el `pluginmaster.json` de ensayo, cambiar los tres enlaces
+  de descarga a `http://127.0.0.1:8000/` y el nombre del ZIP. Servir la carpeta con
+  `python3 -m http.server 8000 --bind 127.0.0.1`.
+- [ ] En `/xlsettings`, cambiar la URL del repositorio por la local y actualizar desde `/xlplugins`.
+- [ ] El mod antiguo desaparece, las categorías se conservan y pide un solo reinicio. Después no
+  queda inglés que no estuviera antes.
+- [ ] Restaurar la URL del repositorio.
 
 Después del tag:
 
 - [ ] La release incluye `FFXIVSpanishTranslationManager-X.Y.Z.zip` y su `.sha256`.
 - [ ] `dalamud/pluginmaster.json` en `main` apunta a ese ZIP y declara la versión `X.Y.Z.0`.
 - [ ] Instalar desde el repositorio personalizado en `/xlplugins` funciona en una instalación limpia.
-- [ ] **Pásate al plugin de Dalamud** del patcher publicado, en una instalación sin el plugin: lo
-  descarga, Dalamud lo carga activado en el siguiente arranque y después le ofrece actualizaciones.
-- [ ] Windows: Microsoft Defender no marca el patcher al descargar e instalar el plugin.
 - [ ] Con la versión anterior instalada, el plugin avisa de la nueva al arrancar y en su ventana.
-- [ ] Actualizar desde la versión anterior regenera la traducción una sola vez.
 
 ## Cierre
 
 - [ ] Revisar `README.md`, `docs/DESIGN.md`, `docs/PLUGIN.md`, `docs/PLUGIN_FAQ.md`,
-  `docs/PATCHER_FAQ.md`, `docs/COMPATIBILITY.md`, `docs/TRANSLATION_MILESTONES.md`,
+  `docs/COMPATIBILITY.md`, `docs/TRANSLATION_MILESTONES.md`,
   `CONTRIBUTING.md`, `NOTICE.md` y `AGENTS.md`.
 - [ ] Obtener aprobación explícita de la versión.
 - [ ] Crear el commit/tag final y verificar los assets publicados.

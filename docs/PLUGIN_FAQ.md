@@ -1,43 +1,27 @@
 # Preguntas frecuentes del plugin
 
-Dudas habituales sobre **FFXIV Spanish Translation Manager**, el plugin de Dalamud. Cómo instalarlo
-y usarlo está en [`PLUGIN.md`](PLUGIN.md). Las preguntas propias del patcher de escritorio están en
-[`PATCHER_FAQ.md`](PATCHER_FAQ.md). Su sección
-[Problemas en el juego](PATCHER_FAQ.md#problemas-en-el-juego) (macros, cierres, errores de
-traducción) vale también para quien usa el plugin.
+Dudas habituales sobre **FFXIV en Español**, el plugin de Dalamud. Cómo instalarlo
+y usarlo está en [`PLUGIN.md`](PLUGIN.md).
 
 ## Sobre el plugin
 
-### ¿Por qué necesita Penumbra para funcionar?
+### ¿Necesito Penumbra?
 
-Es una decisión de diseño. Sería posible meter la traducción en un único plugin sin depender de
-nadie, pero sustituir recursos del juego es un terreno delicado, complejo y muy especializado, y
-Penumbra lleva años haciéndolo bien. Por eso el plugin delega esa responsabilidad por completo: él
-genera la traducción y se la entrega a Penumbra como un mod, y Penumbra es quien la aplica.
+No. Desde la v0.7.5 el plugin traduce el juego por sí solo, en memoria. Solo necesitas XIVLauncher
+con Dalamud. Si usas Penumbra para otros mods, puedes seguir usándolo.
 
-Además tiene ventajas para ti: la traducción aparece en Penumbra como cualquier otro mod, puedes
-desactivarla o borrarla desde allí y sigue funcionando aunque desinstales el plugin.
+### ¿Y el patcher, el programa de escritorio?
 
-### ¿Necesito el ejecutable (el patcher) si uso el plugin?
-
-No. El plugin existe para distribuir la traducción con la menor fricción posible y de forma
-automática. Una vez instalado, no tienes que volver a GitHub ni a Nexus Mods para ver si hay una
-versión nueva: el propio plugin te avisa y, cuando se actualiza, regenera el mod en Penumbra por sí
-solo.
-
-### Entonces, ¿para qué sigue existiendo el patcher?
-
-Como alternativa manual. Genera un archivo `.pmp` que importas tú en Penumbra, sin añadir ningún
-repositorio a Dalamud. A cambio, hay que repetir el proceso con cada versión nueva. Los dos crean
-el mismo mod.
+Ya no hace falta y no se publican versiones nuevas a partir de la v0.7.5. El plugin hace lo mismo
+sin generar ni importar ningún archivo. Si tienes el patcher descargado, puedes borrar su carpeta.
 
 ### Ya tengo la traducción instalada como mod de Penumbra. ¿Tengo que quitarla?
 
-No. Desde la v0.7.5 el plugin traduce sin Penumbra y, la primera vez que carga, borra él mismo el
-mod antiguo (el que generaban el plugin o el patcher desde la v0.5.0) conservando tus categorías.
-Solo toca los mods con su marca. Luego pide **reiniciar el juego una vez**.
+No. La primera vez que carga, el plugin borra él mismo el mod antiguo (el que generaban el plugin o
+el patcher desde la v0.5.0) y conserva tus categorías. Solo toca los mods con su marca. Luego pide
+**reiniciar el juego una vez**.
 
-Los paquetes de la v0.4 o anteriores, o un `.pmp` de otra fuente, no llevan esa marca: el plugin no
+Los paquetes de la v0.4 o anteriores, o un `.pmp` de otra fuente, no llevan esa marca. El plugin no
 los toca y muestra **Hay otra traducción cargada**. Quítalos tú en Penumbra y reinicia el juego.
 
 ### ¿En qué idioma tengo que tener el juego?
@@ -48,17 +32,33 @@ cualquier caso, la tecla del original te devuelve al idioma del juego.
 
 ### ¿Modifica los archivos del juego?
 
-No. El plugin lee los datos que necesita de tu instalación y genera un mod aparte. Penumbra lo
-aplica mientras juegas. Los archivos originales no se tocan, así que no hay nada que reparar ni
-restaurar si decides dejar de usarlo.
+No. El plugin lee los datos que necesita de tu instalación y cambia los textos en memoria mientras
+juegas. Los archivos originales no se tocan, así que no hay nada que reparar ni restaurar si decides
+dejar de usarlo.
+
+## Ver el original
+
+### ¿Cómo veo un texto en el idioma del juego?
+
+Mantén **Ctrl derecho**. Al soltarlo vuelve el castellano. Puedes elegir otra tecla, o que cada
+pulsación cambie de idioma, en la pestaña **Ver el original** de la ventana.
+
+### ¿Qué no cambia con la tecla?
+
+- El chat que ya está escrito.
+- Lo que el juego inserta dentro de un texto más largo, como el nombre de un objeto en una frase. A
+  veces se queda en el idioma que estaba activo cuando el juego montó la frase.
+- Un nombre que hayas elegido tú y coincida con un texto del juego, como un conjunto de equipo
+  llamado «Dark Knight».
+- Algunos textos que ya estaban en pantalla antes de activar el plugin. Se arreglan al volver a abrir
+  la ventana o al cambiar de zona.
 
 ## Actualizaciones
 
 ### ¿Cómo me llegan las traducciones nuevas?
 
-Las traducciones van dentro del plugin, así que llegan con cada versión nueva de este. Dalamud la
-instala como la de cualquier otro plugin y, en el siguiente arranque, el gestor regenera el mod
-automáticamente.
+Van dentro del plugin, así que llegan con cada versión nueva de este. Dalamud la instala como la de
+cualquier otro plugin, y los textos nuevos se preparan solos.
 
 Si Dalamud no lo actualiza por la razón que sea, el plugin te avisa al arrancar y en su ventana, con
 un botón que abre las actualizaciones de `/xlplugins`.
@@ -66,102 +66,114 @@ un botón que abre las actualizaciones de `/xlplugins`.
 ### ¿Qué pasa si no actualizo el plugin?
 
 Sigue funcionando con la versión que tengas, pero con sus traducciones antiguas. Tras un parche de
-FFXIV, una versión antigua también puede perder parte de la cobertura hasta que actualices.
+FFXIV, una versión antigua también puede perder parte de la traducción hasta que actualices.
 
 ### ¿Qué pasa cuando sale un parche de FFXIV?
 
-El plugin lo detecta al arrancar y regenera la traducción para la versión nueva del juego, omitiendo
-lo que ya no encaje. El estado pasa a **Traducción activa · best effort** y la cobertura completa
-vuelve con la siguiente versión del plugin. Si tras el parche ves fallos, desmarca **Traducción
-activa** hasta entonces.
+Primero hay que esperar a que Dalamud se actualice, como con cualquier plugin. Después, el plugin
+vuelve a preparar los textos para la versión nueva del juego y deja sin traducir lo que haya
+cambiado.
 
-### ¿Puedo evitar que regenere la traducción por su cuenta?
+Si el parche ha cambiado el código del juego del que depende el plugin, verás **Esperando
+actualización**: el juego sigue en su idioma, sin riesgo, hasta la siguiente versión del plugin.
 
-Sí. Desmarca **Mantener la traducción instalada y actualizada automáticamente**. El gestor te
-avisará de que hay una actualización pendiente y esperará a que pulses **Regenerar traducción**.
+Con una expansión como Evercold, lo normal es que Dalamud marque la versión antigua del plugin como
+desactualizada y no la cargue hasta que salga una nueva.
 
-## Arranque y rendimiento
+## Rendimiento
 
-### ¿Por qué tengo que reiniciar el juego?
+### ¿Por qué tarda la primera vez?
 
-El juego lee sus textos una sola vez, al arrancar. Después de instalar la traducción, regenerarla o
-cambiar una categoría, los textos nuevos no se ven hasta el siguiente inicio.
+Porque prepara los textos a partir de tu instalación del juego. Suele tardar menos de un minuto y
+puedes seguir jugando mientras tanto. Solo lo repite cuando cambia el plugin o el juego.
 
-### ¿Qué es la «carga temprana» y por qué la pide?
+### ¿Tengo que reiniciar el juego?
 
-Es el ajuste de Dalamud **Wait for plugins before game loads**. Con él, el juego espera a que
-Penumbra y el gestor estén listos antes de leer sus textos. Sin él, Penumbra puede cargar tarde y el
-juego arranca en inglés aunque el mod esté instalado.
-
-### ¿Hace más lento el arranque?
-
-Normalmente no. Al cargar, el gestor solo comprueba si ha cambiado algo. Si no, no hace ningún
-trabajo. Solo regenera el mod cuando cambia el plugin, sus traducciones o la versión de FFXIV, y
-suele tardar menos de un minuto.
+Solo una vez, si venías del mod de Penumbra. Instalar el plugin, cambiar una categoría o apagar la
+traducción se aplica sin reiniciar.
 
 ### ¿Afecta al rendimiento mientras juego?
 
-No. El trabajo se hace al arrancar. Durante la partida, quien sirve los textos traducidos es
-Penumbra, igual que con cualquier otro mod.
+No deberías notarlo. El plugin trabaja cuando el juego carga un texto, no en cada fotograma, y
+cambiar de idioma con la tecla tarda unos milisegundos.
 
-## Convivencia con otros mods
-
-### ¿Toca mis otros mods o colecciones de Penumbra?
-
-No. El gestor administra únicamente su mod, **FFXIV en Español**, y solo en la colección
-**Base/Default**, que es la que el juego usa para estos textos. No cambia tus otros mods ni tus
-otras colecciones.
+## Categorías y texturas
 
 ### ¿Puedo traducir solo una parte del juego?
 
-Sí. Las diez categorías de la ventana (misiones, objetos, acciones, interfaz…) se activan y
-desactivan por separado. Son las mismas opciones que muestra Penumbra en el mod, y se sincronizan en
-los dos sentidos.
+Sí. Las categorías de las pestañas **Textos** y **Texturas** se activan y desactivan por separado, y
+el cambio se ve al instante.
 
 ### ¿Qué son las texturas traducidas?
 
 Los rótulos que el juego dibuja como imagen: el nombre de la zona o de la mazmorra al entrar,
-«Quest Accepted» y similares. Son opcionales y están apagadas por defecto. Se activan en
-**Descarga de texturas** → **Incluir texturas traducidas**.
+«Quest Accepted» y similares. Son opcionales y están apagadas por defecto. Se activan por categorías
+en la pestaña **Texturas**.
 
 ### ¿Cuánto ocupan las texturas y cuándo se descargan?
 
-No vienen con el plugin. Al marcar la casilla, el gestor muestra cuántas texturas y megabytes
-faltan, sin descargar nada. La descarga se hace al pulsar **Regenerar traducción**, y solo de lo
-que falta o ha cambiado. El conjunto crece con cada lote publicado.
+No vienen con el plugin. Al activar una categoría se descargan en segundo plano solo las suyas, y en
+cada arranque lo que falte o haya cambiado. Con todas las categorías ocupan unos 300 MB. La pestaña
+muestra el progreso y lo que ocupan en disco.
 
 ### ¿Cómo quito las texturas?
 
-Para dejar de verlas, desmarca **Texturas** en las categorías: vuelven las originales sin borrar
-nada. Para recuperar el espacio, pulsa **Vaciar caché de texturas** y regenera la traducción.
+Apaga sus categorías: vuelven las imágenes originales al momento, sin borrar nada. Para recuperar el
+espacio, pulsa **Vaciar** con todas las categorías apagadas. Si queda alguna activa, se vuelve a
+descargar.
 
-### He encontrado carpetas que empiezan por `.ffxivspanish` o `.FFXIVSpanish` en mi carpeta de mods
+## Problemas en el juego
 
-Son carpetas de trabajo del plugin: ahí prepara la traducción nueva antes de instalarla, y las borra
-al terminar. Si cerraste el juego mientras generaba, puede quedar alguna. La siguiente generación la
-limpia sola. No son la traducción instalada: esa vive en la carpeta `FFXIVSpanish`, sin punto
-delante.
+### ¿Por qué el juego sigue en inglés?
+
+Los pasos están en [El juego no se traduce](PLUGIN.md#el-juego-no-se-traduce). Si solo son algunos
+textos, puede que el juego los cambiara en un parche reciente. Cuéntanoslo en el
+[formulario](https://tally.so/r/1ARKzp).
+
+### He visto errores de traducción, textos solapados o mezcla de idiomas. ¿Cómo aviso?
+
+La traducción se sigue revisando y puede tener errores o textos mal colocados. Pulsa **Reportar
+errata** en la ventana del plugin o usa este formulario:
+
+<https://tally.so/r/1ARKzp>
+
+Una captura y el lugar exacto donde aparece el texto (zona, misión, NPC, objeto o menú) ayudan
+mucho.
+
+### ¿Qué hago si el juego se cierra?
+
+1. Actualiza el plugin desde `/xlplugins`.
+2. Si sigue pasando, desmarca **Traducir el juego** y comprueba si el cierre desaparece.
+3. Avísanos desde el [formulario](https://tally.so/r/1ARKzp) con el texto de **Copiar diagnóstico**,
+   cuándo ocurre y qué estabas haciendo.
+
+Si el juego se cierra dos veces seguidas nada más arrancar, el plugin no traduce la siguiente vez y
+muestra **Desactivada por precaución**. Puedes volver a activarlo desde su ventana.
+
+### ¿Por qué mis macros han dejado de funcionar?
+
+Pasa cuando una macro invoca acciones por su nombre en inglés: con la traducción activa, esos
+nombres están en castellano y el juego ya no los encuentra.
+
+Tienes dos soluciones:
+
+- Escribir en tus macros los nombres de las acciones en castellano.
+- Apagar la categoría **Acciones** en la pestaña **Textos**. Las acciones, rasgos y estados vuelven a
+  verse en inglés.
 
 ## Desinstalar
 
-### ¿Qué pasa si desinstalo el plugin?
-
-El mod se queda en Penumbra y sigue funcionando, pero deja de actualizarse. El plugin nunca borra el
-mod, ni al desactivarlo ni al desinstalarlo.
-
 ### ¿Cómo quito la traducción del todo?
 
-Borra el mod **FFXIV en Español** en Penumbra, desinstala el plugin desde `/xlplugins` y reinicia el
-juego.
+Desinstala el plugin desde `/xlplugins`. El juego vuelve a su idioma al momento.
 
 ### Solo quiero volver al inglés un rato
 
-Desmarca **Traducción activa** en la ventana del plugin, o la casilla del mod en Penumbra, y
-reinicia el juego. Para recuperarla, vuelve a marcarla.
+Mantén la tecla del original, o desmarca **Traducir el juego** en la ventana del plugin. Las dos
+cosas se aplican al instante.
 
 ## ¿Es seguro usarlo?
 
 El plugin no modifica los archivos originales del juego ni redistribuye archivos de Square Enix. Es
-un proyecto no oficial hecho por fans, sin afiliación con Square Enix, y usar Dalamud, Penumbra y
-mods en FFXIV queda bajo tu responsabilidad. El aviso legal completo está en
-[`NOTICE.md`](../NOTICE.md).
+un proyecto no oficial, sin afiliación con Square Enix, y usar Dalamud y plugins en FFXIV queda bajo
+tu responsabilidad. El aviso legal completo está en [`NOTICE.md`](../NOTICE.md).

@@ -26,12 +26,11 @@
   <data name="RetryButton" xml:space="preserve"><value>Reintentar</value></data>
   <data name="EnableAgainButton" xml:space="preserve"><value>Activar de nuevo</value></data>
   <data name="ReportButton" xml:space="preserve"><value>Reportar</value></data>
-  <data name="WindowTitle" xml:space="preserve"><value>FFXIV Spanish Translation Manager</value></data>
   <data name="UpdateAvailableTitle" xml:space="preserve"><value>Nueva versión disponible: {0}</value></data>
   <data name="UpdateAvailableBody" xml:space="preserve"><value>Tienes instalada la {0}. Las traducciones y correcciones nuevas llegan con la actualización del plugin.</value></data>
   <data name="UpdatePluginButton" xml:space="preserve"><value>Actualizar plugin</value></data>
   <data name="UpdateNotificationTitle" xml:space="preserve"><value>Nueva versión disponible</value></data>
-  <data name="UpdateNotificationBody" xml:space="preserve"><value>Hay una versión nueva del gestor de traducción: {0} (tienes la {1}). Haz clic aquí para actualizarla.</value></data>
+  <data name="UpdateNotificationBody" xml:space="preserve"><value>Hay una versión nueva del plugin: {0} (tienes la {1}). Haz clic aquí para actualizarlo.</value></data>
   <data name="OriginalTab" xml:space="preserve"><value>Ver el original</value></data>
   <data name="OriginalHoldMode" xml:space="preserve"><value>Mantener pulsada</value></data>
   <data name="OriginalToggleMode" xml:space="preserve"><value>Pulsar para alternar</value></data>
@@ -77,7 +76,7 @@
 
 FINAL FANTASY XIV, FFXIV, SQUARE ENIX y todos los nombres, marcas, logotipos, textos y demás propiedad intelectual relacionados pertenecen a sus respectivos propietarios.
 
-Esta aplicación no incluye ni redistribuye archivos del juego: trabaja únicamente sobre los archivos de tu instalación local y genera un paquete separado para Penumbra.
+Este plugin no incluye ni redistribuye archivos del juego: lee los de tu instalación local, no los modifica y traduce los textos en memoria.
 
 Las texturas traducidas son opcionales: son recreaciones hechas por este proyecto, se descargan aparte solo si las activas y no se publican bajo licencia abierta.
 
@@ -103,7 +102,8 @@ Las traducciones pertenecen a sus autores. La licencia MIT aplica solo al códig
 No se han podido cargar los hitos incluidos.</value></data>
   <data name="HistoryHeading" xml:space="preserve"><value>HISTORIAL DE ESTA SESIÓN</value></data>
   <data name="LegalHeading" xml:space="preserve"><value>AVISO LEGAL</value></data>
-  <data name="CommandHelp" xml:space="preserve"><value>Abre FFXIV Spanish Translation Manager. Con «reportar», abre el formulario de erratas.</value></data>
+  <data name="CommandHelp" xml:space="preserve"><value>Abre el panel de opciones de FFXIV en Español.
+/ffxives reportar → Abre el formulario para reportar fallos.</value></data>
   <data name="TexturesIdle" xml:space="preserve"><value>Las texturas se descargan solas al activar una categoría.</value></data>
   <data name="TexturesChecking" xml:space="preserve"><value>Comprobando texturas…</value></data>
   <data name="TexturesMissing" xml:space="preserve"><value>Faltan {0:N0} texturas por descargar. Se reintentará al volver a abrir el juego.</value></data>

@@ -51,10 +51,11 @@ XIVLauncher with Dalamud, or point `DALAMUD_HOME` at a copy of the Dalamud distr
 building the solution.
 
 The plugin reuses the pipeline: do not duplicate patching, SeString or verification logic in it. It
-manages only Penumbra's Base/Default collection, must never delete the user's mod (not on update,
-unload or uninstall), and must not copy code from Penumbra or other plugins. Automated tests use
-fakes; a change to loading, installation or Penumbra synchronisation also needs a manual check in a
-real game client. `docs/DESIGN.md` describes the architecture and `docs/PLUGIN.md` the behaviour
+translates the game in memory, must leave the game in its own language when anything is not as
+expected, and must not copy code from Penumbra or other plugins. Its only contact with Penumbra is
+removing the old mod that carries this project's marker; it must never touch any other mod.
+Automated tests use fakes; a change to loading, hooks or on-screen text also needs a manual check in
+a real game client. `docs/DESIGN.md` describes the architecture and `docs/PLUGIN.md` the behaviour
 users are told to expect.
 
 By contributing code, you confirm that:

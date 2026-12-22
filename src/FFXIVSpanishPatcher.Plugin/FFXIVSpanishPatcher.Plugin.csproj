@@ -5,14 +5,14 @@
     <NeutralLanguage>es</NeutralLanguage>
     <AssemblyName>FFXIVSpanishTranslationManager</AssemblyName>
     <Author>Jade Arkadian y colaboradores</Author>
-    <Name>FFXIV Spanish Translation Manager</Name>
-    <Punchline>Gestiona la traducción al castellano mediante Penumbra.</Punchline>
-    <Description>Genera y administra la traducción al castellano de FINAL FANTASY XIV mediante Penumbra.</Description>
+    <Name>FFXIV en Español</Name>
+    <Punchline>Traduce FINAL FANTASY XIV al castellano.</Punchline>
+    <Description>Traduce FINAL FANTASY XIV al castellano.</Description>
     <RepoUrl>https://github.com/JadeArkadian/FFXIV-Spanish-Patcher</RepoUrl>
     <!-- A plugin installed from a repository gets its icon from this URL (only a dev plugin reads
          the file beside its DLL), so it must point at the copy published on the default branch. -->
     <IconUrl>https://raw.githubusercontent.com/JadeArkadian/FFXIV-Spanish-Patcher/main/src/FFXIVSpanishPatcher.Plugin/images/icon.png</IconUrl>
-    <Tags>ffxiv;spanish;translation;penumbra</Tags>
+    <Tags>ffxiv;spanish;translation;español;castellano</Tags>
     <DalamudApiLevel>15</DalamudApiLevel>
     <LoadRequiredState>2</LoadRequiredState>
     <LoadSync>true</LoadSync>

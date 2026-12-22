@@ -7,8 +7,8 @@ los `.md` de documentación pueden ir en español.
 
 **FFXIVSpanish Patcher** es una app de escritorio para generar un mod `.pmp` de Penumbra con la
 traduccion al castellano de Final Fantasy XIV. Desde v0.6.0 el repo incluye tambien un **plugin de
-Dalamud** (FFXIV Spanish Translation Manager) que genera el mismo mod dentro del juego, lo instala
-en Penumbra y lo mantiene al dia.
+Dalamud** (FFXIV en Español). Desde v0.7.5 traduce en memoria, sin Penumbra, y es la
+unica forma de distribuir la traduccion.
 
 Landing page publica del proyecto: <https://ffxivspanish.carrd.co/>. Se usa como `Website` en el
 `meta.json` del `.pmp` generado.
@@ -71,11 +71,8 @@ vendorizado propio bajo `vendor/`.
 - `dalamud/` - repo custom de Dalamud: `README.md` y el `pluginmaster.json` que escribe la release.
 - `docs/DESIGN.md` - diseno historico/arquitectura, incluida la del plugin.
 - `docs/PLUGIN.md` - guia de usuario y soporte del plugin.
-- `docs/PATCHER_FAQ.md` - preguntas frecuentes del patcher; su seccion "Problemas en el juego"
-  (ingles, cierres, macros) vale tambien para el plugin. El README solo lo enlaza.
-- `docs/PLUGIN_FAQ.md` - preguntas frecuentes propias del plugin (por que Penumbra, patcher vs
-  plugin, actualizaciones, desinstalar). Misma estructura que `docs/PATCHER_FAQ.md`: mantenerlos
-  parejos.
+- `docs/PLUGIN_FAQ.md` - preguntas frecuentes (tecla, actualizaciones, texturas, problemas en el
+  juego, desinstalar). El README solo lo enlaza.
 - `README.md`, `CONTRIBUTING.md`, `AI_USAGE.md`, `NOTICE.md` - docs publicas/legal/uso.
 
 ## `vendor/`: codigo propio
@@ -105,8 +102,7 @@ La procedencia historica vive en `vendor/VENDORED.md`.
 8. Tests de integracion = EXD sintetico generado en codigo. Nunca depender del juego instalado en CI.
 9. Texturas = opcionales, apagadas por defecto y nunca embebidas. Se descargan por raw desde la
    rama `main` de `FFXIV-Spanish-Textures` a una cache local; solo lo que falta o ha cambiado.
-   Marcar la casilla no descarga en el patcher: se descarga al generar. En el plugin se descarga al
-   regenerar y, con la automatica activada, tambien en segundo plano sin regenerar. Una textura cuya
+   En el plugin, activar una categoria descarga las suyas en segundo plano. Una textura cuya
    original cambio con un parche se omite con aviso.
 10. Legal/docs = mantener claro que el proyecto no esta afiliado a Square Enix y que las contribuciones
    de traduccion tienen terminos propios (`CONTRIBUTING.md`).
@@ -297,29 +293,25 @@ Pendiente normal de cada release: regenerar blob cuando cambie upstream, publica
 manualmente contra una instalacion real de FFXIV y Penumbra en las plataformas que toque. Usar
 `docs/RELEASE_CHECKLIST.md`.
 
-## Plugin Dalamud v0.6.0
+## Plugin Dalamud
 
-El plugin esta desarrollado. Los planes, decisiones y smoke tests de la v0.5.0 y la v0.6.0
-(`docs/evolucion-v0.6.0/`) se borraron con aprobacion expresa al terminar; siguen en el historial
-de git (ultimo commit que los contiene: `0470052`).
-
-Pendiente:
-
-- La release del plugin aun no ha corrido en GitHub.
-- Prueba humana instalando desde el repo custom, solo posible tras la primera release con plugin
-  (lista en `docs/RELEASE_CHECKLIST.md`).
+Desde la v0.7.5 traduce en memoria, sin Penumbra. Plan, decisiones y mecanismo:
+`docs/evolucion-v0.7.5/`.
 
 Reglas que no cambian:
 
-- El plugin reutiliza el motor de arbol Penumbra v4; no duplicar parcheo, SeString ni verificacion.
+- Los textos los prepara el pipeline (`Engine/TextCache.cs`); no duplicar parcheo, SeString ni
+  verificacion en el plugin.
+- Todo lo que depende del ejecutable del juego vive en `Engine/GameCode.cs`: firmas,
+  desplazamientos y su comprobacion. Si algo no tiene la forma esperada se apaga solo esa parte y el
+  juego sigue en su idioma. Una excepcion nunca cruza al codigo del juego.
+- Tras un parche, pasar primero `GameCodeTests` con `FFXIV_GAME_DIR`.
 - El ZIP no lleva las DLLs que aporta Dalamud (`Dalamud`, `Lumina`, `Lumina.Excel`).
-- Sin dependencia binaria de `Penumbra.Api`: contratos IPC v5 por nombre, degradables.
-- La v0.7.5 desactiva y borra en la migración los mods con nuestro marcador; nunca toca otros mods.
-  La pieza de migración se quitará unas versiones después.
-- Administra unicamente Base/Default; no toca colecciones individuales.
-- Un cambio solo de texturas nunca regenera con el juego en marcha (`TexturesPending`). Con la
-  automatica activada, las texturas nuevas se descargan en segundo plano y la siguiente carga del
-  plugin regenera con ellas desde la cache; la carga temprana nunca toca la red.
+- Penumbra solo aparece en `Migration/`, con contratos IPC v5 por nombre y sin dependencia de
+  `Penumbra.Api`. Borra los mods con nuestro marcador y nunca toca otros. Esa pieza se quitara unas
+  versiones despues: no ampliarla.
+- Las texturas se descargan en segundo plano y solo las de categorias activas. La carga del plugin
+  nunca espera a la red.
 - Cada etapa requiere tests, smoke humano y nueva aprobacion antes de su commit.
 - `docs/PLUGIN.md` describe el comportamiento visible: actualizarlo cuando cambie.
 - Código del plugin legible sin saber español: nombres, comentarios, logs, excepciones y diagnóstico

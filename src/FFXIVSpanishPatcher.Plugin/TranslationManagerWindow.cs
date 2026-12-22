@@ -124,7 +124,7 @@ internal sealed partial class TranslationManagerWindow : IDisposable
             // content caps it, and then it scrolls.
             ImGui.SetNextWindowSizeConstraints(Vector2.Zero, ImGui.GetMainViewport().WorkSize);
             if (!ImGui.Begin(
-                    $"{Strings.WindowTitle}###manager",
+                    $"{Strings.ProductName}###manager",
                     ref _windowOpen,
                     ImGuiWindowFlags.AlwaysAutoResize))
             {
