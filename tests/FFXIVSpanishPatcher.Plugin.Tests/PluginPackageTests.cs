@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Text.Json;
 using FFXIVSpanishPatcher.Pipeline;
 using FFXIVSpanishPatcher.Plugin;
+using FFXIVSpanishPatcher.Plugin.Engine;
 using Xunit;
 
 namespace FFXIVSpanishPatcher.Plugin.Tests;
@@ -23,7 +24,7 @@ public sealed class PluginPackageTests
     public void EmbeddedCorpus_LoadsWithTheShippedReader()
     {
         var entries = EmbeddedTranslationSource
-            .FromAssemblyResource(typeof(PluginLoadProbe).Assembly, "FFXIVSpanishTranslationManager.translations.dat")
+            .FromAssemblyResource(typeof(TextCache).Assembly, "FFXIVSpanishTranslationManager.translations.dat")
             .Load();
 
         Assert.NotEmpty(entries);
@@ -32,7 +33,7 @@ public sealed class PluginPackageTests
     [Fact]
     public void ReleasePackage_HasManifestPluginAndResourcesWithoutDalamudSharedAssemblies()
     {
-        var resourceNames = typeof(PluginLoadProbe).Assembly.GetManifestResourceNames();
+        var resourceNames = typeof(TextCache).Assembly.GetManifestResourceNames();
         Assert.Contains("FFXIVSpanishTranslationManager.translations.dat", resourceNames);
         Assert.Contains("FFXIVSpanishTranslationManager.recommended-game-version.txt", resourceNames);
         Assert.Contains("FFXIVSpanishTranslationManager.translation-milestones.md", resourceNames);
@@ -67,7 +68,7 @@ public sealed class PluginPackageTests
     [Fact]
     public void ReleasePackage_ManifestAssemblyAndModMetadataShareOneVersion()
     {
-        var assembly = typeof(PluginLoadProbe).Assembly;
+        var assembly = typeof(TextCache).Assembly;
         using var archive = ZipFile.OpenRead(ReleasePackagePath());
         using var manifest = JsonDocument.Parse(archive.GetEntry("FFXIVSpanishTranslationManager.json")!.Open());
         var manifestVersion = manifest.RootElement.GetProperty("AssemblyVersion").GetString();

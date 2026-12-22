@@ -49,7 +49,8 @@ pulsación cambie de idioma, en la pestaña **Ver el original** de la ventana.
 - Lo que el juego inserta dentro de un texto más largo, como el nombre de un objeto en una frase. A
   veces se queda en el idioma que estaba activo cuando el juego montó la frase.
 - Un nombre que hayas elegido tú y coincida con un texto del juego, como un conjunto de equipo
-  llamado «Dark Knight».
+  llamado «Dark Knight». Si estaba en pantalla al activar la traducción o al cambiar una categoría, puede
+  verse traducido hasta que vuelvas a abrir esa ventana. El nombre guardado no cambia.
 - Algunos textos que ya estaban en pantalla antes de activar el plugin. Se arreglan al volver a abrir
   la ventana o al cambiar de zona.
 

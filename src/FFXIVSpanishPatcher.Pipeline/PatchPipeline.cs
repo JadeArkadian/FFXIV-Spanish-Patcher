@@ -463,7 +463,7 @@ public sealed class PatchPipeline
                     return PatchResult.Failure(PatchOutcome.ValidationFailed, Statistics(writer.FileCount));
                 }
 
-                Report(PipelineComponent.Verifier, "Integridad verificada", PipelineLevel.Ok);
+                Report(PipelineComponent.Verifier, "Integrity verified", PipelineLevel.Ok);
                 PromoteVerifiedOutput(output, request.OutputPath);
                 Report(PipelineComponent.Packager, "Package published to its destination", PipelineLevel.Ok);
 

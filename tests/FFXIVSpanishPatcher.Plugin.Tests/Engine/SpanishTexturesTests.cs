@@ -27,6 +27,8 @@ public sealed class SpanishTexturesTests : IDisposable
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), format);
         BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(8), width);
         BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(10), height);
+        bytes[14] = 1;
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(0x1C), 80);
         new Random(seed).NextBytes(bytes.AsSpan(80));
         return bytes;
     }
@@ -67,6 +69,21 @@ public sealed class SpanishTexturesTests : IDisposable
         Assert.Equal(1, textures.Count);
         Assert.True(textures.Has(Icon));
         Assert.Equal(tex, textures.Read(Icon));
+    }
+
+    /// <summary>The game reads as many bytes as the header promises: fewer would be read past the end.</summary>
+    [Theory]
+    [InlineData(1, 80u)]
+    [InlineData(0, 96u)]
+    [InlineData(0, 0u)]
+    [InlineData(0, uint.MaxValue)]
+    public void A_texture_without_all_its_pixels_is_not_used(int missing, uint dataOffset)
+    {
+        var tex = Tex(64);
+        BinaryPrimitives.WriteUInt32LittleEndian(tex.AsSpan(0x1C), dataOffset);
+        Store(Icon, tex[..^missing]);
+
+        Assert.Null(Open().Read(Icon));
     }
 
     [Fact]

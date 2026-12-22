@@ -10,15 +10,6 @@ namespace FFXIVSpanishPatcher.Plugin;
 /// Pipeline backend over Dalamud-owned Lumina data. It deliberately never disposes GameData: the
 /// service lifetime belongs to Dalamud, while the pipeline only owns this lightweight adapter.
 /// </summary>
-internal sealed class DalamudPatchBackendFactory(IDataManager dataManager) : IPatchBackendFactory
-{
-    public IPatchBackend Open(PatchRequest request)
-    {
-        var resolver = new ExdResolver(dataManager.GameData);
-        return new DalamudPatchBackend(resolver, new ClientExdSource(resolver));
-    }
-}
-
 internal sealed class DalamudPatchBackend(ExdResolver resolver, IBaseExdSource baseSource) : IPatchBackend
 {
     public IBaseExdSource BaseSource { get; } = baseSource;

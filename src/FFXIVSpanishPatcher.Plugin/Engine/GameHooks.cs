@@ -290,9 +290,18 @@ internal sealed unsafe partial class GameHooks : IGameHeap, IDisposable
 
     private void Clear(nint row)
     {
-        if (((nint)((ExcelRow*)row)->Data & 1) == 0)
+        try
         {
-            Rows.Forget(row);
+            if (((nint)((ExcelRow*)row)->Data & 1) == 0)
+            {
+                Rows.Forget(row);
+            }
+        }
+        catch (Exception exception)
+        {
+            // An exception must not cross into the game, which still has to free the row.
+            Failure = exception.Message;
+            _log.Error(exception, "No longer translating rows.");
         }
 
         _clearHook.Original(row);

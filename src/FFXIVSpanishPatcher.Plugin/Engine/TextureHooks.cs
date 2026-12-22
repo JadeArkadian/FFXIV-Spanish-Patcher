@@ -53,8 +53,8 @@ internal sealed unsafe class TextureHooks : IDisposable
     private readonly Hook<CreateDelegate> _createHook;
     private volatile bool _original;
 
-    /// <summary>Icons read and not loaded yet whose Spanish bytes are kept; the game loads a handful at once.</summary>
-    private const int MaxPrepared = 64;
+    /// <summary>How long the hooks wait, as they leave, for icons read and not loaded yet; the game loads a handful at once.</summary>
+    private const int PreparedWaitMs = 100;
 
     private int _replaced;
     private int _skipped;
@@ -169,6 +169,11 @@ internal sealed unsafe class TextureHooks : IDisposable
     /// <summary>Leaves every translated icon in the original at once and lets go of the rest.</summary>
     public void Dispose()
     {
+        // An icon read and not loaded yet has its texture in the Spanish format: filled without the
+        // hooks, with the game's pixels, it would look garbled.
+        _readHook.Disable();
+        SpinWait.SpinUntil(() => _prepared.IsEmpty, PreparedWaitMs);
+
         // Under the lock while the destructor hook still runs: a handle the game frees meanwhile waits
         // here, and after the clear it finds nothing of the plugin's.
         lock (_swap)
@@ -221,16 +226,7 @@ internal sealed unsafe class TextureHooks : IDisposable
         try
         {
             var result = _loadHook.Original(handle, contents, lastResult);
-
-            // Loaded with the key held or its category off: it starts in the original.
-            lock (_swap)
-            {
-                if (_pairs.TryGetValue((nint)handle, out var pair) && (nint)handle->Texture == pair.Shown)
-                {
-                    Settle(handle, pair);
-                }
-            }
-
+            SettleLoaded(handle);
             return result;
         }
         finally
@@ -245,6 +241,25 @@ internal sealed unsafe class TextureHooks : IDisposable
         }
     }
 
+    /// <summary>Loaded with the key held or its category off: it starts in the original.</summary>
+    private void SettleLoaded(TextureResourceHandle* handle)
+    {
+        try
+        {
+            lock (_swap)
+            {
+                if (_pairs.TryGetValue((nint)handle, out var pair) && (nint)handle->Texture == pair.Shown)
+                {
+                    Settle(handle, pair);
+                }
+            }
+        }
+        catch (Exception exception)
+        {
+            _log.Error(exception, "Choosing the texture of an icon failed.");
+        }
+    }
+
     /// <summary>Where the game makes the texture of an icon it reads: in the Spanish format, for a translated one.</summary>
     private byte Read(TextureResourceHandle* handle, void* file, byte failed)
     {
@@ -253,12 +268,6 @@ internal sealed unsafe class TextureHooks : IDisposable
             var path = handle->FileName.ToString();
             if (_textures.Has(path) && _textures.Read(path) is { } spanish)
             {
-                // A texture read and never loaded leaves its bytes here: never more than a few.
-                if (_prepared.Count >= MaxPrepared)
-                {
-                    _prepared.Clear();
-                }
-
                 _making = spanish;
                 _madeFormat = 0;
             }
@@ -331,9 +340,17 @@ internal sealed unsafe class TextureHooks : IDisposable
             result = _initializeHook.Original(texture, pixels + SpanishTextures.DataOffset(spanish));
         }
 
-        if (result != 0 && _made is { } made)
+        try
         {
-            MakeOriginal(_handle, texture, made, contents);
+            if (result != 0 && _made is { } made)
+            {
+                MakeOriginal(_handle, texture, made, contents);
+            }
+        }
+        catch (Exception exception)
+        {
+            // Without its twin the icon stays in Spanish.
+            _log.Error(exception, "Making the original of an icon failed.");
         }
 
         return result;
@@ -372,12 +389,20 @@ internal sealed unsafe class TextureHooks : IDisposable
     /// <summary>The game lets go of an icon: the plugin lets go of the texture it kept for it.</summary>
     private void* Destroy(TextureResourceHandle* handle, uint free)
     {
-        lock (_swap)
+        try
         {
-            if (_pairs.Remove((nint)handle, out var pair))
+            _prepared.TryRemove((nint)handle, out _);
+            lock (_swap)
             {
-                ((Texture*)pair.Kept)->DecRef();
+                if (_pairs.Remove((nint)handle, out var pair))
+                {
+                    ((Texture*)pair.Kept)->DecRef();
+                }
             }
+        }
+        catch (Exception exception)
+        {
+            _log.Error(exception, "Letting go of an icon failed.");
         }
 
         return _destroyHook.Original(handle, free);

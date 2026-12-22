@@ -64,7 +64,11 @@ internal sealed class TranslationEngine : IAsyncDisposable
     private bool _showing;
     private bool _titlesWarned;
     private bool _tooltipsWarned;
-    private volatile bool _typing;
+
+    /// <summary>How long a "someone is typing" from ImGui counts, far longer than a frame.</summary>
+    private const long TypingMs = 500;
+
+    private long _typedAt = -TypingMs;
 
     public TranslationEngine(DalamudServices dalamud, string directory, string pluginVersion)
     {
@@ -143,6 +147,14 @@ internal sealed class TranslationEngine : IAsyncDisposable
             return;
         }
 
+        if (_hooks.Failure is { } failure)
+        {
+            // New rows are no longer translated: all in the original rather than half and half.
+            Stop();
+            SetState(EngineState.WaitingForUpdate, failure);
+            return;
+        }
+
         if (!_adopted)
         {
             // The game may have loaded rows before the hooks existed, even on an automatic start.
@@ -153,12 +165,6 @@ internal sealed class TranslationEngine : IAsyncDisposable
                 _adopted = true;
                 _switchPending = true;
                 _dalamud.Log.Information("Rows loaded before the hooks: {Adopted:N0} adopted; walk found {Report}", _adoptedRows, _hooks.AdoptionReport);
-                if (_hooks.Failure is { } failure)
-                {
-                    // Only the rows loaded before the hooks stay untranslated; the rest is translated.
-                    SetState(EngineState.WaitingForUpdate, failure);
-                }
-
                 // Afterwards, so its work does not add to those frames.
                 var game = _hooks.Game;
                 _warming = game.Start().ContinueWith(_ =>
@@ -184,7 +190,7 @@ internal sealed class TranslationEngine : IAsyncDisposable
         }
 
         // Never switched while typing in a window, the plugin's own included.
-        var keyDown = !_typing && KeyboardState.IsDown(_key);
+        var keyDown = Environment.TickCount64 - _typedAt >= TypingMs && KeyboardState.IsDown(_key);
         var held = Switch.Update(keyDown, KeyboardState.GameFocused());
         if (held == _showing)
         {
@@ -353,7 +359,8 @@ internal sealed class TranslationEngine : IAsyncDisposable
     }
 
     // ImGui is only certain to exist while it draws: a frame before it, its context may not.
-    private void ReadKeyboardOwner() => _typing = ImGui.GetIO().WantTextInput;
+    // With the interface hidden it does not draw, so what it last said expires.
+    private void ReadKeyboardOwner() => _typedAt = ImGui.GetIO().WantTextInput ? Environment.TickCount64 : -TypingMs;
 
     private EngineState State
     {

@@ -197,28 +197,31 @@ internal sealed unsafe class RowStore(IGameHeap heap)
                 return;
             }
 
-            CellCount -= _entries[position].Count;
-            var forgotten = (Cell*)_entries[position].Cells;
-            for (var i = 0; i < _entries[position].Count; i++)
-            {
-                Unlink(forgotten[i].OriginalHash, row);
-                Unlink(forgotten[i].SpanishHash, row);
-                if (_inactive.Contains(_entries[position].Sheet))
-                {
-                    continue;
-                }
-
-                var target = (byte*)_entries[position].Data + forgotten[i].Offset;
-                Retired.Add(
-                    MemoryMarshal.CreateReadOnlySpanFromNullTerminated(target + (forgotten[i].Original & TextOffsetMask)),
-                    MemoryMarshal.CreateReadOnlySpanFromNullTerminated(target + (forgotten[i].Spanish & TextOffsetMask)),
-                    composedIsOriginal: true);
-            }
+            // Out of the list first: whatever happens below, the store never points at a freed row.
+            var entry = _entries[position];
             var last = _entries[--_count];
             if (position != _count)
             {
                 _entries[position] = last;
                 _index[last.Row] = position;
+            }
+
+            CellCount -= entry.Count;
+            var forgotten = (Cell*)entry.Cells;
+            for (var i = 0; i < entry.Count; i++)
+            {
+                Unlink(forgotten[i].OriginalHash, row);
+                Unlink(forgotten[i].SpanishHash, row);
+                if (_inactive.Contains(entry.Sheet))
+                {
+                    continue;
+                }
+
+                var target = (byte*)entry.Data + forgotten[i].Offset;
+                Retired.Add(
+                    MemoryMarshal.CreateReadOnlySpanFromNullTerminated(target + (forgotten[i].Original & TextOffsetMask)),
+                    MemoryMarshal.CreateReadOnlySpanFromNullTerminated(target + (forgotten[i].Spanish & TextOffsetMask)),
+                    composedIsOriginal: true);
             }
         }
     }

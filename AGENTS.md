@@ -138,7 +138,7 @@ dotnet publish src/FFXIVSpanishPatcher.App/FFXIVSpanishPatcher.App.csproj -c Rel
 dotnet publish src/FFXIVSpanishPatcher.App/FFXIVSpanishPatcher.App.csproj -c Release -r linux-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
 ```
 
-El proyecto usa `global.json` con SDK `11.0.100` fijado mediante `rollForward: disable`. No se
+El proyecto usa `global.json` con SDK `11.0.101` fijado mediante `rollForward: disable`. No se
 versionan `packages.lock.json`; CI y releases usan restore normal.
 
 La app publica con trimming activado (`PublishTrimmed=true`, `TrimMode=full`) y rootea `Lumina` /

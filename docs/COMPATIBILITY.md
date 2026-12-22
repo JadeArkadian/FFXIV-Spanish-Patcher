@@ -46,7 +46,7 @@ esperada.
 | Lo que falla | Qué pasa |
 | --- | --- |
 | Carga o liberación de filas, asignador de memoria, escritura de textos o rótulos de ventana | **Esperando actualización**. No se engancha nada y el juego sigue en su idioma |
-| Forma de una fila ya en marcha | Se deja de traducir filas nuevas |
+| Forma de una fila, ya en marcha | **Esperando actualización**. Lo traducido vuelve al idioma del juego |
 | Lista de hojas cargadas o tabla de filas | Lo que se cargó antes que el plugin se traduce cuando el juego lo vuelve a cargar |
 | Composición de textos | Los textos compuestos se ven en castellano, pero algunos no cambian con la tecla |
 | Nombres de personajes, títulos o tooltips | Se ven en castellano, pero no cambian al momento con la tecla |

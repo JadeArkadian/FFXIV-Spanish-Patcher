@@ -79,7 +79,7 @@ internal sealed class SpanishTextures
             }
 
             var tex = TextureCodec.Decompress(File.ReadAllBytes(_cache.FilePath(gamePath)), dictionary);
-            return tex.Length >= HeaderSize ? tex : null;
+            return HasAllPixels(tex) ? tex : null;
         }
         catch (Exception)
         {
@@ -144,6 +144,30 @@ internal sealed class SpanishTextures
         0x3430 or 0x3431 or 0x6230 or 0x6432 => 16, // BC2, BC3, BC5, BC7
         _ => 0,
     };
+
+    /// <summary>True when a .tex holds every pixel its header promises: the game reads that many without looking.</summary>
+    internal static bool HasAllPixels(ReadOnlySpan<byte> tex)
+    {
+        if (tex.Length < HeaderSize)
+        {
+            return false;
+        }
+
+        var format = Format(tex);
+        long width = BinaryPrimitives.ReadUInt16LittleEndian(tex[8..]);
+        long height = BinaryPrimitives.ReadUInt16LittleEndian(tex[10..]);
+        long pixels = 0;
+        for (var mip = 0; mip < Math.Max((int)tex[14], 1); mip++)
+        {
+            pixels += BlockBytes(format) is > 0 and var block
+                ? (width + 3) / 4 * ((height + 3) / 4) * block
+                : width * height * (1 << (int)((format >> 4) & 0xF)) / 8; // Bits per pixel, as a power of two.
+            (width, height) = (Math.Max(width / 2, 1), Math.Max(height / 2, 1));
+        }
+
+        var start = BinaryPrimitives.ReadUInt32LittleEndian(tex[0x1C..]);
+        return start >= HeaderSize && start + pixels <= tex.Length;
+    }
 
     /// <summary>Where the pixels start in a .tex: the first of its surface offsets.</summary>
     public static int DataOffset(ReadOnlySpan<byte> tex) => (int)BinaryPrimitives.ReadUInt32LittleEndian(tex[0x1C..]);
