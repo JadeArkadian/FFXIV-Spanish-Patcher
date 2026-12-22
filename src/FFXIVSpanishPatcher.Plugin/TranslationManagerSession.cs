@@ -59,6 +59,8 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
 
     public string KeyName => Array.Find(Keys, key => key.Key == Configuration.OriginalKey).Name ?? $"0x{Configuration.OriginalKey:X2}";
 
+    public EngineState State => _engine.Snapshot.State;
+
     public TranslationManagerUiSnapshot UiSnapshot()
         => TranslationManagerUiModel.Create(_engine.Snapshot, Configuration.TranslationEnabled, KeyName,
             Configuration.OriginalKeyMode, Diagnostic());
@@ -110,6 +112,8 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
         => Change(
             configuration => (configuration.OriginalKey, configuration.OriginalKeyMode) = (key, mode),
             () => _engine.SetKey(key, mode));
+
+    public void MarkWelcomeSeen() => Change(configuration => configuration.WelcomeSeen = true, () => { });
 
     public void SetShowLanguageIndicator(bool show)
         => Change(configuration => configuration.ShowLanguageIndicator = show, () => { });

@@ -18,4 +18,6 @@ internal sealed record DalamudServices(
     INotificationManager NotificationManager,
     ISigScanner SigScanner,
     IGameInteropProvider Interop,
-    IDtrBar DtrBar);
+    IDtrBar DtrBar,
+    IClientState ClientState,
+    ICondition Condition);

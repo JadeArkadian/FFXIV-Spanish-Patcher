@@ -17,7 +17,7 @@ internal sealed class LanguageIndicator : IDisposable
     {
         _language = language;
         _switch = originalSwitch;
-        _entry = dtr.Get(Strings.IndicatorEntryTitle);
+        _entry = dtr.Get(Strings.ProductName);
         _entry.OnClick = _ => _switch.Click();
     }
 

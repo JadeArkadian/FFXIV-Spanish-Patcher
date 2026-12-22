@@ -54,14 +54,14 @@ La tarjeta superior resume la situación:
 
 | Estado | Significado | Qué hacer |
 | --- | --- | --- |
-| Preparando textos | Generando los textos tras instalar o actualizar; el juego sigue sin traducir | Esperar |
+| Preparando textos | Generando los textos tras instalar o actualizar. El juego sigue sin traducir | Esperar |
 | Traducción activa | El juego está en castellano | Nada |
 | Traducción desactivada | Has apagado la traducción | Marcar **Traducción activa** |
 | Hay otra traducción cargada | Un mod de traducción de Penumbra que no es de este plugin sigue activo | Quitarlo en Penumbra y reiniciar |
 | Reinicia el juego una vez | Se ha quitado el mod antiguo y aún está en memoria | Reiniciar el juego |
 | Esperando actualización | El juego se ha actualizado y el plugin aún no está preparado para esa versión | Nada: sigue sin traducir, sin riesgo, hasta que se actualice el plugin |
 | Desactivada por precaución | El juego se cerró al poco de arrancar la última vez | **Activar de nuevo**, o **Reportar** si se repite |
-| No se pudieron preparar los textos | Falló la preparación; el mensaje dice por qué | **Reintentar** |
+| No se pudieron preparar los textos | Falló la preparación. El mensaje dice por qué | **Reintentar** |
 
 La casilla **Traducción activa** enciende o apaga la traducción al instante, sin reiniciar.
 
@@ -74,7 +74,7 @@ La casilla **Traducción activa** enciende o apaga la traducción al instante, s
 - **Mantener pulsada**: el original se ve mientras la mantienes.
 - **Pulsar para alternar**: cada pulsación cambia de idioma.
 - **Indicador ES/EN en la barra del juego**: muestra el idioma (EN, FR, DE o JA según el juego) en la barra de información del
-  servidor. Al pulsarlo cambia de idioma, como la tecla; si después mantienes la tecla, ves el otro.
+  servidor. Al pulsarlo cambia de idioma, como la tecla. Si después mantienes la tecla, ves el otro.
 
 La tecla no hace nada mientras escribes en el chat o en una ventana, ni con el juego en segundo
 plano.
@@ -142,13 +142,13 @@ el plugin en [`PLUGIN_FAQ.md`](PLUGIN_FAQ.md). Aquí se tratan los problemas pro
 
 ### El juego no se traduce
 
-1. Comprueba que el estado es **Traducción activa**; si es otro, la tabla de [Estado](#estado) dice
+1. Comprueba que el estado es **Traducción activa**. Si es otro, la tabla de [Estado](#estado) dice
    qué hacer.
 2. Comprueba que las categorías que esperas están marcadas.
 3. Comprueba que no estás manteniendo la tecla del original, ni la tienes alternada con el
    indicador.
 
-Algunos textos siguen en el idioma del juego porque todavía no están traducidos; el avance está en el
+Algunos textos siguen en el idioma del juego porque todavía no están traducidos. El avance está en el
 [`README.md`](../README.md).
 
 ### Otros errores

@@ -1,7 +1,7 @@
 # Preguntas frecuentes del plugin
 
 Dudas habituales sobre **FFXIV Spanish Translation Manager**, el plugin de Dalamud. Cómo instalarlo
-y usarlo está en [`PLUGIN.md`](PLUGIN.md); las preguntas propias del patcher de escritorio están en
+y usarlo está en [`PLUGIN.md`](PLUGIN.md). Las preguntas propias del patcher de escritorio están en
 [`PATCHER_FAQ.md`](PATCHER_FAQ.md). Su sección
 [Problemas en el juego](PATCHER_FAQ.md#problemas-en-el-juego) (macros, cierres, errores de
 traducción) vale también para quien usa el plugin.
@@ -13,7 +13,7 @@ traducción) vale también para quien usa el plugin.
 Es una decisión de diseño. Sería posible meter la traducción en un único plugin sin depender de
 nadie, pero sustituir recursos del juego es un terreno delicado, complejo y muy especializado, y
 Penumbra lleva años haciéndolo bien. Por eso el plugin delega esa responsabilidad por completo: él
-genera la traducción y se la entrega a Penumbra como un mod; Penumbra es quien la aplica.
+genera la traducción y se la entrega a Penumbra como un mod, y Penumbra es quien la aplica.
 
 Además tiene ventajas para ti: la traducción aparece en Penumbra como cualquier otro mod, puedes
 desactivarla o borrarla desde allí y sigue funcionando aunque desinstales el plugin.
@@ -48,7 +48,7 @@ cualquier caso, la tecla del original te devuelve al idioma del juego.
 
 ### ¿Modifica los archivos del juego?
 
-No. El plugin lee los datos que necesita de tu instalación y genera un mod aparte; Penumbra lo
+No. El plugin lee los datos que necesita de tu instalación y genera un mod aparte. Penumbra lo
 aplica mientras juegas. Los archivos originales no se tocan, así que no hay nada que reparar ni
 restaurar si decides dejar de usarlo.
 
@@ -95,7 +95,7 @@ juego arranca en inglés aunque el mod esté instalado.
 
 ### ¿Hace más lento el arranque?
 
-Normalmente no. Al cargar, el gestor solo comprueba si ha cambiado algo; si no, no hace ningún
+Normalmente no. Al cargar, el gestor solo comprueba si ha cambiado algo. Si no, no hace ningún
 trabajo. Solo regenera el mod cuando cambia el plugin, sus traducciones o la versión de FFXIV, y
 suele tardar menos de un minuto.
 
@@ -138,7 +138,7 @@ nada. Para recuperar el espacio, pulsa **Vaciar caché de texturas** y regenera 
 ### He encontrado carpetas que empiezan por `.ffxivspanish` o `.FFXIVSpanish` en mi carpeta de mods
 
 Son carpetas de trabajo del plugin: ahí prepara la traducción nueva antes de instalarla, y las borra
-al terminar. Si cerraste el juego mientras generaba, puede quedar alguna; la siguiente generación la
+al terminar. Si cerraste el juego mientras generaba, puede quedar alguna. La siguiente generación la
 limpia sola. No son la traducción instalada: esa vive en la carpeta `FFXIVSpanish`, sin punto
 delante.
 

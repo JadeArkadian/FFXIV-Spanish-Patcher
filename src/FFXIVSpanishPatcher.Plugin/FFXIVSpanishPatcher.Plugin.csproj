@@ -39,5 +39,6 @@
     <EmbeddedResource Include="..\..\data\recommended-game-version.txt" LogicalName="FFXIVSpanishTranslationManager.recommended-game-version.txt" />
     <EmbeddedResource Include="..\..\data\translation-milestones.md" LogicalName="FFXIVSpanishTranslationManager.translation-milestones.md" />
     <EmbeddedResource Include="..\..\docs\assets\logo-git.png" LogicalName="FFXIVSpanishTranslationManager.logo-git.png" />
+    <EmbeddedResource Include="..\..\docs\assets\logo-horizontal.png" LogicalName="FFXIVSpanishTranslationManager.logo-horizontal.png" />
   </ItemGroup>
 </Project>

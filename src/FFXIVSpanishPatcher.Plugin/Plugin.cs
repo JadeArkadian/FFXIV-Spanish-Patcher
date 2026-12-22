@@ -29,6 +29,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
     [PluginService] internal static ISigScanner SigScanner { get; private set; } = null!;
     [PluginService] internal static IGameInteropProvider Interop { get; private set; } = null!;
     [PluginService] internal static IDtrBar DtrBar { get; private set; } = null!;
+    [PluginService] internal static ICondition Condition { get; private set; } = null!;
 
     private readonly TranslationManagerSession _session;
     private readonly TranslationManagerWindow _window;
@@ -45,7 +46,9 @@ public sealed class Plugin : IAsyncDalamudPlugin
             NotificationManager,
             SigScanner,
             Interop,
-            DtrBar);
+            DtrBar,
+            ClientState,
+            Condition);
         _session = new TranslationManagerSession(dalamud, new TranslationManagerNotifications(dalamud));
         _window = new TranslationManagerWindow(dalamud, _session, OpenReport);
 
@@ -54,6 +57,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
             HelpMessage = Strings.CommandHelp,
         });
         PluginInterface.UiBuilder.Draw += _window.Draw;
+        PluginInterface.UiBuilder.Draw += _window.DrawWelcome;
         PluginInterface.UiBuilder.OpenConfigUi += _window.Open;
         PluginInterface.UiBuilder.OpenMainUi += _window.Open;
     }
@@ -82,6 +86,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
     public async ValueTask DisposeAsync()
     {
         PluginInterface.UiBuilder.Draw -= _window.Draw;
+        PluginInterface.UiBuilder.Draw -= _window.DrawWelcome;
         PluginInterface.UiBuilder.OpenConfigUi -= _window.Open;
         PluginInterface.UiBuilder.OpenMainUi -= _window.Open;
         CommandManager.RemoveHandler(OpenCommandName);

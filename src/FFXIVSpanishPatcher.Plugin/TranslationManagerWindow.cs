@@ -21,7 +21,7 @@ namespace FFXIVSpanishPatcher.Plugin;
 /// card wraps exactly what it holds, so the window is as large as it needs and no larger, at any
 /// interface scale.
 /// </remarks>
-internal sealed class TranslationManagerWindow : IDisposable
+internal sealed partial class TranslationManagerWindow : IDisposable
 {
     private static readonly Vector4 Night = new(0.027f, 0.063f, 0.118f, 0.98f);
     private static readonly Vector4 Surface = new(0.055f, 0.114f, 0.190f, 1f);
@@ -42,7 +42,7 @@ internal sealed class TranslationManagerWindow : IDisposable
     private static readonly Vector4 Gold = new(0.941f, 0.741f, 0.345f, 1f);
     private static readonly Vector4 Green = new(0.345f, 0.875f, 0.651f, 1f);
     private static readonly Vector4 Red = new(0.941f, 0.353f, 0.353f, 1f);
-    private const string LogoResource = "FFXIVSpanishTranslationManager.logo-git.png";
+    private const string LogoResource = "FFXIVSpanishTranslationManager.logo-horizontal.png";
     // Popup ids, apart from the text they show, so a translated title never changes them.
     private const string MilestonesPopup = "milestones";
     private const string HistoryPopup = "history";
@@ -50,11 +50,6 @@ internal sealed class TranslationManagerWindow : IDisposable
     private const ImGuiWindowFlags PopupContentFlags = ImGuiWindowFlags.AlwaysUseWindowPadding;
     private const int VisualStyleColorCount = 21;
     private const int VisualStyleVarCount = 9;
-
-    // The logo file is the crystal over a wordmark. At header size the wordmark is unreadable, so
-    // the header shows only the crystal (this square of the 512 px image) and sets the name in text.
-    private static readonly Vector2 CrystalUvMin = new(108f / 512f, 21f / 512f);
-    private static readonly Vector2 CrystalUvMax = new(416f / 512f, 329f / 512f);
 
     // Design width of the content column, before the interface scale.
     private const float ContentWidth = 740f;
@@ -70,6 +65,9 @@ internal sealed class TranslationManagerWindow : IDisposable
     private bool _openLegalRequested;
     private Vector2 _cardStart;
     private float _cardWidth;
+
+    // Of the window being drawn: the welcome is narrower.
+    private float _contentWidth = ContentWidth;
     private Vector4? _cardAccent;
     private bool _cardRaised;
     private readonly Action _openReport;
@@ -96,7 +94,7 @@ internal sealed class TranslationManagerWindow : IDisposable
 
     private static float Scale => ImGuiHelpers.GlobalScale;
 
-    private static float FullWidth => ContentWidth * Scale;
+    private float FullWidth => _contentWidth * Scale;
 
     private static Vector2 CardPadding => new Vector2(18f, 14f) * Scale;
 
@@ -295,7 +293,7 @@ internal sealed class TranslationManagerWindow : IDisposable
             bottomColor);
     }
 
-    private static float CardInnerWidth => FullWidth - (CardPadding.X * 2f);
+    private float CardInnerWidth => FullWidth - (CardPadding.X * 2f);
 
     private void DrawIcon(FontAwesomeIcon icon, Vector4 color)
     {
@@ -431,40 +429,6 @@ internal sealed class TranslationManagerWindow : IDisposable
     };
 
     // ---------------------------------------------------------------- header and footer
-
-    private void DrawHeader()
-    {
-        BeginCard(raised: true);
-        var emblem = 60f * Scale;
-        var logo = TextureProvider.GetFromManifestResource(typeof(Plugin).Assembly, LogoResource);
-        ImGui.Image(logo.GetWrapOrEmpty().Handle, new Vector2(emblem, emblem), CrystalUvMin, CrystalUvMax);
-
-        ImGui.SameLine(0f, 16f * Scale);
-        ImGui.BeginGroup();
-        float titleHeight;
-        using (_titleFont.Push())
-        {
-            titleHeight = ImGui.GetTextLineHeight();
-        }
-
-        // The two text lines are centred on the emblem with a spacer item. Moving the cursor
-        // instead does not survive the SameLine between the two halves of the name: it returns to
-        // the line's original top and leaves the second half higher than the first.
-        var block = titleHeight + ImGui.GetStyle().ItemSpacing.Y + ImGui.GetTextLineHeight();
-        ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, Vector2.Zero);
-        ImGui.Dummy(new Vector2(0f, MathF.Max(0f, (emblem - block) / 2f)));
-        ImGui.PopStyleVar();
-        using (_titleFont.Push())
-        {
-            ImGui.TextColored(Cyan, Strings.HeaderBrand);
-            ImGui.SameLine(0f, 8f * Scale);
-            ImGui.TextUnformatted(Strings.HeaderTitle);
-        }
-
-        ImGui.TextColored(Gold, Strings.HeaderSubtitle);
-        ImGui.EndGroup();
-        EndCard();
-    }
 
     private void DrawFooter()
     {
