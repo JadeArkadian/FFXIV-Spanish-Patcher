@@ -31,11 +31,14 @@ Como alternativa manual. Genera un archivo `.pmp` que importas tú en Penumbra, 
 repositorio a Dalamud. A cambio, hay que repetir el proceso con cada versión nueva. Los dos crean
 el mismo mod.
 
-### Ya tengo la traducción instalada con el patcher. ¿Tengo que quitarla?
+### Ya tengo la traducción instalada como mod de Penumbra. ¿Tengo que quitarla?
 
-No, si la generaste con la v0.5.0 o posterior: el plugin reconoce ese mod y lo adopta, conservando
-su carpeta y tus categorías. Los paquetes de la v0.4 o anteriores sí hay que quitarlos de Penumbra
-antes de instalar la traducción con el plugin.
+No. Desde la v0.7.5 el plugin traduce sin Penumbra y, la primera vez que carga, borra él mismo el
+mod antiguo (el que generaban el plugin o el patcher desde la v0.5.0) conservando tus categorías.
+Solo toca los mods con su marca. Luego pide **reiniciar el juego una vez**.
+
+Los paquetes de la v0.4 o anteriores, o un `.pmp` de otra fuente, no llevan esa marca: el plugin no
+los toca y muestra **Hay otra traducción cargada**. Quítalos tú en Penumbra y reinicia el juego.
 
 ### ¿En qué idioma tengo que tener el juego?
 

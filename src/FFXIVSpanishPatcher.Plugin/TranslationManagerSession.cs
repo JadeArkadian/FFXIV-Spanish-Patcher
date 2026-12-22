@@ -1,5 +1,6 @@
 using FFXIVSpanishPatcher.Pipeline;
 using FFXIVSpanishPatcher.Plugin.Engine;
+using FFXIVSpanishPatcher.Plugin.Migration;
 using FFXIVSpanishPatcher.Plugin.Resources;
 using Markdig.Syntax;
 
@@ -27,6 +28,7 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
     private int _pluginUpdateToastPending;
     private EngineState? _loggedState;
     private IPluginConfigurationStore? _store;
+    private DalamudPenumbraMigrationIpc? _penumbra;
 
     public TranslationManagerSession(DalamudServices dalamud, TranslationManagerNotifications notifications)
     {
@@ -41,6 +43,9 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
     public bool IsConfigurationReadOnly => _store?.IsReadOnly == true;
 
     public MarkdownDocument? Milestones { get; private set; }
+
+    /// <summary>The migration deleted the old Penumbra mod in this session.</summary>
+    public bool MigratedOldMod { get; private set; }
 
     public Version? PluginVersion { get; } = typeof(Plugin).Assembly.GetName().Version;
 
@@ -78,6 +83,7 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
         RecommendedGameVersion = DalamudBuildInputProvider.ReadRecommendedGameVersion(typeof(Plugin).Assembly);
         Milestones = ReadMilestones();
         StartPluginUpdateCheck();
+        StartPenumbraMigration();
         _dalamud.Framework.Update += OnFrameworkUpdate;
         await _engine.LoadAsync(cancellationToken).ConfigureAwait(false);
     }
@@ -123,6 +129,7 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
         }
 
         _pluginUpdateCheckCancellation.Dispose();
+        StopPenumbraMigration();
         _notifications.DismissPluginUpdate();
         _indicator.Dispose();
         await _engine.DisposeAsync().ConfigureAwait(false);
@@ -162,6 +169,87 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
             && PluginVersion is { } installed)
         {
             _notifications.ShowPluginUpdate(installed, newer);
+        }
+    }
+
+    /// <summary>
+    /// Until it is done, moves the user off the old Penumbra mod: at load, when Penumbra initializes
+    /// and when plugins change, since Penumbra may load after this plugin.
+    /// </summary>
+    private void StartPenumbraMigration()
+    {
+        if (Configuration.PenumbraMigrationDone)
+        {
+            return;
+        }
+
+        // Never concludes that Penumbra is not installed: Dalamud loads plugins one by one and it may
+        // not be on the list yet. Without Penumbra, this only waits.
+        _penumbra = new DalamudPenumbraMigrationIpc(_dalamud.PluginInterface);
+        _penumbra.Initialized += QueuePenumbraMigration;
+        _dalamud.PluginInterface.ActivePluginsChanged += OnActivePluginsChanged;
+        QueuePenumbraMigration();
+    }
+
+    private void OnActivePluginsChanged(Dalamud.Plugin.IActivePluginsChangedEventArgs _) => QueuePenumbraMigration();
+
+    private void QueuePenumbraMigration() => _dalamud.Framework.RunOnFrameworkThread(RunPenumbraMigration);
+
+    /// <summary>Framework thread. An IPC failure leaves the migration for the next try; it never stops the engine.</summary>
+    private void RunPenumbraMigration()
+    {
+        if (_penumbra is not { } penumbra || Configuration.PenumbraMigrationDone)
+        {
+            return;
+        }
+
+        PenumbraMigrationResult? result;
+        try
+        {
+            result = new PenumbraMigration(penumbra, TranslationModIdentity.HasValidMarker).Run();
+        }
+        catch (Exception exception)
+        {
+            _dalamud.Log.Warning(exception, "Penumbra migration failed; it is tried again later.");
+            return;
+        }
+
+        if (result is null)
+        {
+            return;
+        }
+
+        if (result.DisabledTextCategories is { } disabled && !Configuration.CategoriesMigrated)
+        {
+            Configuration.DisabledTextCategories.UnionWith(disabled);
+            Configuration.CategoriesMigrated = true;
+            _engine.SetInactiveTextCategories(new HashSet<string>(Configuration.DisabledTextCategories));
+        }
+
+        if (result.Deleted > 0)
+        {
+            MigratedOldMod = true;
+            _engine.NoteMigrationDeletedMods();
+        }
+
+        _dalamud.Log.Information("Penumbra migration: {Deleted} old mods deleted, {Failed} failed.", result.Deleted, result.Failed);
+        if (result.Failed == 0)
+        {
+            Configuration.PenumbraMigrationDone = true;
+            StopPenumbraMigration();
+        }
+
+        _store?.Save(Configuration);
+    }
+
+    private void StopPenumbraMigration()
+    {
+        if (_penumbra is { } penumbra)
+        {
+            _penumbra = null;
+            penumbra.Initialized -= QueuePenumbraMigration;
+            _dalamud.PluginInterface.ActivePluginsChanged -= OnActivePluginsChanged;
+            penumbra.Dispose();
         }
     }
 

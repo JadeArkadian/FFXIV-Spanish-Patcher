@@ -37,12 +37,12 @@ vendorizado propio bajo `vendor/`.
   package -> verify`, detector de ruta/version del juego, categorias, integridad y eventos
   `IProgress<PipelineEvent>`. Tambien el manifiesto, la cache y la descarga de texturas
   (`TextureManifest`, `TextureCache`, `TextureDownloader`).
-- `src/FFXIVSpanishPatcher.Plugin` - plugin Dalamud v0.6.0; reutiliza Pipeline, lee EXH/EXD desde
-  `IDataManager.GameData`, consume de forma degradable la API pública IPC v5 de Penumbra, instala
-  árboles v4 de forma transaccional, regenera cuando cambia el fingerprint y sincroniza en ambos
-  sentidos activación y categorías de Base/Default. `Plugin.cs` es solo el punto de entrada: la
-  orquestación vive en `TranslationManagerSession`, la ventana ImGui en `TranslationManagerWindow`
-  y las notificaciones en `TranslationManagerNotifications`.
+- `src/FFXIVSpanishPatcher.Plugin` - plugin Dalamud; desde v0.7.5 traduce en memoria, sin Penumbra
+  (`Engine/`: enganches de filas, caché `texts.bin`, tecla del original y refresco de pantalla).
+  `Migration/` quita una vez el mod antiguo de Penumbra por IPC v5 y conserva sus categorías.
+  `Plugin.cs` es solo el punto de entrada: la orquestación vive en `TranslationManagerSession`, la
+  ventana ImGui en `TranslationManagerWindow` (la bienvenida, en su `.Welcome.cs`) y las
+  notificaciones en `TranslationManagerNotifications`.
 - `vendor/XivSpanish.Core` - modelos de traduccion, huella de la fuente (`SourceFingerprint`),
   formato del blob (`TranslationBlob`), mapa de dominios, claves de origen.
 - `vendor/XivSpanish.GameData` - Lumina, EXH/EXD, `ExdPatcher`, lectura de filas, parser/tokenizer
@@ -308,23 +308,18 @@ Pendiente:
 - La release del plugin aun no ha corrido en GitHub.
 - Prueba humana instalando desde el repo custom, solo posible tras la primera release con plugin
   (lista en `docs/RELEASE_CHECKLIST.md`).
-- Vigilancia del contrato IPC de Penumbra (la antigua etapa 11), sin empezar: un comprobador
-  .NET, ejecutable en local y en un workflow programado, que compare la version breaking y la
-  feature minima y los nombres y firmas de los endpoints IPC usados contra los canales oficiales
-  stable (estricto) y testing (aviso). Sin dependencia de `Penumbra.Api`, sin ejecutar binarios
-  descargados, y con los tests ordinarios offline.
 
 Reglas que no cambian:
 
 - El plugin reutiliza el motor de arbol Penumbra v4; no duplicar parcheo, SeString ni verificacion.
 - El ZIP no lleva las DLLs que aporta Dalamud (`Dalamud`, `Lumina`, `Lumina.Excel`).
 - Sin dependencia binaria de `Penumbra.Api`: contratos IPC v5 por nombre, degradables.
-- Instalacion transaccional: no llama a `DeleteMod` y conserva/restaura la version previa ante fallos.
+- La v0.7.5 desactiva y borra en la migración los mods con nuestro marcador; nunca toca otros mods.
+  La pieza de migración se quitará unas versiones después.
 - Administra unicamente Base/Default; no toca colecciones individuales.
 - Un cambio solo de texturas nunca regenera con el juego en marcha (`TexturesPending`). Con la
   automatica activada, las texturas nuevas se descargan en segundo plano y la siguiente carga del
   plugin regenera con ellas desde la cache; la carga temprana nunca toca la red.
-- Desinstalar o descargar el plugin nunca borra el mod de Penumbra.
 - Cada etapa requiere tests, smoke humano y nueva aprobacion antes de su commit.
 - `docs/PLUGIN.md` describe el comportamiento visible: actualizarlo cuando cambie.
 - Código del plugin legible sin saber español: nombres, comentarios, logs, excepciones y diagnóstico

@@ -32,9 +32,17 @@ modifica ningún archivo del juego.
 
 ### Si ya usabas el mod de Penumbra
 
-Desactiva o borra el mod **FFXIV en Español** en Penumbra y reinicia el juego una vez. Mientras siga
-activo, el estado indica **Hay otra traducción cargada**: el juego se ve en castellano, pero la tecla
-no puede mostrar el original.
+No tienes que hacer nada. Al cargar, el plugin borra de Penumbra el mod **FFXIV en Español** que
+generaban las versiones anteriores (el plugin o el patcher) y conserva las categorías que tenías
+apagadas. Solo toca los mods que llevan su marca, así que tus otros mods no cambian. Si Penumbra arranca
+después que el plugin, lo hace en cuanto Penumbra esté listo.
+
+Después aparece **Reinicia el juego una vez**: el mod antiguo sigue en memoria hasta entonces, y la
+tecla no muestra el original en todo. Tras reiniciar ya no hace falta Penumbra para la traducción.
+
+Si tienes otro mod de traducción que no es de este plugin (por ejemplo, un `.pmp` de otra fuente),
+el estado indica **Hay otra traducción cargada**: el juego se ve en castellano, pero la tecla no
+puede mostrar el original. Quítalo o desactívalo en Penumbra y reinicia el juego.
 
 ## La ventana
 
