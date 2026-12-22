@@ -10,7 +10,7 @@ namespace FFXIVSpanishPatcher.Plugin.Engine;
 
 /// <summary>
 /// Hooks on a row's life: when the game stores it and when it frees it. Nothing here runs when the
-/// game reads a text. Addresses and their meaning are documented in docs/evolucion-v0.7.5/MECANISMO.md.
+/// game reads a text. Addresses and layouts are in <see cref="GameCode"/>.
 /// </summary>
 internal sealed unsafe partial class GameHooks : IGameHeap, IDisposable
 {

@@ -301,9 +301,7 @@ al arrancar o parar la animación.
 
 `FFXIVSpanishPatcher.Plugin` traduce el juego en memoria. No contiene lógica de parcheo ni de
 SeString: el pipeline genera el árbol EXD como siempre, y el plugin guarda de él solo las celdas que
-cambian. Cómo funciona el juego por dentro está en
-[`evolucion-v0.7.5/MECANISMO.md`](evolucion-v0.7.5/MECANISMO.md) y
-[`TEXTURAS.md`](evolucion-v0.7.5/TEXTURAS.md).
+cambian.
 
 ### Componentes
 

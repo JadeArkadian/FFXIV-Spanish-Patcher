@@ -27,7 +27,6 @@ public sealed record EngineSnapshot(EngineState State, string? Detail, double? P
 /// <summary>
 /// Translates in memory: opens or builds the Spanish texts, hooks the rows and switches the screen
 /// with the key. Best effort: anything that does not look as expected leaves the game in its own language.
-/// Addresses and their meaning are documented in docs/evolucion-v0.7.5/MECANISMO.md.
 /// </summary>
 internal sealed class TranslationEngine : IAsyncDisposable
 {

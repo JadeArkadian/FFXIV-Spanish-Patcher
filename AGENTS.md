@@ -295,8 +295,7 @@ manualmente contra una instalacion real de FFXIV y Penumbra en las plataformas q
 
 ## Plugin Dalamud
 
-Desde la v0.7.5 traduce en memoria, sin Penumbra. Plan, decisiones y mecanismo:
-`docs/evolucion-v0.7.5/`.
+Desde la v0.7.5 traduce en memoria, sin Penumbra. Arquitectura: `docs/DESIGN.md`.
 
 Reglas que no cambian:
 

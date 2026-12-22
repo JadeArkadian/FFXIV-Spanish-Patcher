@@ -7,7 +7,6 @@ namespace FFXIVSpanishPatcher.Plugin.Engine;
 /// Everything the plugin reads from the game's code that FFXIVClientStructs does not give: the
 /// functions it finds by signature and the layouts it reads from their instructions. After a patch,
 /// the installed-game test checks all of it against the new executable without starting the game.
-/// Addresses and their meaning are documented in docs/evolucion-v0.7.5/MECANISMO.md.
 /// </summary>
 internal static class GameCode
 {
