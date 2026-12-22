@@ -119,6 +119,24 @@ public sealed class TranslationManagerUiModelTests
     }
 
     [Fact]
+    public void Texture_categories_without_published_content_are_hidden()
+    {
+        var published = new Dictionary<string, int> { ["rotulos"] = 3, ["otros"] = 1, ["videos"] = 0 };
+
+        Assert.Equal(["rotulos", "otros"], TranslationManagerUiModel.VisibleTextureCategories(published).Select(category => category.Id));
+        Assert.Equal(5, TranslationManagerUiModel.VisibleTextureCategories(new Dictionary<string, int>()).Count);      // nothing known yet
+    }
+
+    [Fact]
+    public void Every_texture_category_has_a_name()
+    {
+        foreach (var category in FFXIVSpanishPatcher.Pipeline.TextureCategoryCatalog.All)
+        {
+            Assert.NotNull(FFXIVSpanishPatcher.Plugin.Resources.Loc.Find($"TextureCategoryName_{category.Id}"));
+        }
+    }
+
+    [Fact]
     public void Every_category_has_a_name_and_a_description()
     {
         foreach (var category in FFXIVSpanishPatcher.Pipeline.TranslationCategoryCatalog.All)

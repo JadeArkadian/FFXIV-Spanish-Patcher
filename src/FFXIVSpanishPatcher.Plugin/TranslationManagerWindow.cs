@@ -47,6 +47,9 @@ internal sealed partial class TranslationManagerWindow : IDisposable
     private const string MilestonesPopup = "milestones";
     private const string HistoryPopup = "history";
     private const string LegalPopup = "legal";
+    private const string PurgePopup = "purge";
+    private const int TexturesTabIndex = 1;
+    private const int OriginalTabIndex = 2;
     private const ImGuiWindowFlags PopupContentFlags = ImGuiWindowFlags.AlwaysUseWindowPadding;
     private const int VisualStyleColorCount = 21;
     private const int VisualStyleVarCount = 9;
@@ -60,6 +63,7 @@ internal sealed partial class TranslationManagerWindow : IDisposable
     private readonly IFontHandle _largeIconFont;
     private readonly List<PluginEvent> _eventHistory = [];
     private bool _windowOpen;
+    private int _settingsTab;
     private bool _openMilestonesRequested;
     private bool _openHistoryRequested;
     private bool _openLegalRequested;
@@ -303,21 +307,11 @@ internal sealed partial class TranslationManagerWindow : IDisposable
         }
     }
 
-    private void DrawCardTitle(FontAwesomeIcon icon, string title, string? aside = null)
+    private void DrawCardTitle(FontAwesomeIcon icon, string title)
     {
-        var left = ImGui.GetCursorPosX();
         DrawIcon(icon, Cyan);
         ImGui.SameLine(0f, 8f * Scale);
         ImGui.TextUnformatted(title);
-        if (aside is not null)
-        {
-            var width = ImGui.CalcTextSize(aside).X;
-            ImGui.SameLine();
-            // Right-aligned when it fits beside the title; otherwise it simply follows it.
-            ImGui.SetCursorPosX(MathF.Max(ImGui.GetCursorPosX(), left + CardInnerWidth - width));
-            ImGui.TextDisabled(aside);
-        }
-
         ImGui.Spacing();
     }
 
@@ -411,6 +405,15 @@ internal sealed partial class TranslationManagerWindow : IDisposable
         return changed;
     }
 
+    private static bool DrawFramedRadio(string label, bool active)
+    {
+        var radius = ImGui.GetFrameHeight() / 2f;
+        var center = ImGui.GetCursorScreenPos() + new Vector2(radius, radius);
+        var clicked = ImGui.RadioButton(label, active);
+        ImGui.GetWindowDrawList().AddCircle(center, radius, ImGui.GetColorU32(Line));
+        return clicked;
+    }
+
     private static Vector4 ToneColor(StatusTone tone) => tone switch
     {
         StatusTone.Error => Red,
@@ -480,9 +483,8 @@ internal sealed partial class TranslationManagerWindow : IDisposable
     {
         var ui = _session.UiSnapshot();
         DrawStatusCard(ui);
-        DrawOriginalCard();
-        DrawCategoriesCard();
-        DrawCompatibilityCard();
+        DrawSettingsCard();
+        DrawCompatibility();
     }
 
     // ---------------------------------------------------------------- status
@@ -534,8 +536,8 @@ internal sealed partial class TranslationManagerWindow : IDisposable
         var hasActions = ui.State is EngineState.DisabledByGuard or EngineState.BuildFailed;
         var actionWidth = 210f * Scale;
         var columnGap = 18f * Scale;
-        var left = ImGui.GetCursorPosX();
-        var rightColumn = hasActions ? left + CardInnerWidth - actionWidth : left + CardInnerWidth + columnGap;
+        var switchWidth = ImGui.GetFrameHeight() + ImGui.GetStyle().ItemInnerSpacing.X + ImGui.CalcTextSize(Strings.TranslationEnabledCheckbox).X;
+        var rightColumn = ImGui.GetCursorPosX() + CardInnerWidth - (hasActions ? actionWidth : switchWidth);
 
         // Left: what is going on, in one headline and one sentence.
         ImGui.BeginGroup();
@@ -558,7 +560,40 @@ internal sealed partial class TranslationManagerWindow : IDisposable
             DrawProgressBar(rightColumn - columnGap - ImGui.GetCursorPosX(), (float)progress);
         }
 
-        ImGui.Spacing();
+        ImGui.PopTextWrapPos();
+        ImGui.EndGroup();
+        ImGui.EndGroup();
+
+        // Right: what can be done about it, and the switch, centred on the message when it is alone.
+        var messageHeight = ImGui.GetItemRectSize().Y;
+        ImGui.SameLine();
+        ImGui.SetCursorPosX(rightColumn);
+        if (!hasActions)
+        {
+            ImGui.SetCursorPosY(ImGui.GetCursorPosY() + MathF.Max(0f, (messageHeight - ImGui.GetFrameHeight()) / 2f));
+        }
+
+        ImGui.BeginGroup();
+        if (ui.State == EngineState.BuildFailed)
+        {
+            if (IconTextButton(FontAwesomeIcon.Redo, Strings.RetryButton, actionWidth, primary: true))
+            {
+                _session.RetryBuild();
+            }
+        }
+        else if (ui.State == EngineState.DisabledByGuard)
+        {
+            if (IconTextButton(FontAwesomeIcon.Play, Strings.EnableAgainButton, actionWidth, primary: true))
+            {
+                _session.EnableAfterGuard();
+            }
+
+            if (IconTextButton(FontAwesomeIcon.Bug, Strings.ReportButton, actionWidth))
+            {
+                _openReport();
+            }
+        }
+
         var enabled = ui.TranslationEnabled;
         ImGui.BeginDisabled(_session.IsConfigurationReadOnly);
         if (DrawFramedCheckbox(Strings.TranslationEnabledCheckbox, ref enabled))
@@ -567,39 +602,7 @@ internal sealed partial class TranslationManagerWindow : IDisposable
         }
 
         ImGui.EndDisabled();
-        ImGui.PopTextWrapPos();
         ImGui.EndGroup();
-        ImGui.EndGroup();
-
-        // Right: what can be done about it.
-        if (hasActions)
-        {
-            ImGui.SameLine();
-            ImGui.SetCursorPosX(rightColumn);
-            ImGui.BeginGroup();
-            if (ui.State == EngineState.BuildFailed)
-            {
-                if (IconTextButton(FontAwesomeIcon.Redo, Strings.RetryButton, actionWidth, primary: true))
-                {
-                    _session.RetryBuild();
-                }
-            }
-            else
-            {
-                if (IconTextButton(FontAwesomeIcon.Play, Strings.EnableAgainButton, actionWidth, primary: true))
-                {
-                    _session.EnableAfterGuard();
-                }
-
-                if (IconTextButton(FontAwesomeIcon.Bug, Strings.ReportButton, actionWidth))
-                {
-                    _openReport();
-                }
-            }
-
-            ImGui.EndGroup();
-        }
-
         EndCard();
     }
 
@@ -626,21 +629,298 @@ internal sealed partial class TranslationManagerWindow : IDisposable
 
     // ---------------------------------------------------------------- settings
 
-    private void DrawOriginalCard()
+    /// <summary>
+    /// Everything that can be set, one tab at a time: the window stays low, and as tall in every
+    /// tab, so switching never moves it.
+    /// </summary>
+    private void DrawSettingsCard()
     {
-        var configuration = _session.Configuration;
+        var (activeMin, activeMax) = DrawTabs();
         BeginCard();
-        DrawCardTitle(FontAwesomeIcon.Eye, Strings.OriginalCardTitle);
+        var configuration = _session.Configuration;
         if (_session.IsConfigurationReadOnly)
         {
-            DrawWrapped(
-                Gold,
-                Loc.Format(Strings.FutureConfiguration, configuration.Version));
+            DrawWrapped(Gold, Loc.Format(Strings.FutureConfiguration, configuration.Version));
         }
 
+        var top = ImGui.GetCursorPosY();
+        switch (_settingsTab)
+        {
+            case TexturesTabIndex: DrawTexturesTab(configuration); break;
+            case OriginalTabIndex: DrawOriginalTab(configuration); break;
+            default: DrawTextsTab(configuration); break;
+        }
+
+        // Three rows and a line, what the tallest tab takes.
+        var spacing = ImGui.GetStyle().ItemSpacing.Y;
+        var missing = (3f * CategoryRowHeight) + (3f * spacing) + ImGui.GetTextLineHeight() - (ImGui.GetCursorPosY() - top);
+        if (missing > 0f)
+        {
+            ImGui.Dummy(new Vector2(1f, missing));
+        }
+
+        EndCard();
+
+        // The active tab opens onto the card: the border between them goes, and its top is lit.
+        var line = MathF.Max(1f, Scale);
+        var drawList = ImGui.GetWindowDrawList();
+        drawList.AddRectFilled(
+            new Vector2(activeMin.X + line, activeMax.Y - line), new Vector2(activeMax.X - line, activeMax.Y + line), ImGui.GetColorU32(PanelTop));
+        drawList.AddRectFilled(
+            new Vector2(activeMin.X + TabRounding, activeMin.Y), new Vector2(activeMax.X - TabRounding, activeMin.Y + (2f * line)), ImGui.GetColorU32(Cyan));
+    }
+
+    private static float TabRounding => 10f * Scale;
+
+    /// <summary>Folder tabs standing on the card drawn next; returns the corners of the active one.</summary>
+    private (Vector2 Min, Vector2 Max) DrawTabs()
+    {
+        ReadOnlySpan<(FontAwesomeIcon Icon, string Label)> tabs =
+        [
+            (FontAwesomeIcon.Language, Strings.TextsTab),
+            (FontAwesomeIcon.Image, Strings.TexturesTab),
+            (FontAwesomeIcon.Eye, Strings.OriginalTab),
+        ];
+        var drawList = ImGui.GetWindowDrawList();
+        var start = ImGui.GetCursorScreenPos();
+        var gap = 4f * Scale;
+        var size = new Vector2(
+            MathF.Floor((CardInnerWidth - (gap * (tabs.Length - 1))) / tabs.Length),
+            ImGui.GetFrameHeight() + (4f * Scale));
+        var active = (start, start);
+        for (var index = 0; index < tabs.Length; index++)
+        {
+            var (icon, label) = tabs[index];
+            var min = start + new Vector2(CardPadding.X + (index * (size.X + gap)), 0f);
+            var max = min + size;
+            ImGui.SetCursorScreenPos(min);
+            if (ImGui.InvisibleButton("##" + label, size))
+            {
+                _settingsTab = index;
+            }
+
+            var hovered = ImGui.IsItemHovered();
+            var selected = index == _settingsTab;
+            if (selected)
+            {
+                active = (min, max);
+            }
+
+            // The others stand a little lower, behind the active one.
+            var top = selected ? min : min + new Vector2(0f, 4f * Scale);
+            drawList.AddRectFilled(top, max, ImGui.GetColorU32(selected ? PanelTop : hovered ? SurfaceRaised : PanelBottom), TabRounding, ImDrawFlags.RoundCornersTop);
+            drawList.AddRect(top, max, ImGui.GetColorU32(Line), TabRounding, ImDrawFlags.RoundCornersTop);
+            DrawTabLabel(icon, label, top, max, selected, hovered);
+            if (index == TexturesTabIndex)
+            {
+                DrawTextureActivityDot();
+            }
+        }
+
+        ImGui.SetCursorScreenPos(new Vector2(start.X, start.Y + size.Y));
+        return active;
+    }
+
+    private void DrawTabLabel(FontAwesomeIcon icon, string label, Vector2 min, Vector2 max, bool selected, bool hovered)
+    {
+        var drawList = ImGui.GetWindowDrawList();
+        var x = ((min.X + max.X) - IconTextContentWidth(icon, label)) / 2f;
+        using (IconFont.Push())
+        {
+            var size = ImGui.CalcTextSize(icon.ToIconString());
+            drawList.AddText(new Vector2(x, (min.Y + max.Y - size.Y) / 2f), ImGui.GetColorU32(selected ? Cyan : Muted), icon.ToIconString());
+            x += size.X + (8f * Scale);
+        }
+
+        drawList.AddText(new Vector2(x, (min.Y + max.Y - ImGui.CalcTextSize(label).Y) / 2f), ImGui.GetColorU32(selected || hovered ? Text : Muted), label);
+    }
+
+    /// <summary>A download or a failure shows on the tab too, so it is seen from the others.</summary>
+    private void DrawTextureActivityDot()
+    {
+        var status = _session.Textures.Status;
+        if (status.Kind is not (TextureStatusKind.Working or TextureStatusKind.Problem))
+        {
+            return;
+        }
+
+        var (min, max) = (ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+        ImGui.GetWindowDrawList().AddCircleFilled(
+            new Vector2(max.X - (14f * Scale), (min.Y + max.Y) / 2f), 4f * Scale,
+            ImGui.GetColorU32(status.Kind == TextureStatusKind.Problem ? Gold : Cyan));
+        if (ImGui.IsItemHovered())
+        {
+            ImGui.SetTooltip(status.Message);
+        }
+    }
+
+    private void DrawTextsTab(PluginConfiguration configuration)
+    {
+        var counts = _session.TextCountsByCategory;
+        var left = ImGui.GetCursorPosX();
+        ImGui.BeginDisabled(_session.IsConfigurationReadOnly);
+        for (var index = 0; index < TranslationCategoryCatalog.All.Count; index++)
+        {
+            var category = TranslationCategoryCatalog.All[index];
+            var enabled = !configuration.DisabledTextCategories.Contains(category.Domain);
+            var amount = counts.TryGetValue(category.Domain, out var count) ? Loc.Format(Strings.CategoryLineCount, count) : null;
+            if (DrawCategory(index, left, category.Domain, Loc.Find($"CategoryName_{category.Domain}") ?? category.DisplayName, amount,
+                Loc.Find($"CategoryDescription_{category.Domain}") ?? category.Description, ref enabled))
+            {
+                _session.SetTextCategory(category.Domain, enabled);
+            }
+        }
+
+        ImGui.EndDisabled();
+        DrawWrapped(Muted, Strings.CategoriesHint);
+    }
+
+    private void DrawTexturesTab(PluginConfiguration configuration)
+    {
+        var published = _session.Textures.PublishedByCategory;
+        var visible = TranslationManagerUiModel.VisibleTextureCategories(published);
+        var left = ImGui.GetCursorPosX();
+        ImGui.BeginDisabled(_session.IsConfigurationReadOnly);
+        for (var index = 0; index < visible.Count; index++)
+        {
+            var category = visible[index];
+            var enabled = !configuration.DisabledTextureCategories.Contains(category.Id);
+            var amount = published.TryGetValue(category.Id, out var count) ? Loc.Format(Strings.TextureCategoryCount, count) : null;
+            if (DrawCategory(index, left, category.Id, Loc.Find($"TextureCategoryName_{category.Id}") ?? category.DisplayName, amount, null, ref enabled))
+            {
+                _session.SetTextureCategory(category.Id, enabled);
+            }
+        }
+
+        ImGui.EndDisabled();
+        DrawTextureCache();
+    }
+
+    private static float CategoryRowHeight => MathF.Max(ImGui.GetFrameHeight(), 2f * ImGui.GetTextLineHeight());
+
+    /// <summary>One checkbox of a three-column grid, with how much it holds under its name; what it includes shows on hover.</summary>
+    private bool DrawCategory(int index, float left, string id, string name, string? amount, string? details, ref bool enabled)
+    {
+        const int columns = 3;
+        if (index % columns > 0)
+        {
+            ImGui.SameLine();
+            ImGui.SetCursorPosX(left + (CardInnerWidth / columns * (index % columns)));
+        }
+
+        ImGui.PushID(id);
+        ImGui.BeginGroup();
+        var start = ImGui.GetCursorScreenPos();
+        var row = CategoryRowHeight;
+        var box = ImGui.GetFrameHeight();
+        var line = ImGui.GetTextLineHeight();
+        ImGui.SetCursorScreenPos(start + new Vector2(0f, (row - box) / 2f));
+        var changed = DrawFramedCheckbox("##box", ref enabled);
+
+        // The two lines are part of the checkbox: a click on them counts.
+        var label = start + new Vector2(box + ImGui.GetStyle().ItemInnerSpacing.X, 0f);
+        ImGui.SetCursorScreenPos(label);
+        var width = MathF.Max(ImGui.CalcTextSize(name).X, amount is null ? 0f : ImGui.CalcTextSize(amount).X);
+        if (ImGui.InvisibleButton("##label", new Vector2(width, row)))
+        {
+            enabled = !enabled;
+            changed = true;
+        }
+
+        var drawList = ImGui.GetWindowDrawList();
+        var top = label + new Vector2(0f, (row - (amount is null ? line : 2f * line)) / 2f);
+        drawList.AddText(top, ImGui.GetColorU32(ImGuiCol.Text), name);
+        if (amount is not null)
+        {
+            drawList.AddText(top + new Vector2(0f, line), ImGui.GetColorU32(ImGuiCol.TextDisabled), amount);
+        }
+
+        ImGui.EndGroup();
+        ImGui.PopID();
+        if (details is not null && ImGui.IsItemHovered())
+        {
+            ImGui.BeginTooltip();
+            ImGui.PushTextWrapPos(360f * Scale);
+            ImGui.TextUnformatted(details);
+            ImGui.PopTextWrapPos();
+            ImGui.EndTooltip();
+        }
+
+        return changed;
+    }
+
+    /// <summary>One row: how the download goes at the left; what the cache takes and its button at the right.</summary>
+    private void DrawTextureCache()
+    {
+        var textures = _session.Textures;
+        var status = textures.Status;
+        var left = ImGui.GetCursorPosX();
+        var row = ImGui.GetCursorPosY();
+        var right = left + CardInnerWidth;
+        if (textures.CacheBytes > 0)
+        {
+            var size = Loc.Format(Strings.TexturesOnDisk, PluginTextureService.Megabytes(textures.CacheBytes));
+            var gap = 12f * Scale;
+            var button = IconTextContentWidth(FontAwesomeIcon.TrashAlt, Strings.TexturesPurgeButton) + (ImGui.GetStyle().FramePadding.X * 2f);
+            right -= button + gap + ImGui.CalcTextSize(size).X;
+            ImGui.SetCursorPosX(right);
+            ImGui.AlignTextToFramePadding();
+            ImGui.TextDisabled(size);
+            ImGui.SameLine(0f, gap);
+            if (IconTextButton(FontAwesomeIcon.TrashAlt, Strings.TexturesPurgeButton))
+            {
+                ImGui.OpenPopup(PurgePopup);
+            }
+
+            right -= gap;
+        }
+
+        var below = ImGui.GetCursorPosY();
+        ImGui.SetCursorPos(new Vector2(left, row));
+        ImGui.AlignTextToFramePadding();
+        ImGui.PushTextWrapPos(right);
+        DrawWrapped(status.Kind == TextureStatusKind.Problem ? Gold : Muted, status.Message);
+        ImGui.PopTextWrapPos();
+        ImGui.SetCursorPosY(MathF.Max(below, ImGui.GetCursorPosY()));
+        if (status.Fraction is { } fraction)
+        {
+            DrawProgressBar(CardInnerWidth, fraction);
+        }
+
+        DrawPurgePopup();
+    }
+
+    private void DrawPurgePopup()
+    {
+        if (!ImGui.BeginPopup(PurgePopup))
+        {
+            return;
+        }
+
+        ImGui.PushTextWrapPos(360f * Scale);
+        ImGui.TextUnformatted(Strings.TexturesPurgeQuestion);
+        ImGui.PopTextWrapPos();
+        ImGui.Spacing();
+        if (ImGui.Button(Strings.TexturesPurgeConfirm))
+        {
+            _session.PurgeTextures();
+            ImGui.CloseCurrentPopup();
+        }
+
+        ImGui.SameLine();
+        if (ImGui.Button(Strings.CancelButton))
+        {
+            ImGui.CloseCurrentPopup();
+        }
+
+        ImGui.EndPopup();
+    }
+
+    private void DrawOriginalTab(PluginConfiguration configuration)
+    {
         ImGui.BeginDisabled(_session.IsConfigurationReadOnly);
         ImGui.SetNextItemWidth(180f * Scale);
-        if (ImGui.BeginCombo("##tecla", _session.KeyName))
+        if (ImGui.BeginCombo("##key", _session.KeyName))
         {
             foreach (var (name, key) in TranslationManagerSession.Keys)
             {
@@ -654,13 +934,13 @@ internal sealed partial class TranslationManagerWindow : IDisposable
         }
 
         ImGui.SameLine(0f, 16f * Scale);
-        if (ImGui.RadioButton(Strings.OriginalHoldMode, configuration.OriginalKeyMode == OriginalKeyMode.Hold))
+        if (DrawFramedRadio(Strings.OriginalHoldMode, configuration.OriginalKeyMode == OriginalKeyMode.Hold))
         {
             _session.SetKey(configuration.OriginalKey, OriginalKeyMode.Hold);
         }
 
         ImGui.SameLine();
-        if (ImGui.RadioButton(Strings.OriginalToggleMode, configuration.OriginalKeyMode == OriginalKeyMode.Toggle))
+        if (DrawFramedRadio(Strings.OriginalToggleMode, configuration.OriginalKeyMode == OriginalKeyMode.Toggle))
         {
             _session.SetKey(configuration.OriginalKey, OriginalKeyMode.Toggle);
         }
@@ -672,93 +952,35 @@ internal sealed partial class TranslationManagerWindow : IDisposable
         }
 
         ImGui.EndDisabled();
-        EndCard();
     }
 
-    private void DrawCategoriesCard()
-    {
-        var configuration = _session.Configuration;
-        var counts = _session.TextCountsByCategory;
-        BeginCard();
-        DrawCardTitle(FontAwesomeIcon.LayerGroup, Strings.CategoriesCardTitle);
-        ImGui.TextColored(Cyan, Strings.CategoriesTextsColumn);
-        ImGui.BeginDisabled(_session.IsConfigurationReadOnly);
-        var left = ImGui.GetCursorPosX();
-        var columnWidth = CardInnerWidth / 2f;
-        for (var index = 0; index < TranslationCategoryCatalog.All.Count; index++)
-        {
-            if (index % 2 == 1)
-            {
-                ImGui.SameLine();
-                ImGui.SetCursorPosX(left + columnWidth);
-            }
-
-            var category = TranslationCategoryCatalog.All[index];
-            var enabled = !configuration.DisabledTextCategories.Contains(category.Domain);
-            ImGui.PushID(category.Domain);
-            if (DrawFramedCheckbox(Loc.Find($"CategoryName_{category.Domain}") ?? category.DisplayName, ref enabled))
-            {
-                _session.SetTextCategory(category.Domain, enabled);
-            }
-
-            if (ImGui.IsItemHovered())
-            {
-                ImGui.BeginTooltip();
-                ImGui.PushTextWrapPos(360f * Scale);
-                ImGui.TextUnformatted(Loc.Find($"CategoryDescription_{category.Domain}") ?? category.Description);
-                ImGui.PopTextWrapPos();
-                ImGui.EndTooltip();
-            }
-
-            ImGui.PopID();
-            if (counts.TryGetValue(category.Domain, out var count))
-            {
-                ImGui.SameLine(0f, 6f * Scale);
-                ImGui.TextDisabled(Loc.Format(Strings.CategoryLineCount, count));
-            }
-        }
-
-        ImGui.EndDisabled();
-        ImGui.Spacing();
-        DrawWrapped(Muted, Strings.CategoriesHint);
-        EndCard();
-    }
-
-    private void DrawCompatibilityCard()
+    /// <summary>One quiet line while all is well; a card only when the versions differ.</summary>
+    private void DrawCompatibility()
     {
         var installed = _session.InstalledGameVersion;
         var recommended = _session.RecommendedGameVersion;
         var unknown = GameVersionText.IsUnknown(installed) || GameVersionText.IsUnknown(recommended);
-        var matches = !unknown && StringComparer.Ordinal.Equals(installed, recommended);
-
-        BeginCard();
-        if (unknown)
-        {
-            DrawIcon(FontAwesomeIcon.InfoCircle, Muted);
-            ImGui.SameLine(0f, 8f * Scale);
-            ImGui.TextDisabled(Strings.VersionUnknown);
-        }
-        else if (matches)
-        {
-            DrawIcon(FontAwesomeIcon.CheckCircle, Green);
-            ImGui.SameLine(0f, 8f * Scale);
-            ImGui.TextColored(Green, Strings.VersionCompatible);
-        }
-        else
-        {
-            DrawIcon(FontAwesomeIcon.ExclamationTriangle, Gold);
-            ImGui.SameLine(0f, 8f * Scale);
-            ImGui.TextColored(Gold, Strings.VersionDiffers);
-        }
-
-        // The numbers are reference material: one quiet line, both versions only when they differ.
         var details = Loc.Format(Strings.VersionDetails, _session.PluginVersion?.ToString() ?? Strings.NoData, installed ?? Strings.NoData);
-        if (!unknown && !matches)
+        if (unknown || StringComparer.Ordinal.Equals(installed, recommended))
         {
-            details += Loc.Format(Strings.VersionRecommended, recommended);
+            var color = unknown ? Muted : Green;
+            ImGui.SetCursorPosX(ImGui.GetCursorPosX() + CardPadding.X);
+            DrawIcon(unknown ? FontAwesomeIcon.InfoCircle : FontAwesomeIcon.CheckCircle, color);
+            ImGui.SameLine(0f, 8f * Scale);
+            ImGui.TextColored(color, unknown ? Strings.VersionUnknown : Strings.VersionCompatible);
+            ImGui.SameLine();
+            ImGui.SetCursorPosX(MathF.Max(
+                ImGui.GetCursorPosX(),
+                ImGui.GetCursorStartPos().X + FullWidth - CardPadding.X - ImGui.CalcTextSize(details).X));
+            ImGui.TextDisabled(details);
+            return;
         }
 
-        DrawWrapped(Muted, details);
+        BeginCard(accent: Gold);
+        DrawIcon(FontAwesomeIcon.ExclamationTriangle, Gold);
+        ImGui.SameLine(0f, 8f * Scale);
+        ImGui.TextColored(Gold, Strings.VersionDiffers);
+        DrawWrapped(Muted, details + Loc.Format(Strings.VersionRecommended, recommended));
         EndCard();
     }
 

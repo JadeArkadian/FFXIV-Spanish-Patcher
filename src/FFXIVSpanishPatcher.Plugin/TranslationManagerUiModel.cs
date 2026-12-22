@@ -1,3 +1,4 @@
+using FFXIVSpanishPatcher.Pipeline;
 using FFXIVSpanishPatcher.Plugin.Engine;
 using FFXIVSpanishPatcher.Plugin.Resources;
 
@@ -16,6 +17,12 @@ public sealed record TranslationManagerUiSnapshot(EngineState State, string Titl
 
 public static class TranslationManagerUiModel
 {
+    /// <summary>The texture categories with something published; all of them until that is known.</summary>
+    public static IReadOnlyList<TextureCategoryDefinition> VisibleTextureCategories(IReadOnlyDictionary<string, int> published)
+        => published.Count == 0
+            ? TextureCategoryCatalog.All
+            : [.. TextureCategoryCatalog.All.Where(category => published.GetValueOrDefault(category.Id) > 0)];
+
     public static TranslationManagerUiSnapshot Create(EngineSnapshot engine, bool enabled, string keyName, OriginalKeyMode mode, string diagnostic)
     {
         var (title, message, tone) = engine.State switch

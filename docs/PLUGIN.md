@@ -56,14 +56,14 @@ La tarjeta superior resume la situación:
 | --- | --- | --- |
 | Preparando textos | Generando los textos tras instalar o actualizar. El juego sigue sin traducir | Esperar |
 | Traducción activa | El juego está en castellano | Nada |
-| Traducción desactivada | Has apagado la traducción | Marcar **Traducción activa** |
+| Traducción desactivada | Has apagado la traducción | Marcar **Traducir el juego** |
 | Hay otra traducción cargada | Un mod de traducción de Penumbra que no es de este plugin sigue activo | Quitarlo en Penumbra y reiniciar |
 | Reinicia el juego una vez | Se ha quitado el mod antiguo y aún está en memoria | Reiniciar el juego |
 | Esperando actualización | El juego se ha actualizado y el plugin aún no está preparado para esa versión | Nada: sigue sin traducir, sin riesgo, hasta que se actualice el plugin |
 | Desactivada por precaución | El juego se cerró dos veces seguidas al poco de arrancar, por la causa que sea | **Activar de nuevo**, o **Reportar** si se repite |
 | No se pudieron preparar los textos | Falló la preparación. El mensaje dice por qué | **Reintentar** |
 
-La casilla **Traducción activa** enciende o apaga la traducción al instante, sin reiniciar.
+La casilla **Traducir el juego** enciende o apaga la traducción al instante, sin reiniciar.
 
 **Desactivada por precaución** solo dura esa sesión: si el juego se cerró por otra causa, pulsa
 **Activar de nuevo**. Si se vuelve a cerrar, avísanos con **Reportar**.
@@ -79,7 +79,7 @@ La casilla **Traducción activa** enciende o apaga la traducción al instante, s
 La tecla no hace nada mientras escribes en el chat o en una ventana, ni con el juego en segundo
 plano.
 
-### Qué se traduce
+### Textos
 
 Nueve casillas deciden qué partes del juego se traducen, cada una con el número de líneas que
 incluye:
@@ -96,6 +96,29 @@ incluye:
 
 Los cambios se aplican al instante, sin reiniciar. Pasa el cursor sobre una categoría para ver qué
 contenido incluye.
+
+### Texturas
+
+Los rótulos que el juego dibuja como imagen también tienen versión en castellano. Vienen apagados y
+se activan por categorías, en la pestaña **Texturas**:
+
+- Rótulos de sistema
+- Lugares y duties
+- Títulos de jefe
+- Vídeos y versos
+- Otros
+
+Al activar una categoría, el gestor descarga en segundo plano solo las texturas de esa categoría y
+muestra el progreso. Puedes seguir jugando mientras tanto. Cada textura se ve en castellano la
+próxima vez que el juego la carga, por ejemplo al volver a abrir la ventana o al cambiar de zona. En
+cada arranque descarga lo que falte o haya cambiado en las categorías activas.
+
+Apagar una categoría devuelve las imágenes originales al momento sin borrar nada. La tecla del
+original también cambia las texturas. **Vaciar** borra todo lo descargado, deja las originales y
+vuelve a descargar las categorías que sigan activas.
+
+Si un parche cambia la imagen original de una textura, esa se queda en su idioma original hasta que
+se publique una nueva.
 
 ### Aviso de versión nueva
 
@@ -131,7 +154,7 @@ siguiente versión del plugin. Los detalles de qué se omite están en
 
 - **Actualizar**: instala la nueva versión desde `/xlplugins`. En el siguiente arranque el plugin
   vuelve a preparar sus textos por sí solo.
-- **Desactivar la traducción sin desinstalar**: desmarca **Traducción activa**.
+- **Desactivar la traducción sin desinstalar**: desmarca **Traducir el juego**.
 - **Desinstalar el plugin**: quítalo desde `/xlplugins`. El juego vuelve a su idioma al momento.
 
 ## Solución de problemas

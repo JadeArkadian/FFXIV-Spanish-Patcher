@@ -57,6 +57,8 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
 
     public IReadOnlyDictionary<string, int> TextCountsByCategory => _engine.TextCountsByCategory;
 
+    public PluginTextureService Textures => _engine.Textures;
+
     public string KeyName => Array.Find(Keys, key => key.Key == Configuration.OriginalKey).Name ?? $"0x{Configuration.OriginalKey:X2}";
 
     public EngineState State => _engine.Snapshot.State;
@@ -108,6 +110,23 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
                 }
             },
             () => _engine.SetInactiveTextCategories(new HashSet<string>(Configuration.DisabledTextCategories)));
+
+    public void SetTextureCategory(string id, bool enabled)
+        => Change(
+            configuration =>
+            {
+                if (enabled)
+                {
+                    configuration.DisabledTextureCategories.Remove(id);
+                }
+                else
+                {
+                    configuration.DisabledTextureCategories.Add(id);
+                }
+            },
+            () => _engine.SetInactiveTextureCategories(new HashSet<string>(Configuration.DisabledTextureCategories)));
+
+    public void PurgeTextures() => _dalamud.Framework.RunOnFrameworkThread(_engine.PurgeTextures);
 
     public void SetKey(int key, OriginalKeyMode mode)
         => Change(

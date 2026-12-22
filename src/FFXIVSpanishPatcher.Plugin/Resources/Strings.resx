@@ -22,7 +22,7 @@
   <data name="StatusBuildFailedTitle" xml:space="preserve"><value>No se pudieron preparar los textos</value></data>
   <data name="StatusBuildFailedMessage" xml:space="preserve"><value>{0}.</value></data>
   <data name="BuildFailedCannotOpen" xml:space="preserve"><value>Los textos generados no se pueden abrir</value></data>
-  <data name="TranslationEnabledCheckbox" xml:space="preserve"><value>Traducción activa</value></data>
+  <data name="TranslationEnabledCheckbox" xml:space="preserve"><value>Traducir el juego</value></data>
   <data name="RetryButton" xml:space="preserve"><value>Reintentar</value></data>
   <data name="EnableAgainButton" xml:space="preserve"><value>Activar de nuevo</value></data>
   <data name="ReportButton" xml:space="preserve"><value>Reportar</value></data>
@@ -32,7 +32,7 @@
   <data name="UpdatePluginButton" xml:space="preserve"><value>Actualizar plugin</value></data>
   <data name="UpdateNotificationTitle" xml:space="preserve"><value>Nueva versión disponible</value></data>
   <data name="UpdateNotificationBody" xml:space="preserve"><value>Hay una versión nueva del gestor de traducción: {0} (tienes la {1}). Haz clic aquí para actualizarla.</value></data>
-  <data name="OriginalCardTitle" xml:space="preserve"><value>Ver el original</value></data>
+  <data name="OriginalTab" xml:space="preserve"><value>Ver el original</value></data>
   <data name="OriginalHoldMode" xml:space="preserve"><value>Mantener pulsada</value></data>
   <data name="OriginalToggleMode" xml:space="preserve"><value>Pulsar para alternar</value></data>
   <data name="LanguageIndicatorCheckbox" xml:space="preserve"><value>Indicador ES/EN en la barra del juego</value></data>
@@ -45,9 +45,10 @@
   <data name="IndicatorSpanish" xml:space="preserve"><value>ES</value></data>
   <data name="IndicatorShowOriginalTooltip" xml:space="preserve"><value>Clic para ver el original</value></data>
   <data name="IndicatorShowSpanishTooltip" xml:space="preserve"><value>Clic para volver al castellano</value></data>
-  <data name="CategoriesCardTitle" xml:space="preserve"><value>Qué se traduce</value></data>
-  <data name="CategoriesTextsColumn" xml:space="preserve"><value>Textos</value></data>
+  <data name="TextsTab" xml:space="preserve"><value>Textos</value></data>
+  <data name="TexturesTab" xml:space="preserve"><value>Texturas</value></data>
   <data name="CategoryLineCount" xml:space="preserve"><value>{0:N0} líneas</value></data>
+  <data name="TextureCategoryCount" xml:space="preserve"><value>{0:N0} imágenes</value></data>
   <data name="CategoriesHint" xml:space="preserve"><value>Se aplica al instante. Pasa el cursor sobre una categoría para ver qué incluye.</value></data>
   <data name="CategoryName_misiones" xml:space="preserve"><value>Misiones</value></data>
   <data name="CategoryName_lugares" xml:space="preserve"><value>Lugares y duties</value></data>
@@ -111,6 +112,11 @@ No se han podido cargar los hitos incluidos.</value></data>
   <data name="TexturesDownloadFailed" xml:space="preserve"><value>La descarga de texturas falló: {0}</value></data>
   <data name="TexturesRepositoryUnreachable" xml:space="preserve"><value>No se pudo consultar el repositorio de texturas.</value></data>
   <data name="TexturesUpToDate" xml:space="preserve"><value>Texturas al día.</value></data>
+  <data name="TexturesOnDisk" xml:space="preserve"><value>Ocupan {0} en disco</value></data>
+  <data name="TexturesPurgeButton" xml:space="preserve"><value>Vaciar</value></data>
+  <data name="TexturesPurgeQuestion" xml:space="preserve"><value>Se borrarán las texturas descargadas y el juego volverá a mostrar las originales. Las categorías que tengas activadas se descargarán de nuevo.</value></data>
+  <data name="TexturesPurgeConfirm" xml:space="preserve"><value>Borrar texturas</value></data>
+  <data name="CancelButton" xml:space="preserve"><value>Cancelar</value></data>
   <data name="WelcomeTitle" xml:space="preserve"><value>¡Te damos la bienvenida!</value></data>
   <data name="WelcomeMessage" xml:space="preserve"><value>Nos alegra que quieras vivir Eorzea en castellano. Del resto se encarga el plugin: misiones, diálogos y menús se traducen solos mientras juegas. Tú solo disfruta de la historia.</value></data>
   <data name="WelcomeBackTitle" xml:space="preserve"><value>¡Qué alegría verte de nuevo!</value></data>
