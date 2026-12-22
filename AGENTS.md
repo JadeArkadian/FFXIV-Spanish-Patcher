@@ -5,34 +5,28 @@ los `.md` de documentación pueden ir en español.
 
 ## Que es esto
 
-**FFXIVSpanish Patcher** es una app de escritorio para generar un mod `.pmp` de Penumbra con la
-traduccion al castellano de Final Fantasy XIV. Desde v0.6.0 el repo incluye tambien un **plugin de
-Dalamud** (FFXIV en Español). Desde v0.7.5 traduce en memoria, sin Penumbra, y es la
-unica forma de distribuir la traduccion.
+**FFXIV en Español** traduce Final Fantasy XIV al castellano con un **plugin de Dalamud**. Desde la
+v0.7.5 lo hace en memoria, sin Penumbra, y es la única forma de distribuir la traducción. El programa
+de escritorio que generaba un `.pmp` (el patcher) se retiró en esa versión: no recrearlo.
 
 Landing page publica del proyecto: <https://ffxivspanish.carrd.co/>. Se usa como `Website` en el
 `meta.json` del `.pmp` generado.
 
-La app:
+El plugin:
 
-1. Detecta o pide la ruta de una instalacion local de FFXIV.
-2. Lee la version instalada del juego desde `ffxivgame.ver`.
-3. Extrae solo las paginas `.exd` necesarias via Lumina; no dumpea el juego entero.
-4. Aplica traducciones embebidas en el ejecutable.
-5. Filtra/omite por defecto filas SeString inseguras y sigue empaquetando el resto.
-6. Genera un `.pmp` instalable en Penumbra.
+1. Lee la versión instalada del juego.
+2. Extrae solo las páginas `.exd` necesarias vía Lumina; no dumpea el juego entero.
+3. Aplica las traducciones embebidas en su DLL y omite las filas SeString inseguras.
+4. Guarda los textos en `texts.bin` y los cambia en memoria mientras se juega.
 
 No modifica DATs ni otros archivos originales del juego. No versionar ni redistribuir bytes de
 Square Enix (`.exd`, `.exh`, `.pmp`, dumps, snapshots reales).
 
-La GUI es **.NET 10 + Avalonia UI (MVVM)**. La app es un shell fino; la logica de extraccion,
-parcheo binario EXD, SeString y empaquetado vive en `src/FFXIVSpanishPatcher.Pipeline` y en codigo
-vendorizado propio bajo `vendor/`.
+El plugin es un shell fino sobre `src/FFXIVSpanishPatcher.Pipeline`, donde viven la extracción, el
+parcheo binario EXD, SeString y el árbol de salida, junto al código propio de `vendor/`.
 
 ## Estructura actual
 
-- `src/FFXIVSpanishPatcher.App` - GUI Avalonia, MVVM, tema oscuro, iconos, update-check de GitHub
-  Releases, version recomendada embebida y recursos `translations.dat`.
 - `src/FFXIVSpanishPatcher.Pipeline` - orquestacion `load -> extract -> SeString gate -> patch ->
   package -> verify`, detector de ruta/version del juego, categorias, integridad y eventos
   `IProgress<PipelineEvent>`. Tambien el manifiesto, la cache y la descarga de texturas
@@ -56,18 +50,16 @@ vendorizado propio bajo `vendor/`.
   `FFXIV-Spanish-Textures`. No se distribuye al usuario.
 - `data/translations.dat` - blob Zstandard versionado con filas empaquetables (huellas + JSONL).
 - `data/recommended-game-version.txt` - version de FFXIV para la que se construyo el blob/release.
-- `data/translation-milestones.md` - historial Markdown embebido que muestra la GUI.
+- `data/translation-milestones.md` - historial Markdown embebido que muestra el plugin.
 - `data/translations/jsonl/` - corpus crudo local, git-ignored; no se versiona.
 - `tests/FFXIVSpanishPatcher.Tests` - tests de pipeline, EXD sintetico, categorias, detector, SeString
   y packaging.
-- `tests/FFXIVSpanishPatcher.App.Tests` - tests headless de GUI/blob/viewmodel.
 - `tests/FFXIVSpanishPatcher.Plugin.Tests` - carga/cancelación, ZIP Dalamud, configuración, estado
   y contratos IPC de Penumbra con fakes.
 - `.github/workflows/ci.yml` - build + test en `main` y PR; ejecuta tambien los scripts de
   empaquetado del plugin y deja su ZIP como artifact.
-- `.github/workflows/release.yml` - tags `vX.Y.Z` publican zips self-contained para `win-x64`,
-  `linux-x64` y `osx-arm64`.
-- `build/macos/Info.plist` - metadatos del bundle `.app`.
+- `.github/workflows/release.yml` - tags `vX.Y.Z`: compila, prueba y publica el ZIP del plugin y
+  actualiza `dalamud/pluginmaster.json`.
 - `dalamud/` - repo custom de Dalamud: `README.md` y el `pluginmaster.json` que escribe la release.
 - `docs/DESIGN.md` - diseno historico/arquitectura, incluida la del plugin.
 - `docs/PLUGIN.md` - guia de usuario y soporte del plugin.
@@ -88,16 +80,15 @@ La procedencia historica vive en `vendor/VENDORED.md`.
 
 ## Decisiones cerradas
 
-1. GUI = **.NET 10 + Avalonia UI**, no WPF.
-2. Distribucion = ejecutables self-contained single-file por RID; no instalador obligatorio.
-3. Traducciones = blob Zstandard embebido en el ejecutable single-file en todas las plataformas.
-   `ExternalTranslations` queda solo como opcion diagnostica/local. Actualizar traducciones implica
+1. Distribución = solo el plugin de Dalamud, desde el repositorio propio. Sin app de escritorio.
+2. Un mismo ZIP para todos los sistemas.
+3. Traducciones = blob Zstandard embebido en la DLL del plugin. Actualizar traducciones implica
    regenerar blob y publicar nueva release.
 4. Datos del juego = extraccion lean desde la instalacion del usuario. No redistribuir archivos de FFXIV.
 5. Corpus empaquetable = `status in {approved, gold}` + `target` no vacio + `sourceKey` util.
 6. SeString = validar compatibilidad. Las filas incompatibles se omiten con warning y el resto se
    empaqueta; no existe opcion para forzarlas.
-7. Categorias avanzadas = hibridas: catalogo/labels/tooltips curados en app, contadores y enablement
+7. Categorias avanzadas = hibridas: catalogo/labels/tooltips curados, contadores y enablement
    derivados del manifest embebido.
 8. Tests de integracion = EXD sintetico generado en codigo. Nunca depender del juego instalado en CI.
 9. Texturas = opcionales, apagadas por defecto y nunca embebidas. Se descargan por raw desde la
@@ -129,21 +120,8 @@ dotnet run --project tools/XivSpanish.BlobBuilder -- sync --build
 dotnet run --project tools/XivSpanish.BlobBuilder -- build
 ```
 
-# Publicar un ejecutable self-contained single-file (Windows y Linux)
-```bash
-dotnet publish src/FFXIVSpanishPatcher.App/FFXIVSpanishPatcher.App.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
-```
-
-```bash
-dotnet publish src/FFXIVSpanishPatcher.App/FFXIVSpanishPatcher.App.csproj -c Release -r linux-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
-```
-
 El proyecto usa `global.json` con SDK `11.0.101` fijado mediante `rollForward: disable`. No se
 versionan `packages.lock.json`; CI y releases usan restore normal.
-
-La app publica con trimming activado (`PublishTrimmed=true`, `TrimMode=full`) y rootea `Lumina` /
-`Lumina.Excel` para conservar metadatos usados por reflexion. No quitar esos roots sin validar un
-publish real.
 
 ## Traducciones embebidas
 
@@ -217,28 +195,6 @@ Resultados esperados:
   paquete usable.
 - Las filas SeString inseguras nunca abortan el build: se omiten y cuentan como omisiones.
 
-## GUI
-
-La GUI debe seguir siendo una herramienta directa, no landing page:
-
-- selector/deteccion de ruta FFXIV;
-- aviso de version recomendada vs instalada;
-- confirmacion y best effort auditable cuando las versiones difieren;
-- categorias con contadores reales;
-- al menos una categoria obligatoria;
-- consola streaming grande, coloreada y multiseleccionable;
-- historial de hitos desde `data/translation-milestones.md`;
-- deteccion silenciosa de Dalamud/Penumbra y correccion opcional del ajuste de carga;
-- invitacion al plugin: un boton destacado que, tras confirmar, añade el repo custom a Dalamud,
-  descarga el ZIP del plugin de las releases del propio repo y lo deja en `installedPlugins`; se
-  oculta si no hay Dalamud, no se puede escribir su config, o el repo o el plugin ya estan;
-- abrir carpeta/salida;
-- comprobacion de nueva version via GitHub Releases;
-- textos orientados a usuario final en castellano.
-
-Evitar meter logica de parcheo en ViewModels: la GUI construye `PatchRequest` y consume eventos del
-pipeline.
-
 ## Tests
 
 Usar xUnit. La suite cubre:
@@ -249,7 +205,7 @@ Usar xUnit. La suite cubre:
 - categorias;
 - detector de rutas/version;
 - carga del blob embebido;
-- smoke/headless de Avalonia.
+- motor, ventana, migración y paquete del plugin.
 
 No commitear fixtures de FFXIV reales. Si un test necesita EXD, construirlo en codigo como
 `SyntheticExd`.
@@ -258,16 +214,11 @@ No commitear fixtures de FFXIV reales. Si un test necesita EXD, construirlo en c
 
 Los tags validos son `vX.Y.Z` con cada numero `0..999`. El workflow:
 
-- publica `win-x64` nativamente desde Windows y `linux-x64` desde Ubuntu;
-- publica `osx-arm64` desde macOS;
-- monta `.app` en macOS, incluye `icon.icns` y firma ad-hoc;
-- adjunta zips a GitHub Release;
 - compila el plugin Dalamud con la misma version, pasa sus tests contra ese build y adjunta
-  `FFXIVSpanishTranslationManager-X.Y.Z.zip` a la misma release;
-- cuando todos los assets estan adjuntos, commitea `dalamud/pluginmaster.json` en `main` apuntando
+  `FFXIVSpanishTranslationManager-X.Y.Z.zip` a la GitHub Release;
+- después commitea `dalamud/pluginmaster.json` en `main` apuntando
   a ese ZIP versionado (repo custom de Dalamud). Ese archivo lo escribe solo la release: no editarlo
-  a mano salvo para revertir una publicacion;
-- inyecta version, `RepositorySlug` y URLs de latest release en assembly metadata.
+  a mano salvo para revertir una publicacion.
 
 ## No hacer
 
@@ -275,10 +226,8 @@ Los tags validos son `vX.Y.Z` con cada numero `0..999`. El workflow:
 - No versionar `.exd`, `.exh`, `.pmp`, dumps ni snapshots reales del juego.
 - No anadir traduccion automatica sin decision humana explicita; el corpus debe estar curado/revisado.
 - No convertir `vendor/` en submodule ni resync masivo.
-- No quitar trimming/Lumina roots/update metadata sin probar publish.
-- No cambiar el modelo de distribucion del corpus: Zstandard embebido por defecto;
-  `ExternalTranslations` es solo una opcion diagnostica/local.
-- No embeber texturas en el ejecutable ni en la DLL, ni versionar `.tex` o `.psd` en este repo.
+- No cambiar el modelo de distribucion del corpus: Zstandard embebido.
+- No embeber texturas en la DLL, ni versionar `.tex` o `.psd` en este repo.
 - No escribir castellano en código, comentarios, logs, excepciones, tests ni scripts de CI: todo en
   inglés, para que el proyecto lo entienda quien no habla español. Quedan en castellano los datos
   (corpus, ids de dominio como `misiones`, muestras de traducción en tests), el texto de usuario en
@@ -290,7 +239,7 @@ Los tags validos son `vX.Y.Z` con cada numero `0..999`. El workflow:
 
 El plan inicial F0-F7 esta completado y el proyecto ya esta en fase de mantenimiento/release.
 Pendiente normal de cada release: regenerar blob cuando cambie upstream, publicar tag y validar
-manualmente contra una instalacion real de FFXIV y Penumbra en las plataformas que toque. Usar
+manualmente contra una instalacion real de FFXIV en Windows y Linux. Usar
 `docs/RELEASE_CHECKLIST.md`.
 
 ## Plugin Dalamud

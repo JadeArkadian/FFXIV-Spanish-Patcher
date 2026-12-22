@@ -25,8 +25,7 @@ del texto original, y solo se traduce si coincide con la del juego.
 | Texto original cambiado o no encontrado (`miss`) | Omitir la fila | Parcial |
 | SeString incompatible | Omitir la fila | Parcial |
 | Variante EXD no soportada | Omitir página y avisar | Parcial |
-| Coincidencia baja con versiones iguales o desconocidas | Abortar por contaminación | Fatal |
-| Coincidencia baja con versiones distintas | Conservar páginas válidas | Parcial |
+| Coincidencia baja | Avisar y conservar las páginas válidas | Parcial |
 | Ninguna traducción aplicada | Abortar | Fatal |
 | Ninguna página legible | Abortar por datos del juego | Fatal |
 | Error de escritura o de integridad | Abortar | Fatal |

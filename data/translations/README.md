@@ -33,11 +33,11 @@ upstream FFXIV-Spanish/data/translations/jsonl
   -> XivSpanish.BlobBuilder sync   (copia local del corpus crudo, git-ignored)
   -> XivSpanish.BlobBuilder build  (filtra approved+gold, cambia source por su huella y comprime Zstandard)
   -> data/translations.dat + data/recommended-game-version.txt
-  -> EmbeddedResource en FFXIVSpanishPatcher.App (F3)
+  -> EmbeddedResource en FFXIVSpanishPatcher.Plugin
   -> publish
 ```
 
 Atajo: `dotnet run --project tools/XivSpanish.BlobBuilder -- sync --build` hace ambos pasos. Actualizar
-la traducción = re-correr esto + re-publicar (la App vuelve a embeber el blob nuevo). CI (F7) no
+la traducción = re-correr esto + re-publicar (el plugin vuelve a embeber el blob nuevo). CI (F7) no
 reconstruye el blob: usa `data/translations.dat` y `data/recommended-game-version.txt` ya versionados.
 Por eso CI/release deben hacer checkout con LFS habilitado.

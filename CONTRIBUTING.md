@@ -10,7 +10,7 @@ By submitting a contribution through a pull request, issue, patch, commit, or an
 
 Unless explicitly stated otherwise, contributions to the application source code, build scripts, project files, and technical documentation are provided under the MIT License used by this repository.
 
-This repository uses Git LFS for `data/translations.dat`, the Zstandard-compressed translation blob embedded by the app. Before building, testing, or publishing from a fresh clone, make sure Git LFS has downloaded the real blob:
+This repository uses Git LFS for `data/translations.dat`, the Zstandard-compressed translation blob embedded by the plugin. Before building, testing, or publishing from a fresh clone, make sure Git LFS has downloaded the real blob:
 
 ```bash
 git lfs pull
@@ -28,14 +28,14 @@ git diff --check
 ```
 
 NuGet resolves transitive dependencies during restore from the package versions declared in the
-project files. A dependency update is not complete until the trimmed published application has
-been tested.
+project files. A dependency update is not complete until the packaged plugin has been tested in the
+game.
 
 ### Translation milestone content
 
 The in-app translation history is authored in `data/translation-milestones.md`. Follow
 `docs/TRANSLATION_MILESTONES.md`; do not add a WebView or unvalidated HTML. Content changes must pass
-the Markdown tests and be visually checked in the real Avalonia dialog.
+the Markdown tests and be visually checked in the plugin window.
 
 ### Pipeline compatibility changes
 

@@ -4,6 +4,7 @@ using System.Text.Json;
 using FFXIVSpanishPatcher.Pipeline;
 using FFXIVSpanishPatcher.Plugin;
 using FFXIVSpanishPatcher.Plugin.Engine;
+using XivSpanish.Translation;
 using Xunit;
 
 namespace FFXIVSpanishPatcher.Plugin.Tests;
@@ -28,6 +29,24 @@ public sealed class PluginPackageTests
             .Load();
 
         Assert.NotEmpty(entries);
+        // A shipped row is packageable, or a guard: a row the corpus lists without approving,
+        // with no target, that stops its column from being filled from another one.
+        Assert.All(entries, entry =>
+        {
+            Assert.False(string.IsNullOrWhiteSpace(entry.SourceKey?.Sheet));
+            Assert.True(entry.SourceKey!.RowId.HasValue);
+            if (PackageableEntry.HasStatus(entry, PackageableEntry.DefaultStatuses))
+            {
+                Assert.False(string.IsNullOrEmpty(entry.Target));
+            }
+            else
+            {
+                Assert.Equal(string.Empty, entry.Target);
+                Assert.False(string.IsNullOrWhiteSpace(entry.SourceKey.Field));
+            }
+        });
+        Assert.Contains(entries, entry => PackageableEntry.IsPackageable(entry, PackageableEntry.DefaultStatuses));
+        Assert.Contains(entries, entry => string.Equals(entry.SourceKey!.Sheet, "Item", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]

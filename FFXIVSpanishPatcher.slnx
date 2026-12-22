@@ -1,6 +1,5 @@
 <Solution>
   <Folder Name="/src/">
-    <Project Path="src/FFXIVSpanishPatcher.App/FFXIVSpanishPatcher.App.csproj" />
     <Project Path="src/FFXIVSpanishPatcher.Pipeline/FFXIVSpanishPatcher.Pipeline.csproj" />
     <Project Path="src/FFXIVSpanishPatcher.Plugin/FFXIVSpanishPatcher.Plugin.csproj" />
   </Folder>
@@ -9,7 +8,6 @@
     <Project Path="tools/XivSpanish.TextureBuilder/XivSpanish.TextureBuilder.csproj" />
   </Folder>
   <Folder Name="/tests/">
-    <Project Path="tests/FFXIVSpanishPatcher.App.Tests/FFXIVSpanishPatcher.App.Tests.csproj" />
     <Project Path="tests/FFXIVSpanishPatcher.Tests/FFXIVSpanishPatcher.Tests.csproj" />
     <Project Path="tests/FFXIVSpanishPatcher.Plugin.Tests/FFXIVSpanishPatcher.Plugin.Tests.csproj" />
   </Folder>

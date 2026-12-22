@@ -64,11 +64,6 @@ Penumbra's public IPC interface only to remove the mod that earlier versions of 
 installed. No Dalamud or Penumbra source code or binaries are included in this repository or in
 the plugin package; both remain subject to their own licenses.
 
-The source code of the discontinued desktop application (FFXIVSpanish Patcher) remains in this
-repository. It uses Avalonia, AvaloniaEdit, CommunityToolkit.Mvvm and Tmds.DBus.Protocol, subject
-to their own licenses, and Noto Serif, copyright The Noto Project Authors, under the SIL Open Font
-License 1.1. A copy of that license is at `src/FFXIVSpanishPatcher.App/Assets/Fonts/OFL.txt`.
-
 ## No Warranty
 
 This project is provided without warranty of any kind.
