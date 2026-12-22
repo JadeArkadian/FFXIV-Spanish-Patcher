@@ -76,7 +76,7 @@ internal sealed class TranslationEngine : IAsyncDisposable
         _dalamud.PluginInterface.UiBuilder.Draw += ReadKeyboardOwner;
     }
 
-    private string CachePath => Path.Combine(_directory, "texts.bin");
+    private string CachePath => Path.Combine(_directory, TextCache.FileName);
 
     public OriginalSwitch Switch { get; } = new();
 

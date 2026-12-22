@@ -348,5 +348,26 @@ public sealed class RowStoreTests : IDisposable
         Assert.Null(both.Rows.Retired.Find("Sword"u8, toOriginal: false));
     }
 
+    [Fact]
+    public void An_inactive_original_on_screen_does_not_take_another_sheets_Spanish()
+    {
+        using var game = new FakeGame();
+        var (texts, page) = BuildTwoSheets();
+        using var _ = texts;
+        var both = new TwoSheets(texts, game, page);
+        both.Rows.SetInactiveSheets(new HashSet<nint> { both.ItemSheet.Id });
+        both.AdoptBoth();
+        var pointer = FakeGame.Pointer(both.Item, 0);
+        var query = new TextQuery();
+        query.Ask("Sword"u8, pointer);
+
+        both.Rows.Show(original: false, query);
+
+        // Both sheets say «Sword»; only the active one turns Spanish.
+        Assert.Equal(("Sword", "Espada"), both.Shown());
+        Assert.Equal("Sword\0"u8.ToArray(), query.Find("Sword"u8, pointer, out var ambiguous));
+        Assert.False(ambiguous);
+    }
+
     public void Dispose() => Directory.Delete(_directory, recursive: true);
 }

@@ -12,6 +12,8 @@ namespace FFXIVSpanishPatcher.Plugin.Engine;
 /// </summary>
 internal static class TextCache
 {
+    public const string FileName = "texts.bin";
+
     public const int FormatVersion = 1;
 
     /// <summary>The plugin version is part of it: a Pipeline change with the same corpus changes the output.</summary>

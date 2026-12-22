@@ -3,7 +3,8 @@ namespace FFXIVSpanishPatcher.Plugin.Engine;
 /// <summary>
 /// The «starting» marker: gains a byte when the engine starts, removed once the game has run for
 /// fifteen seconds or the plugin unloads cleanly. Its length is how many starts in a row ended in a crash.
-/// One may have any cause; after two, a session runs without translating, to break a possible loop.
+/// One may have any cause; after two, a session runs without translating, to break a possible loop,
+/// and the texts are discarded in case a damaged file caused it.
 /// </summary>
 internal sealed class CrashGuard(string directory, Func<long> nowMs)
 {
@@ -23,6 +24,15 @@ internal sealed class CrashGuard(string directory, Func<long> nowMs)
         }
 
         File.Delete(_marker);
+        try
+        {
+            File.Delete(Path.Combine(directory, TextCache.FileName));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Another game client has it open: it is not damaged.
+        }
+
         return true;
     }
 

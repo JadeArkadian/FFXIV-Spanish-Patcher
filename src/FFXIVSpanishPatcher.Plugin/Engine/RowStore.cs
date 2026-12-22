@@ -244,6 +244,13 @@ internal sealed unsafe class RowStore(IGameHeap heap)
                 for (var end = cell + entry.Count; cell < end; cell++)
                 {
                     var target = (byte*)entry.Data + cell->Offset;
+                    if (!original && toOriginal && query is not null && query.MayContain(cell->OriginalHash))
+                    {
+                        // On screen in an inactive category: it stays, whatever an active one says for the same text.
+                        var same = target + (cell->Original & TextOffsetMask);
+                        query.Offer(cell->OriginalHash, same, same, cell->OriginalHash, entry.Preferred, entry.Sheet);
+                    }
+
                     var (from, to) = toOriginal ? (cell->Spanish, cell->Original) : (cell->Original, cell->Spanish);
                     var (fromHash, toHash) = toOriginal ? (cell->SpanishHash, cell->OriginalHash) : (cell->OriginalHash, cell->SpanishHash);
                     if (query is not null && query.MayContain(fromHash))

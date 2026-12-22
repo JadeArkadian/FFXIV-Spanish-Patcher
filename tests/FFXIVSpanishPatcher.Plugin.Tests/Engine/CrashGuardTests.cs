@@ -71,5 +71,19 @@ public sealed class CrashGuardTests : IDisposable
         Assert.False(Guard().PreviousStartsCrashed());
     }
 
+    [Fact]
+    public void Two_crashes_discard_the_texts_and_one_keeps_them()
+    {
+        var texts = Path.Combine(_dir, TextCache.FileName);
+        File.WriteAllText(texts, "possibly damaged");
+        Crash();
+        Assert.False(Guard().PreviousStartsCrashed());
+        Assert.True(File.Exists(texts));
+
+        Crash();
+        Assert.True(Guard().PreviousStartsCrashed());
+        Assert.False(File.Exists(texts));
+    }
+
     public void Dispose() => Directory.Delete(_dir, recursive: true);
 }

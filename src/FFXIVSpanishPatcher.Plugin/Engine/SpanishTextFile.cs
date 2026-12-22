@@ -204,6 +204,9 @@ internal sealed unsafe partial class SpanishTextFile : IDisposable
                 output.Write(MemoryMarshal.AsBytes(CollectionsMarshal.AsSpan(cells)));
                 using var texts = File.OpenRead(textsPath);
                 texts.CopyTo(output);
+
+                // On disk before the rename: after a power cut the file would have its full length and zeros inside.
+                output.Flush(flushToDisk: true);
             }
 
             File.Move(temporary, outputPath, overwrite: true);
