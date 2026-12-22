@@ -19,7 +19,14 @@ manifest="src/FFXIVSpanishPatcher.Plugin/bin/Release/FFXIVSpanishTranslationMana
 # must keep installing the version it describes.
 url="https://github.com/$repository/releases/download/$tag/FFXIVSpanishTranslationManager-$version.zip"
 
-jq --arg url "$url" --argjson updated "$(date +%s)" '[. + {
+# CI packages version 0.0.0, which has no changelog.
+changelog=""
+if [[ "$version" != "0.0.0" ]]; then
+  changelog="$(./.github/scripts/release/changelog-summary.sh "$tag")"
+fi
+
+jq --arg url "$url" --arg changelog "$changelog" --argjson updated "$(date +%s)" '[. + {
+  Changelog: $changelog,
   DownloadLinkInstall: $url,
   DownloadLinkUpdate: $url,
   DownloadLinkTesting: $url,

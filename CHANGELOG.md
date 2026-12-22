@@ -4,6 +4,12 @@ Resumen de todos los cambios relevantes del proyecto.
 
 ## v0.7.5
 
+- El plugin ya no necesita Penumbra. Quita el mod antiguo y conserva tus categorías. Reinicia el juego una vez.
+- Mantén Ctrl derecho para ver el texto original. La tecla se puede cambiar.
+- Las categorías se aplican al instante, sin reiniciar.
+- Las texturas se eligen por categorías y se descargan solas.
+- Más de 7.500 correcciones en Dawntrail y Endwalker.
+
 ### Texturas traducidas
 
 - **Ya están todos los rótulos que se traducen: 2.353/2.353 (100 %)**, frente a 2.094 en la v0.7.4:
