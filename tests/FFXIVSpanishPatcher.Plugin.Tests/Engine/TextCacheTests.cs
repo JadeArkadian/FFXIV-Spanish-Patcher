@@ -1,3 +1,4 @@
+using Lumina.Data;
 using FFXIVSpanishPatcher.Pipeline;
 using FFXIVSpanishPatcher.Plugin.Engine;
 using FFXIVSpanishPatcher.Tests;
@@ -116,13 +117,18 @@ public sealed class TextCacheTests : IDisposable
         Assert.Equal(texts.CellCount, texts.CountByDomain().Values.Sum());
         Assert.Subset(TranslationCategoryCatalog.All.Select(category => category.Domain).ToHashSet(), texts.CountByDomain().Keys.ToHashSet());
 
-        // A label in many sheets still finds the English of its window text, read from the data files.
-        var game = new GameTexts(texts, GameLocator.Open(gamePath));
+        // A label in many sheets still finds the original of its window text, read from the data files.
+        var game = new GameTexts(texts, GameLocator.Open(gamePath), Language.English);
         await game.Start();
-        Assert.Equal("Cancel\0"u8, game.English("Cancelar"u8)!);
-        Assert.Equal("Limsa Lominsa Lower Decks\0"u8, game.English("Muelles inferiores de Limsa Lominsa"u8)!);
-        Assert.Equal("Limsa Lominsa Lower Decks\0"u8, game.EnglishStartingWith("Muelles inferiores de Li"u8)!);
-        Assert.Equal("Limsa Lominsa Lower...\0"u8, Naming.Shorten(game.EnglishStartingWith("Muelles inferiores de Li"u8)!, 20));
+        Assert.Equal("Cancel\0"u8, game.Original("Cancelar"u8)!);
+        Assert.Equal("Limsa Lominsa Lower Decks\0"u8, game.Original("Muelles inferiores de Limsa Lominsa"u8)!);
+        Assert.Equal("Limsa Lominsa Lower Decks\0"u8, game.OriginalStartingWith("Muelles inferiores de Li"u8)!);
+        Assert.Equal("Limsa Lominsa Lower...\0"u8, Naming.Shorten(game.OriginalStartingWith("Muelles inferiores de Li"u8)!, 20));
+
+        // With the game in French, the original is French: the same cache serves every client language.
+        var french = new GameTexts(texts, GameLocator.Open(gamePath), Language.French);
+        await french.Start();
+        Assert.Equal("Annuler\0"u8, french.Original("Cancelar"u8)!);
     }
 
     public void Dispose() => Directory.Delete(_dir, recursive: true);

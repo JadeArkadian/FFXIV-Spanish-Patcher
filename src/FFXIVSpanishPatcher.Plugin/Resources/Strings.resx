@@ -5,18 +5,18 @@
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <data name="StatusPreparingTitle" xml:space="preserve"><value>Preparando textos</value></data>
-  <data name="StatusPreparingMessage" xml:space="preserve"><value>El juego sigue en inglés hasta que termine. Solo pasa al instalar o actualizar.</value></data>
+  <data name="StatusPreparingMessage" xml:space="preserve"><value>El juego sigue sin traducir hasta que termine. Solo pasa al instalar o actualizar.</value></data>
   <data name="StatusActiveTitle" xml:space="preserve"><value>Traducción activa</value></data>
   <data name="StatusActiveHoldMessage" xml:space="preserve"><value>Mantén {0} para ver el original.</value></data>
   <data name="StatusActiveToggleMessage" xml:space="preserve"><value>Pulsa {0} para alternar con el original.</value></data>
   <data name="StatusDisabledTitle" xml:space="preserve"><value>Traducción desactivada</value></data>
-  <data name="StatusDisabledMessage" xml:space="preserve"><value>El juego está en inglés.</value></data>
+  <data name="StatusDisabledMessage" xml:space="preserve"><value>El juego se muestra en su idioma original.</value></data>
   <data name="StatusRestartAfterMigrationTitle" xml:space="preserve"><value>Reinicia el juego una vez</value></data>
   <data name="StatusRestartAfterMigrationMessage" xml:space="preserve"><value>Hemos quitado el mod antiguo. Reinicia el juego una vez para que la tecla funcione en todo.</value></data>
   <data name="StatusOtherTranslationTitle" xml:space="preserve"><value>Hay otra traducción cargada</value></data>
   <data name="StatusOtherTranslationMessage" xml:space="preserve"><value>Hay un mod de traducción en Penumbra que no es de este plugin. La traducción funciona, pero la tecla no mostrará el original hasta que lo quites.</value></data>
   <data name="StatusWaitingForUpdateTitle" xml:space="preserve"><value>Esperando actualización</value></data>
-  <data name="StatusWaitingForUpdateMessage" xml:space="preserve"><value>El juego se ha actualizado. Sigue en inglés, sin riesgo; el plugin se actualizará solo.</value></data>
+  <data name="StatusWaitingForUpdateMessage" xml:space="preserve"><value>El juego se ha actualizado. Sigue sin traducir, sin riesgo; el plugin se actualizará solo.</value></data>
   <data name="StatusGuardTitle" xml:space="preserve"><value>Desactivada por precaución</value></data>
   <data name="StatusGuardMessage" xml:space="preserve"><value>El juego se cerró al poco de arrancar la última vez. Por si fue el plugin, hoy no traduce.</value></data>
   <data name="StatusBuildFailedTitle" xml:space="preserve"><value>No se pudieron preparar los textos</value></data>
@@ -46,7 +46,6 @@
   <data name="KeyF12" xml:space="preserve"><value>F12</value></data>
   <data name="IndicatorEntryTitle" xml:space="preserve"><value>FFXIV en Español</value></data>
   <data name="IndicatorSpanish" xml:space="preserve"><value>ES</value></data>
-  <data name="IndicatorOriginal" xml:space="preserve"><value>EN</value></data>
   <data name="IndicatorShowOriginalTooltip" xml:space="preserve"><value>Clic para ver el original</value></data>
   <data name="IndicatorShowSpanishTooltip" xml:space="preserve"><value>Clic para volver al castellano</value></data>
   <data name="CategoriesCardTitle" xml:space="preserve"><value>Qué se traduce</value></data>

@@ -90,9 +90,9 @@ internal sealed unsafe partial class GameHooks : IGameHeap, IDisposable
 
     /// <summary>The other language of a composed text, or of a cell whose row the game already freed.</summary>
     public byte[]? Paired(ReadOnlySpan<byte> text, bool toOriginal)
-        => Composed.Find(text, toOriginal) ?? Rows.Retired.Find(text, toOriginal) ?? (toOriginal ? Game.English(text) : null);
+        => Composed.Find(text, toOriginal) ?? Rows.Retired.Find(text, toOriginal) ?? (toOriginal ? Game.Original(text) : null);
 
-    /// <summary>Every translated cell with its English from the game's data files, for rows the game is not holding.</summary>
+    /// <summary>Every translated cell with its original from the game's data files, for rows the game is not holding.</summary>
     public GameTexts Game { get; }
 
     /// <summary>The text each node was given, and by which game function.</summary>
@@ -194,6 +194,9 @@ internal sealed unsafe partial class GameHooks : IGameHeap, IDisposable
         Interlocked.Add(ref _storeTicks, Stopwatch.GetTimestamp() - started);
     }
 
+    // Why the last Adopt left its row as it was, for the report of the rows loaded before the hooks.
+    private string _skipped = "";
+
     private bool Adopt(uint* descriptor, nint row, bool releaseOld)
     {
         var sheet = ((ExcelRow*)row)->Sheet;
@@ -201,22 +204,27 @@ internal sealed unsafe partial class GameHooks : IGameHeap, IDisposable
         var data = (nint)((ExcelRow*)row)->Data;
         if ((data & 1) != 0 || data == 0 || sheet == null)
         {
+            _skipped = "no data";
             return false;
         }
 
         if (((ExcelRowDescriptor*)descriptor)->SubRowCount != 0)
         {
+            _skipped = "subrows";
             return false;
         }
 
         // Parse_v3 handles every version above 2.
         if (sheet->Version < 3)
         {
+            _skipped = "old version";
             return false;
         }
 
-        if ((int)sheet->Language is not (0 or 2))
+        // Language 0 is a sheet with no language; any other must be the game's, which the cache replaces.
+        if ((int)sheet->Language != 0 && (int)sheet->Language != (int)Game.Language)
         {
+            _skipped = $"language {(int)sheet->Language}";
             return false;
         }
 
@@ -244,11 +252,18 @@ internal sealed unsafe partial class GameHooks : IGameHeap, IDisposable
 
         if (known.Texts is not { } translated)
         {
+            _skipped = "sheet not in cache";
             return false;
         }
 
-        return translated.TryGet(*descriptor, out var cells)
-            && Rows.Adopt(row, (int)sheet->DataOffset, known.Columns, translated, cells, releaseOld, known.Preferred);
+        if (!translated.TryGet(*descriptor, out var cells))
+        {
+            _skipped = "row not in cache";
+            return false;
+        }
+
+        _skipped = "cells already Spanish or no room";
+        return Rows.Adopt(row, (int)sheet->DataOffset, known.Columns, translated, cells, releaseOld, known.Preferred);
     }
 
     private void Clear(nint row)

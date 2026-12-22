@@ -18,6 +18,14 @@ internal sealed unsafe partial class GameHooks
     // Where the adoption of the rows loaded before the hooks goes on in the next frame: the sheet,
     // and inside a large one its resolver, the next row and what the rows before it showed.
     private int _adoptCursor;
+
+    // What the walk found, for one line in the log once it is done: it adopted nothing without any error.
+    private readonly SortedDictionary<string, int> _walkFound = new(StringComparer.Ordinal);
+
+    /// <summary>What the walk of the rows loaded before the hooks found, by kind.</summary>
+    public string AdoptionReport => string.Join(", ", _walkFound.Select(found => $"{found.Key}: {found.Value:N0}"));
+
+    private void Found(string what) => _walkFound[what] = _walkFound.GetValueOrDefault(what) + 1;
     private int _adoptedThisPass;
     private byte* _adoptResolver;
     private int _adoptRow;
@@ -35,11 +43,13 @@ internal sealed unsafe partial class GameHooks
         var framework = Framework.Instance();
         if (framework == null || framework->ExdModule == null || framework->ExdModule->ExcelModule == null)
         {
+            Found("no excel module");
             return (0, true);
         }
 
         if (Failure is not null || _sheetList is not { } layout)
         {
+            Found(Failure is not null ? "stopped by a failure" : "sheet list layout not found");
             return (0, true);
         }
 
@@ -76,6 +86,11 @@ internal sealed unsafe partial class GameHooks
                 if (ordinal < _adoptCursor)
                 {
                     continue;
+                }
+
+                if (_adoptResolver == null)
+                {
+                    Found("sheets");
                 }
 
                 var found = AdoptSheet(resolver, started, budgetMs);
@@ -120,6 +135,7 @@ internal sealed unsafe partial class GameHooks
         _adoptResolver = null;
         if (resolver == null)
         {
+            Found("sheets without resolver");
             return 0;
         }
 
@@ -150,6 +166,11 @@ internal sealed unsafe partial class GameHooks
         var store = (*(nint**)resolver)[3];
         if (store == _storeTable && _table is { } table)
         {
+            if (!resumed)
+            {
+                Found("table resolvers");
+            }
+
             var blocks = *(uint*)(resolver + table.Blocks);
             var pages = *(byte**)(resolver + table.Pages);
             if (blocks > 4096 || (blocks > 0 && !SafeMemory.Readable((nint)pages, (int)blocks * table.PageSize)))
@@ -194,6 +215,11 @@ internal sealed unsafe partial class GameHooks
         }
         else if (store == _storeRing)
         {
+            if (!resumed)
+            {
+                Found("ring resolvers");
+            }
+
             var ring = (RingBufferExcelPageRowResolver*)resolver;
             var node = ring->First.Next;
             var count = ring->RowsAllocated;
@@ -232,6 +258,7 @@ internal sealed unsafe partial class GameHooks
         }
         else
         {
+            Found(store == _storeTable ? "table resolvers without table layout" : "resolvers of another kind");
             return -1;
         }
 
@@ -275,8 +302,21 @@ internal sealed unsafe partial class GameHooks
             return null;
         }
 
+        Found("rows");
+        if (Rows.Contains(row))
+        {
+            Found("rows already translated");
+            return 0;
+        }
+
         // shortcut: the old block of an already visible row is leaked, reload the game to get it back.
-        return !Rows.Contains(row) && Adopt(descriptor, row, releaseOld: false) ? 1 : 0;
+        if (Adopt(descriptor, row, releaseOld: false))
+        {
+            return 1;
+        }
+
+        Found($"rows skipped, {_skipped}");
+        return 0;
     }
 
     /// <summary>

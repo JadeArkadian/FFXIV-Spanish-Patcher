@@ -12,7 +12,7 @@ modifica ningún archivo del juego.
   juego pasa al castellano en cuanto termina.
 - Las traducciones van dentro del plugin: no se descargan mientras juegas. La única conexión que
   hace es una consulta al arrancar para saber si hay una versión nueva.
-- Mantén una tecla (Ctrl derecho, por defecto) para ver el texto original en inglés.
+- Mantén una tecla (Ctrl derecho, por defecto) para ver el texto original en el idioma del juego.
 
 ## Requisitos
 
@@ -28,7 +28,7 @@ modifica ningún archivo del juego.
    ```
 
 3. Escribe `/xlplugins`, busca **FFXIV Spanish Translation Manager** y pulsa **Install**.
-4. Espera a que termine **Preparando textos**. Puedes seguir jugando mientras tanto, en inglés.
+4. Espera a que termine **Preparando textos**. Puedes seguir jugando mientras tanto, sin traducir.
 
 ### Si ya usabas el mod de Penumbra
 
@@ -46,12 +46,12 @@ La tarjeta superior resume la situación:
 
 | Estado | Significado | Qué hacer |
 | --- | --- | --- |
-| Preparando textos | Generando los textos tras instalar o actualizar; el juego sigue en inglés | Esperar |
+| Preparando textos | Generando los textos tras instalar o actualizar; el juego sigue sin traducir | Esperar |
 | Traducción activa | El juego está en castellano | Nada |
 | Traducción desactivada | Has apagado la traducción | Marcar **Traducción activa** |
 | Hay otra traducción cargada | Un mod de traducción de Penumbra que no es de este plugin sigue activo | Quitarlo en Penumbra y reiniciar |
 | Reinicia el juego una vez | Se ha quitado el mod antiguo y aún está en memoria | Reiniciar el juego |
-| Esperando actualización | El juego se ha actualizado y el plugin aún no está preparado para esa versión | Nada: sigue en inglés, sin riesgo, hasta que se actualice el plugin |
+| Esperando actualización | El juego se ha actualizado y el plugin aún no está preparado para esa versión | Nada: sigue sin traducir, sin riesgo, hasta que se actualice el plugin |
 | Desactivada por precaución | El juego se cerró al poco de arrancar la última vez | **Activar de nuevo**, o **Reportar** si se repite |
 | No se pudieron preparar los textos | Falló la preparación; el mensaje dice por qué | **Reintentar** |
 
@@ -65,7 +65,7 @@ La casilla **Traducción activa** enciende o apaga la traducción al instante, s
 - La tecla: **Ctrl derecho**, **Bloq Despl**, **Pausa** o **F12**.
 - **Mantener pulsada**: el original se ve mientras la mantienes.
 - **Pulsar para alternar**: cada pulsación cambia de idioma.
-- **Indicador ES/EN en la barra del juego**: muestra el idioma en la barra de información del
+- **Indicador ES/EN en la barra del juego**: muestra el idioma (EN, FR, DE o JA según el juego) en la barra de información del
   servidor. Al pulsarlo cambia de idioma, como la tecla; si después mantienes la tecla, ves el otro.
 
 La tecla no hace nada mientras escribes en el chat o en una ventana, ni con el juego en segundo
@@ -107,7 +107,7 @@ versión del plugin, la del juego instalado y la recomendada.
 
 Si no coinciden —lo habitual justo después de un parche del juego— el plugin prepara los textos en
 modo *best effort*, omitiendo lo que ya no encaje. Si además no reconoce el código del juego,
-muestra **Esperando actualización** y deja el juego en inglés. La cobertura completa vuelve con la
+muestra **Esperando actualización** y deja el juego sin traducir. La cobertura completa vuelve con la
 siguiente versión del plugin. Los detalles de qué se omite están en
 [`COMPATIBILITY.md`](COMPATIBILITY.md).
 
@@ -124,7 +124,7 @@ siguiente versión del plugin. Los detalles de qué se omite están en
 - **Actualizar**: instala la nueva versión desde `/xlplugins`. En el siguiente arranque el plugin
   vuelve a preparar sus textos por sí solo.
 - **Desactivar la traducción sin desinstalar**: desmarca **Traducción activa**.
-- **Desinstalar el plugin**: quítalo desde `/xlplugins`. El juego vuelve al inglés al momento.
+- **Desinstalar el plugin**: quítalo desde `/xlplugins`. El juego vuelve a su idioma al momento.
 
 ## Solución de problemas
 
@@ -132,7 +132,7 @@ Los problemas comunes al plugin y al patcher (macros, cierres del juego, errores
 están en [`PATCHER_FAQ.md`](PATCHER_FAQ.md#problemas-en-el-juego), y las preguntas generales sobre
 el plugin en [`PLUGIN_FAQ.md`](PLUGIN_FAQ.md). Aquí se tratan los problemas propios del plugin.
 
-### El juego sigue en inglés
+### El juego no se traduce
 
 1. Comprueba que el estado es **Traducción activa**; si es otro, la tabla de [Estado](#estado) dice
    qué hacer.
@@ -140,7 +140,7 @@ el plugin en [`PLUGIN_FAQ.md`](PLUGIN_FAQ.md). Aquí se tratan los problemas pro
 3. Comprueba que no estás manteniendo la tecla del original, ni la tienes alternada con el
    indicador.
 
-Algunos textos siguen en inglés porque todavía no están traducidos; el avance está en el
+Algunos textos siguen en el idioma del juego porque todavía no están traducidos; el avance está en el
 [`README.md`](../README.md).
 
 ### Otros errores

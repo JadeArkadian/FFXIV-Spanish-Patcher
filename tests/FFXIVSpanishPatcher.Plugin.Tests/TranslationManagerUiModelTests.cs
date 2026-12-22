@@ -17,7 +17,7 @@ public sealed class TranslationManagerUiModelTests
         var ui = Ui(EngineState.Preparing, progress: 0.4);
 
         Assert.Equal("Preparando textos", ui.Title);
-        Assert.Equal("El juego sigue en inglés hasta que termine. Solo pasa al instalar o actualizar.", ui.Message);
+        Assert.Equal("El juego sigue sin traducir hasta que termine. Solo pasa al instalar o actualizar.", ui.Message);
         Assert.Equal(StatusTone.Neutral, ui.Tone);
         Assert.Equal(0.4, ui.Progress);
     }
@@ -45,7 +45,7 @@ public sealed class TranslationManagerUiModelTests
         var ui = Ui(EngineState.DisabledByUser, enabled: false);
 
         Assert.Equal("Traducción desactivada", ui.Title);
-        Assert.Equal("El juego está en inglés.", ui.Message);
+        Assert.Equal("El juego se muestra en su idioma original.", ui.Message);
         Assert.Equal(StatusTone.Neutral, ui.Tone);
         Assert.False(ui.TranslationEnabled);
     }
@@ -76,7 +76,7 @@ public sealed class TranslationManagerUiModelTests
         var ui = Ui(EngineState.WaitingForUpdate, detail: "No single match for SetText.");
 
         Assert.Equal("Esperando actualización", ui.Title);
-        Assert.Equal("El juego se ha actualizado. Sigue en inglés, sin riesgo; el plugin se actualizará solo.", ui.Message);
+        Assert.Equal("El juego se ha actualizado. Sigue sin traducir, sin riesgo; el plugin se actualizará solo.", ui.Message);
         Assert.Equal(StatusTone.Warning, ui.Tone);
         Assert.Equal(EngineState.WaitingForUpdate, ui.State);
     }

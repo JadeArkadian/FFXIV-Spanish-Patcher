@@ -33,7 +33,9 @@ internal sealed unsafe class ScreenRefresher(GameHooks hooks)
 
         public byte[]? Shaped(byte[] text) => hooks.Composed.FindByShape(text, toOriginal);
 
-        public byte[]? StartingWith(byte[] prefix) => hooks.Game.EnglishStartingWith(prefix);
+        public byte[]? StartingWith(byte[] prefix) => hooks.Game.OriginalStartingWith(prefix);
+
+        public byte[]? FindInCapitals(byte[] text) => query.FindInCapitals(text);
     }
 
     // What each changed node said before, to put back exactly that on release.
@@ -358,17 +360,22 @@ internal sealed unsafe class ScreenRefresher(GameHooks hooks)
     private static ReadOnlySpan<byte> Bytes(byte* text)
         => text == null ? default : MemoryMarshal.CreateReadOnlySpanFromNullTerminated(text);
 
-    private static bool HasLetters(ReadOnlySpan<byte> text)
+    /// <summary>Letters of any script: a Japanese text has no a-z, and was skipped on release.</summary>
+    internal static bool HasLetters(ReadOnlySpan<byte> text)
     {
+        var other = false;
         foreach (var value in text)
         {
             if (value is (>= (byte)'a' and <= (byte)'z') or (>= (byte)'A' and <= (byte)'Z'))
             {
                 return true;
             }
+
+            other |= value >= 0x80;
         }
 
-        return false;
+        // Payload bytes decode to replacement characters, which are no letters.
+        return other && Encoding.UTF8.GetString(text).Any(char.IsLetter);
     }
 
     private static double Ms(long from, long to) => Stopwatch.GetElapsedTime(from, to).TotalMilliseconds;

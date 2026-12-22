@@ -14,8 +14,11 @@ internal interface ICounterparts
     /// <summary>The counterpart of a composed text whose payloads a window encoded its own way.</summary>
     byte[]? Shaped(byte[] text);
 
-    /// <summary>The English cell a shortened text starts, read from the data files.</summary>
+    /// <summary>The original cell a shortened text starts, read from the data files.</summary>
     byte[]? StartingWith(byte[] prefix);
+
+    /// <summary>Among several cells with this text, the one counterpart written in capitals; null when none or several are.</summary>
+    byte[]? FindInCapitals(byte[] text);
 }
 
 /// <summary>
@@ -38,8 +41,9 @@ internal static class Lookups
     /// <param name="Restore">Write back what the node was given, not what it shows: a node that wraps by itself would wrap the text again.</param>
     /// <param name="Composed">Counted as a composed text in the report.</param>
     /// <param name="Remember">Teach the composed texts the pair: name plates write their text again every frame.</param>
+    /// <param name="Capitals">Shown in capitals: among several cells, the counterpart in capitals is the one.</param>
     internal sealed record Lookup(byte[] Text, nint Pointer, Kind From, Func<byte[], byte[]> Back,
-        bool Restore = false, bool Composed = false, bool Remember = false);
+        bool Restore = false, bool Composed = false, bool Remember = false, bool Capitals = false);
 
     /// <param name="Parts">For a text of several lines (a name and its 《title》), the ways to look up each line alone.</param>
     internal sealed record Plan(byte[] Text, byte[]? Source, List<Lookup> Whole, List<(Parts.Part Part, List<Lookup> Ways)>? Parts);
@@ -108,6 +112,12 @@ internal static class Lookups
         if (Naming.SentenceCase(basis) is { } sentence)
         {
             whole.Add(new(sentence, sourcePointer, Kind.CellOrPaired, Naming.Capitalize, Restore: true));
+        }
+
+        // The title screen shows its buttons in capitals, whatever case the cell has.
+        if (Naming.FromCapitals(basis) is { } fromCapitals)
+        {
+            whole.Add(new(fromCapitals, sourcePointer, Kind.CellOrPaired, Naming.Capitals, Restore: true, Capitals: true));
         }
 
         // Name plates join a name and a 《title》, and detail windows several cells, on separate lines.
@@ -199,6 +209,12 @@ internal static class Lookups
         if (way.From is Kind.Cell or Kind.CellOrPaired)
         {
             found = from.Find(way.Text, way.Pointer, out var several);
+            if (several && way.Capitals)
+            {
+                found = from.FindInCapitals(way.Text);
+                several = found is null;
+            }
+
             ambiguous |= several;
         }
 

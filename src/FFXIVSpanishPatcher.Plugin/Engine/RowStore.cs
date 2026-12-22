@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Text;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics.X86;
@@ -83,7 +84,7 @@ internal sealed unsafe class RowStore(IGameHeap heap)
     /// </param>
     /// <param name="preferred">
     /// The row is from the sheet of window texts. A short label such as «Diario» is in many sheets with
-    /// different English; on screen it is nearly always this one.
+    /// different originals; on screen it is nearly always this one.
     /// </param>
     public bool Adopt(nint row, int fixedSize, ReadOnlySpan<ushort> stringColumns, SpanishTextFile.Sheet sheet, ReadOnlySpan<SpanishCell> spanish, bool releaseOld, bool preferred = false)
     {
@@ -505,6 +506,21 @@ internal sealed unsafe class TextQuery
         }
 
         return tied ? null : best.Text;
+    }
+
+    /// <summary>Among the counterparts of a text, the one written in capitals; null when none or several are.</summary>
+    public byte[]? FindInCapitals(ReadOnlySpan<byte> text)
+    {
+        if (!_answers.TryGetValue(RowStore.Hash(text), out var answer) || !text.SequenceEqual(answer.Text))
+        {
+            return null;
+        }
+
+        var inCapitals = answer.Candidates
+            .Where(candidate => !Encoding.UTF8.GetString(candidate.Text).Any(char.IsLower))
+            .DistinctBy(candidate => candidate.Hash)
+            .ToList();
+        return inCapitals.Count == 1 ? inCapitals[0].Text : null;
     }
 
     /// <summary>The NUL-terminated counterpart of a text, or null when there is none or it cannot be told apart.</summary>

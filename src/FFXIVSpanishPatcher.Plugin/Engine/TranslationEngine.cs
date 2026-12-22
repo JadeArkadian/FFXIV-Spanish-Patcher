@@ -26,7 +26,7 @@ public sealed record EngineSnapshot(EngineState State, string? Detail, double? P
 
 /// <summary>
 /// Translates in memory: opens or builds the Spanish texts, hooks the rows and switches the screen
-/// with the key. Best effort: anything that does not look as expected leaves the game in English.
+/// with the key. Best effort: anything that does not look as expected leaves the game in its own language.
 /// Addresses and their meaning are documented in docs/evolucion-v0.7.5/MECANISMO.md.
 /// </summary>
 internal sealed class TranslationEngine : IAsyncDisposable
@@ -146,9 +146,10 @@ internal sealed class TranslationEngine : IAsyncDisposable
             {
                 _adopted = true;
                 _switchPending = true;
+                _dalamud.Log.Information("Rows loaded before the hooks: {Adopted:N0} adopted; walk found {Report}", _adoptedRows, _hooks.AdoptionReport);
                 if (_hooks.Failure is { } failure)
                 {
-                    // Only the rows loaded before the hooks stay in English; the rest is translated.
+                    // Only the rows loaded before the hooks stay untranslated; the rest is translated.
                     SetState(EngineState.WaitingForUpdate, failure);
                 }
 
@@ -157,7 +158,7 @@ internal sealed class TranslationEngine : IAsyncDisposable
                 _warming = game.Start().ContinueWith(_ =>
                 {
                     // Opens the window texts' sheet, the one most lookups read first.
-                    game.English("Cancelar"u8);
+                    game.Original("Cancelar"u8);
                 }, TaskScheduler.Default);
             }
         }
@@ -447,7 +448,7 @@ internal sealed class TranslationEngine : IAsyncDisposable
         {
             (_adopted, _adoptedRows, _showing, _layoutWarned) = (false, 0, false, false);
             _texts = texts;
-            _hooks = new GameHooks(_dalamud.SigScanner, _dalamud.Interop, _dalamud.Log, texts, new GameTexts(texts, _dalamud.DataManager.GameData));
+            _hooks = new GameHooks(_dalamud.SigScanner, _dalamud.Interop, _dalamud.Log, texts, new GameTexts(texts, _dalamud.DataManager.GameData, GameLanguage.Of(_dalamud.DataManager.Language)));
             _hooks.Rows.SetInactiveSheets(InactiveSheets(texts));
             _guard.Arm();
             _hooks.Enable();

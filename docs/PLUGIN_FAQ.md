@@ -39,8 +39,9 @@ antes de instalar la traducción con el plugin.
 
 ### ¿En qué idioma tengo que tener el juego?
 
-En inglés. La traducción sustituye los textos del cliente en inglés; con el juego en japonés,
-alemán o francés no verás ningún cambio.
+En inglés: es el idioma soportado. En francés, alemán o japonés también funciona, pero sin soporte
+oficial: algunos textos pueden quedarse en el idioma del juego aunque estén traducidos. En
+cualquier caso, la tecla del original te devuelve al idioma del juego.
 
 ### ¿Modifica los archivos del juego?
 

@@ -15,10 +15,22 @@ public sealed class LookupsTests
 
         public List<(string Text, nint Pointer)> Searched { get; } = [];
 
+        public HashSet<string> Ambiguous { get; } = [];
+
+        public Dictionary<string, string> InCapitals { get; } = [];
+
+        public byte[]? FindInCapitals(byte[] text)
+            => InCapitals.TryGetValue(Encoding.UTF8.GetString(text), out var other) ? [.. Encoding.UTF8.GetBytes(other), 0] : null;
+
         public byte[]? Find(byte[] text, nint pointer, out bool ambiguous)
         {
-            ambiguous = false;
+            ambiguous = Ambiguous.Contains(Encoding.UTF8.GetString(text));
             Searched.Add((Encoding.UTF8.GetString(text), pointer));
+            if (ambiguous)
+            {
+                return null;
+            }
+
             return Cells.TryGetValue(Encoding.UTF8.GetString(text), out var other) ? [.. Encoding.UTF8.GetBytes(other), 0] : null;
         }
 
@@ -115,5 +127,28 @@ public sealed class LookupsTests
         var tooltip = Parts.Split("Represalia [Alt+7]"u8)!;
         Assert.Equal("Represalia"u8, tooltip[0].Inner);
         Assert.Equal(" [Alt+7]"u8, tooltip[0].Close);
+    }
+
+    [Fact]
+    public void A_title_button_in_capitals_is_found_through_its_cell()
+    {
+        // The title screen shows the French cell «Vidéos et écrans-titres» in capitals.
+        Assert.Equal("Vidéos et écrans-titres"u8, Naming.FromCapitals("VIDÉOS ET ÉCRANS-TITRES"u8)!);
+        Assert.Equal("Jouer"u8, Naming.FromCapitals("JOUER"u8)!);
+        Assert.Null(Naming.FromCapitals("Jouer"u8));
+        Assert.Null(Naming.FromCapitals("X"u8));
+        Assert.Equal("VÍDEOS Y TÍTULOS\0"u8, Naming.Capitals([.. "Vídeos y títulos\0"u8]));
+    }
+
+    [Fact]
+    public void A_title_button_in_capitals_takes_the_counterpart_written_in_capitals()
+    {
+        // «Jouer» is both «Iniciar partida» and the title button «INICIAR».
+        var fake = new Fake { Ambiguous = { "Jouer" }, InCapitals = { ["Jouer"] = "INICIAR" } };
+
+        var choice = Lookups.Choose(Lookups.For([.. "JOUER"u8], 1, null, 0, toOriginal: false), fake, out var ambiguous);
+
+        Assert.Equal("INICIAR\0"u8, choice!.Other);
+        Assert.False(ambiguous);
     }
 }

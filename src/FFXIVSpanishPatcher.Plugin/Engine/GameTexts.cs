@@ -5,11 +5,14 @@ using Lumina.Excel;
 namespace FFXIVSpanishPatcher.Plugin.Engine;
 
 /// <summary>
-/// Every translated cell by its Spanish text, and the English of that cell read from the game's own
+/// Every translated cell by its Spanish text, and the original of that cell, in the game's language, read from its own
 /// data files. Answers for a text on screen whose row the game is not holding.
 /// </summary>
-internal sealed class GameTexts(SpanishTextFile texts, Lumina.GameData game)
+internal sealed class GameTexts(SpanishTextFile texts, Lumina.GameData game, Language language)
 {
+    /// <summary>The language the game runs in: the original the key shows.</summary>
+    public Language Language { get; } = language;
+
     // No references, so the garbage collector neither copies nor scans the index: built as
     // hundreds of thousands of small objects it stalled the first presses after loading by up to 34 ms.
     private readonly record struct Location(int Sheet, uint Row, SpanishCell Cell);
@@ -18,7 +21,7 @@ internal sealed class GameTexts(SpanishTextFile texts, Lumina.GameData game)
     private sealed record Index((string Name, SpanishTextFile.Sheet Texts)[] Sheets, uint[] Hashes, Location[] Locations, Location[] Sorted);
 
     private readonly Lock _lock = new();
-    private readonly Dictionary<(int, uint, ushort), byte[]?> _english = [];
+    private readonly Dictionary<(int, uint, ushort), byte[]?> _originals = [];
     private readonly Dictionary<string, ExcelSheet<RawRow>?> _sheets = [];
     private Dictionary<string, string>? _names;
     private volatile Index? _index;
@@ -74,10 +77,10 @@ internal sealed class GameTexts(SpanishTextFile texts, Lumina.GameData game)
     private static ReadOnlySpan<byte> Text(Index index, Location location) => index.Sheets[location.Sheet].Texts.Text(location.Cell);
 
     /// <summary>
-    /// The English of the one Spanish text that starts so, NUL-terminated; null if none, or if texts
-    /// starting so have different English.
+    /// The original of the one Spanish text that starts so, NUL-terminated; null if none, or if texts
+    /// starting so have different originals.
     /// </summary>
-    public byte[]? EnglishStartingWith(ReadOnlySpan<byte> prefix)
+    public byte[]? OriginalStartingWith(ReadOnlySpan<byte> prefix)
     {
         if (_index is not { } index || Encoding.UTF8.GetCharCount(prefix) < 4)
         {
@@ -104,28 +107,28 @@ internal sealed class GameTexts(SpanishTextFile texts, Lumina.GameData game)
         byte[]? chosen = null;
         for (var i = low; i < sorted.Length && i < low + 16 && Text(index, sorted[i]).StartsWith(prefix); i++)
         {
-            if (English(Text(index, sorted[i])) is not { } english)
+            if (Original(Text(index, sorted[i])) is not { } original)
             {
                 continue;
             }
 
-            if (chosen is not null && !Encoding.UTF8.GetString(chosen).Equals(Encoding.UTF8.GetString(english), StringComparison.OrdinalIgnoreCase))
+            if (chosen is not null && !Encoding.UTF8.GetString(chosen).Equals(Encoding.UTF8.GetString(original), StringComparison.OrdinalIgnoreCase))
             {
                 return null;
             }
 
-            chosen ??= english;
+            chosen ??= original;
         }
 
         return chosen;
     }
 
     /// <summary>
-    /// The English of the cells with this Spanish text, NUL-terminated, or null when there is none or
+    /// The original of the cells with this Spanish text, NUL-terminated, or null when there is none or
     /// they disagree (unless only one is a window text). Unless <paramref name="withMacros"/>, also
     /// null when it holds macros only the game can evaluate.
     /// </summary>
-    public byte[]? English(ReadOnlySpan<byte> spanish, bool withMacros = false)
+    public byte[]? Original(ReadOnlySpan<byte> spanish, bool withMacros = false)
     {
         var found = Find(spanish);
         if (found.Length == 0 || _index is not { } index)
@@ -133,21 +136,21 @@ internal sealed class GameTexts(SpanishTextFile texts, Lumina.GameData game)
             return null;
         }
 
-        // Window texts first; among them, or among the rest, the English most of the cells have.
+        // Window texts first; among them, or among the rest, the original most of the cells have.
         // shortcut: a label such as «Cancelar» is "Cancel" in most Addon rows and something else in a few; the majority wins, unverified per window.
         var candidates = found.Where(location => index.Sheets[location.Sheet].Name == "addon").ToArray() is { Length: > 0 } addon ? addon : found;
         // Two columns of one row may differ only in case («Lower Decks», «lower decks»): one vote, and
         // the variant whose case follows the Spanish text.
         var capital = spanish.Length > 0 && spanish[0] is >= (byte)'A' and <= (byte)'Z' or >= 0xC3;
         // shortcut: a tie goes to the lowest row id, usually the oldest and most shown («Central Shroud» over «Core Shroud»); unverified per window.
-        var chosen = candidates.Select(location => (location.Row, English: EnglishOf(index, location)))
-            .Where(candidate => candidate.English is not null)
-            .GroupBy(candidate => Encoding.UTF8.GetString(candidate.English!).ToLowerInvariant())
-            .Select(group => (English: capital ? group.Select(candidate => candidate.English!).MaxBy(Capitals)! : group.Select(candidate => candidate.English!).MinBy(Capitals)!,
+        var chosen = candidates.Select(location => (location.Row, Original: OriginalOf(index, location)))
+            .Where(candidate => candidate.Original is not null)
+            .GroupBy(candidate => Encoding.UTF8.GetString(candidate.Original!).ToLowerInvariant())
+            .Select(group => (Original: capital ? group.Select(candidate => candidate.Original!).MaxBy(Capitals)! : group.Select(candidate => candidate.Original!).MinBy(Capitals)!,
                 Count: group.Count(), Row: group.Min(candidate => candidate.Row)))
             .OrderByDescending(group => group.Count)
             .ThenBy(group => group.Row)
-            .Select(group => group.English)
+            .Select(group => group.Original)
             .FirstOrDefault();
 
         return chosen is null || withMacros || PlainEnough(chosen) ? chosen : null;
@@ -186,24 +189,24 @@ internal sealed class GameTexts(SpanishTextFile texts, Lumina.GameData game)
         return [.. matching];
     }
 
-    private byte[]? EnglishOf(Index index, Location location)
+    private byte[]? OriginalOf(Index index, Location location)
     {
         lock (_lock)
         {
             var key = (location.Sheet, location.Row, location.Cell.Column);
-            if (!_english.TryGetValue(key, out var english))
+            if (!_originals.TryGetValue(key, out var original))
             {
-                english = Read(index.Sheets[location.Sheet].Name, location);
+                original = Read(index.Sheets[location.Sheet].Name, location);
                 // shortcut: forgets everything when full, enough for what one session shows.
-                if (_english.Count >= 65536)
+                if (_originals.Count >= 65536)
                 {
-                    _english.Clear();
+                    _originals.Clear();
                 }
 
-                _english[key] = english;
+                _originals[key] = original;
             }
 
-            return english;
+            return original;
         }
     }
 
@@ -238,7 +241,7 @@ internal sealed class GameTexts(SpanishTextFile texts, Lumina.GameData game)
         {
             try
             {
-                sheet = game.Excel.GetSheet<RawRow>(Language.English, actual);
+                sheet = game.Excel.GetSheet<RawRow>(Language, actual);
             }
             catch (Exception)
             {

@@ -25,6 +25,12 @@ Resumen de todos los cambios relevantes del proyecto.
   castellano). También salen del recuento los duplicados, los marcadores de desarrollo y las
   texturas sin texto que redibujar.
 
+### Plugin
+
+- Con el juego en francés, alemán o japonés también traduce, aunque sin soporte oficial: puede
+  quedar algún texto en el idioma del juego. La tecla del original y el indicador (EN, FR, DE o JA)
+  devuelven al idioma del juego.
+
 ### Correcciones
 
 - **Dawntrail, revisado entero**: los 131 lotes de guiones de misión (42.567 líneas de 697 hojas),

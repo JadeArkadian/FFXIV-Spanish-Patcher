@@ -57,6 +57,29 @@ internal static class Naming
     }
 
     /// <summary>
+    /// The text in lowercase but its first letter, or null when it is not all capitals or no plain
+    /// text. The title screen shows a mixed-case cell (French «Jouer») in capitals.
+    /// </summary>
+    public static byte[]? FromCapitals(ReadOnlySpan<byte> text)
+    {
+        if (text.Length is 0 or > 4 * MaxLength || text.IndexOfAnyInRange((byte)0, (byte)0x1F) >= 0)
+        {
+            return null;
+        }
+
+        var value = Encoding.UTF8.GetString(text);
+        if (value.Count(char.IsLetter) < 2 || value.Any(char.IsLower))
+        {
+            return null;
+        }
+
+        return Encoding.UTF8.GetBytes(value[0] + value[1..].ToLowerInvariant());
+    }
+
+    /// <summary>A NUL-terminated text in capitals, NUL-terminated.</summary>
+    public static byte[] Capitals(byte[] text) => Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(text).ToUpperInvariant());
+
+    /// <summary>
     /// A NUL-terminated text cut to this many characters with «...», as a window shortens a name;
     /// whole if it fits. NUL-terminated.
     /// </summary>

@@ -33,7 +33,7 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
         _dalamud = dalamud;
         _notifications = notifications;
         _engine = new TranslationEngine(dalamud, dalamud.PluginInterface.ConfigDirectory.FullName, PluginVersion?.ToString() ?? "0.0.0");
-        _indicator = new LanguageIndicator(dalamud.DtrBar, _engine.Switch);
+        _indicator = new LanguageIndicator(dalamud.DtrBar, _engine.Switch, dalamud.DataManager.Language);
     }
 
     public PluginConfiguration Configuration { get; private set; } = PluginConfiguration.Migrate(null);

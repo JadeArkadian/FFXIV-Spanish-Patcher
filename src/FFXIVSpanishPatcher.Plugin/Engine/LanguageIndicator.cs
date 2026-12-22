@@ -1,18 +1,21 @@
+using Dalamud.Game;
 using Dalamud.Game.Gui.Dtr;
 using Dalamud.Plugin.Services;
 using FFXIVSpanishPatcher.Plugin.Resources;
 
 namespace FFXIVSpanishPatcher.Plugin.Engine;
 
-/// <summary>«ES» or «EN» in the game's server info bar; a click flips the pinned language.</summary>
+/// <summary>«ES» or the game's language («EN», «FR»…) in the server info bar; a click flips the pinned language.</summary>
 internal sealed class LanguageIndicator : IDisposable
 {
     private readonly IDtrBarEntry _entry;
     private readonly OriginalSwitch _switch;
+    private readonly ClientLanguage _language;
     private bool? _shownOriginal;
 
-    public LanguageIndicator(IDtrBar dtr, OriginalSwitch originalSwitch)
+    public LanguageIndicator(IDtrBar dtr, OriginalSwitch originalSwitch, ClientLanguage language)
     {
+        _language = language;
         _switch = originalSwitch;
         _entry = dtr.Get(Strings.IndicatorEntryTitle);
         _entry.OnClick = _ => _switch.Click();
@@ -28,7 +31,7 @@ internal sealed class LanguageIndicator : IDisposable
         }
 
         _shownOriginal = _switch.ShowingOriginal;
-        _entry.Text = _switch.ShowingOriginal ? Strings.IndicatorOriginal : Strings.IndicatorSpanish;
+        _entry.Text = _switch.ShowingOriginal ? GameLanguage.Code(_language) : Strings.IndicatorSpanish;
         _entry.Tooltip = _switch.ShowingOriginal ? Strings.IndicatorShowSpanishTooltip : Strings.IndicatorShowOriginalTooltip;
     }
 
