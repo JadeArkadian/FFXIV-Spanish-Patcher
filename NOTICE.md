@@ -2,10 +2,8 @@
 
 ## Unofficial Project
 
-FFXIVSpanish Patcher is an unofficial fan-made localization tool.
-
-This notice applies equally to the desktop application and to the Dalamud plugin
-(FFXIV Spanish Translation Manager) published from this repository.
+FFXIV en Español is an unofficial fan-made localization plugin for Dalamud. This notice covers
+the plugin and the source code published in this repository.
 
 This project is not affiliated with, endorsed by, sponsored by, approved by, or supported by Square Enix.
 
@@ -15,17 +13,18 @@ Final Fantasy XIV, FFXIV, Square Enix, and all related names, trademarks, logos,
 
 This project does not include, distribute, sell, or provide Final Fantasy XIV game files.
 
-The application is intended to operate only on files from a user's own local Final Fantasy XIV installation.
+The plugin is intended to operate only on a user's own local Final Fantasy XIV installation.
 
-This covers the application and the plugin. The optional translated textures are artwork recreated by this project, not game files, and are hosted in a separate repository; see "Translated Textures" below.
+The optional translated textures are artwork recreated by this project, not game files, and are
+hosted in a separate repository; see "Translated Textures" below.
 
 The project does not provide access to Final Fantasy XIV, does not bypass game ownership, does not bypass subscriptions, does not bypass authentication, and does not bypass any licensing restrictions.
 
 ## No Modification of the Original Installation
 
-FFXIVSpanish Patcher is designed to generate separate mod package files for user-side installation through compatible mod tools.
-
-The application is not intended to permanently modify or replace the original Final Fantasy XIV installation files.
+The plugin shows the translation by changing the game's texts and textures in memory while the
+game is running. It does not modify or replace the original Final Fantasy XIV installation files.
+The files it prepares or downloads are kept in the plugin's own configuration folder.
 
 Users are responsible for understanding and complying with the terms, rules, and policies that apply to their own use of Final Fantasy XIV and any third-party modding tools.
 
@@ -33,12 +32,12 @@ Users are responsible for understanding and complying with the terms, rules, and
 
 Original Spanish translations, glossaries, terminology choices, localization notes, and other linguistic assets authored for this project belong to their respective authors unless explicitly stated otherwise.
 
-Unless a specific file or directory states otherwise, the MIT License in this repository applies only to the application source code and not to localization data, translation files, glossaries, extracted game text, generated mod packages, or other non-code assets.
+Unless a specific file or directory states otherwise, the MIT License in this repository applies only to the source code and not to localization data, translation files, glossaries, extracted game text, generated mod packages, or other non-code assets.
 
 ## Translated Textures
 
-Translated textures are optional and disabled by default. They are not included in the application
-or in the plugin: when the user enables them, they are downloaded from a separate data repository,
+Translated textures are optional and disabled by default. They are not included in the plugin:
+when the user enables them, they are downloaded from a separate data repository,
 [FFXIV-Spanish-Textures](https://github.com/JadeArkadian/FFXIV-Spanish-Textures), and stored in a
 local cache that the user can empty at any time. That repository carries its own notice.
 
@@ -53,21 +52,21 @@ This project may interoperate with third-party tools or libraries. Those tools a
 
 Mention of third-party projects does not imply endorsement by their authors or maintainers.
 
-The application uses Markdig to parse the maintainer-authored translation milestone Markdown.
-Markdig is distributed under the BSD 2-Clause License. AvaloniaEdit provides the virtualized,
-selectable log surface and is distributed under the MIT License. Avalonia, CommunityToolkit.Mvvm,
-Lumina, Lumina.Excel, Tmds.DBus.Protocol, xUnit and other development/runtime dependencies remain
-subject to their respective licenses and copyright notices as distributed by their authors.
-ZstdSharp.Port provides the managed Zstandard codec and is distributed under the MIT License.
+The plugin package includes Markdig (BSD 2-Clause License), ZstdSharp.Port (MIT License),
+CommunityToolkit.HighPerformance (MIT License) and BCnEncoder.Net (MIT License or Unlicense).
+Lumina and Lumina.Excel are provided by Dalamud and are not included. These and other
+development dependencies remain subject to their respective licenses and copyright notices.
 
-The Dalamud plugin is built with Dalamud.NET.Sdk (MIT License) and DalamudPackager (EUPL-1.2). Both
-are build-time tools and are not redistributed. At runtime the plugin is loaded by Dalamud and talks
-to Penumbra through Penumbra's public IPC interface. No Dalamud or Penumbra source code or binaries
-are included in this repository or in the plugin package; both remain subject to their own licenses.
+The plugin is built with Dalamud.NET.Sdk (MIT License) and DalamudPackager (EUPL-1.2). Both are
+build-time tools and are not redistributed. At runtime the plugin is loaded by Dalamud. It uses
+Penumbra's public IPC interface only to remove the mod that earlier versions of this project
+installed. No Dalamud or Penumbra source code or binaries are included in this repository or in
+the plugin package; both remain subject to their own licenses.
 
-The interface embeds Noto Serif for consistent editorial headings across Windows, Linux and macOS.
-Noto Serif is copyright The Noto Project Authors and is distributed under the SIL Open Font License
-1.1. A copy of that license is included at `src/FFXIVSpanishPatcher.App/Assets/Fonts/OFL.txt`.
+The source code of the discontinued desktop application (FFXIVSpanish Patcher) remains in this
+repository. It uses Avalonia, AvaloniaEdit, CommunityToolkit.Mvvm and Tmds.DBus.Protocol, subject
+to their own licenses, and Noto Serif, copyright The Noto Project Authors, under the SIL Open Font
+License 1.1. A copy of that license is at `src/FFXIVSpanishPatcher.App/Assets/Fonts/OFL.txt`.
 
 ## No Warranty
 
