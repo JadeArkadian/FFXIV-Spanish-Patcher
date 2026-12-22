@@ -87,7 +87,7 @@ public sealed class TranslationManagerUiModelTests
         var ui = Ui(EngineState.DisabledByGuard);
 
         Assert.Equal("Desactivada por precaución", ui.Title);
-        Assert.Equal("El juego se cerró al poco de arrancar la última vez. Por si fue el plugin, hoy no traduce.", ui.Message);
+        Assert.Equal("El juego se ha cerrado dos veces seguidas al poco de arrancar. No sabemos la causa, así que esta vez no traduce para descartar que sea el plugin.", ui.Message);
         Assert.Equal(StatusTone.Error, ui.Tone);
     }
 

@@ -60,7 +60,7 @@ La tarjeta superior resume la situación:
 | Hay otra traducción cargada | Un mod de traducción de Penumbra que no es de este plugin sigue activo | Quitarlo en Penumbra y reiniciar |
 | Reinicia el juego una vez | Se ha quitado el mod antiguo y aún está en memoria | Reiniciar el juego |
 | Esperando actualización | El juego se ha actualizado y el plugin aún no está preparado para esa versión | Nada: sigue sin traducir, sin riesgo, hasta que se actualice el plugin |
-| Desactivada por precaución | El juego se cerró al poco de arrancar la última vez | **Activar de nuevo**, o **Reportar** si se repite |
+| Desactivada por precaución | El juego se cerró dos veces seguidas al poco de arrancar, por la causa que sea | **Activar de nuevo**, o **Reportar** si se repite |
 | No se pudieron preparar los textos | Falló la preparación. El mensaje dice por qué | **Reintentar** |
 
 La casilla **Traducción activa** enciende o apaga la traducción al instante, sin reiniciar.

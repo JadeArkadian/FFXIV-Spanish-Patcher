@@ -113,11 +113,11 @@ internal sealed class TranslationEngine : IAsyncDisposable
             .GetBuildInputAsync(cancellation).ConfigureAwait(false);
         _stamp = TextCache.Stamp(_pluginVersion, input.InstalledGameVersion, input.CorpusSha256);
         _loaded = true;
-        if (_guard.PreviousStartCrashed())
+        if (_guard.PreviousStartsCrashed())
         {
             // The session continues without translating; the configuration is not touched.
             SetState(EngineState.DisabledByGuard);
-            _dalamud.Log.Warning("The last session closed shortly after starting: not translating in this one.");
+            _dalamud.Log.Warning("The last two sessions closed shortly after starting: not translating in this one.");
             return;
         }
 

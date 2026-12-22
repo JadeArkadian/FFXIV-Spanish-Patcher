@@ -10,48 +10,65 @@ public sealed class CrashGuardTests : IDisposable
 
     private CrashGuard Guard() => new(_dir, () => _now);
 
+    private void Crash() => Guard().Arm();
+
     [Fact]
-    public void Armed_and_not_ticked_reports_a_crash()
+    public void One_crash_is_ignored()
     {
-        Guard().Arm();
-        Assert.True(Guard().PreviousStartCrashed());
+        Crash();
+        Assert.False(Guard().PreviousStartsCrashed());
     }
 
     [Fact]
-    public void Ticked_after_the_window_reports_none()
+    public void Two_crashes_in_a_row_are_reported()
     {
+        Crash();
+        Crash();
+        Assert.True(Guard().PreviousStartsCrashed());
+    }
+
+    [Fact]
+    public void A_start_that_outlives_the_window_clears_the_count()
+    {
+        Crash();
         var guard = Guard();
         guard.Arm();
         _now += CrashGuard.WindowMs;
         guard.Tick();
-        Assert.False(Guard().PreviousStartCrashed());
+        Crash();
+        Assert.False(Guard().PreviousStartsCrashed());
     }
 
     [Fact]
-    public void Ticked_before_the_window_still_reports_a_crash()
+    public void Ticked_before_the_window_still_counts()
     {
+        Crash();
         var guard = Guard();
         guard.Arm();
         _now += CrashGuard.WindowMs - 1;
         guard.Tick();
-        Assert.True(Guard().PreviousStartCrashed());
+        Assert.True(Guard().PreviousStartsCrashed());
     }
 
     [Fact]
-    public void Disarmed_reports_none()
+    public void A_clean_unload_clears_the_count()
     {
+        Crash();
         var guard = Guard();
         guard.Arm();
         guard.Disarm();
-        Assert.False(Guard().PreviousStartCrashed());
+        Crash();
+        Assert.False(Guard().PreviousStartsCrashed());
     }
 
     [Fact]
-    public void Reporting_a_crash_removes_the_marker()
+    public void Reporting_clears_the_count()
     {
-        Guard().Arm();
-        Assert.True(Guard().PreviousStartCrashed());
-        Assert.False(Guard().PreviousStartCrashed());
+        Crash();
+        Crash();
+        Assert.True(Guard().PreviousStartsCrashed());
+        Crash();
+        Assert.False(Guard().PreviousStartsCrashed());
     }
 
     public void Dispose() => Directory.Delete(_dir, recursive: true);

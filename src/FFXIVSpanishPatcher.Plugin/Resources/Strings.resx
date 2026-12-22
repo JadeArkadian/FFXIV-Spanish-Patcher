@@ -18,7 +18,7 @@
   <data name="StatusWaitingForUpdateTitle" xml:space="preserve"><value>Esperando actualización</value></data>
   <data name="StatusWaitingForUpdateMessage" xml:space="preserve"><value>El juego se ha actualizado. Sigue sin traducir, sin riesgo. El plugin se actualizará solo.</value></data>
   <data name="StatusGuardTitle" xml:space="preserve"><value>Desactivada por precaución</value></data>
-  <data name="StatusGuardMessage" xml:space="preserve"><value>El juego se cerró al poco de arrancar la última vez. Por si fue el plugin, hoy no traduce.</value></data>
+  <data name="StatusGuardMessage" xml:space="preserve"><value>El juego se ha cerrado dos veces seguidas al poco de arrancar. No sabemos la causa, así que esta vez no traduce para descartar que sea el plugin.</value></data>
   <data name="StatusBuildFailedTitle" xml:space="preserve"><value>No se pudieron preparar los textos</value></data>
   <data name="StatusBuildFailedMessage" xml:space="preserve"><value>{0}.</value></data>
   <data name="BuildFailedCannotOpen" xml:space="preserve"><value>Los textos generados no se pueden abrir</value></data>
