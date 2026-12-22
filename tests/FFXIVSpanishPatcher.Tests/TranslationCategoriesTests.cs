@@ -207,12 +207,15 @@ public sealed class TranslationCategoriesTests
             TextureCategoryCatalog.All.Select(c => c.Id));
 
     [Theory]
-    [InlineData("TEX-01d", "rotulos")]
-    [InlineData("TEX-04", "lugares")]
-    [InlineData("TEX-05b", "titulos")]
-    [InlineData("TEX-07", "videos")]
-    [InlineData("TEX-09", "otros")]
-    [InlineData("desconocido", "otros")]
-    public void Texture_lot_maps_to_its_category(string lot, string id)
-        => Assert.Equal(id, TextureCategoryCatalog.OfLot(lot));
+    [InlineData("ui/icon/120000/en/120001.tex", "rotulos")]
+    [InlineData("ui/icon/129000/en/129991_hr1.tex", "rotulos")]
+    [InlineData("ui/icon/121000/en/121902.tex", "otros")]
+    [InlineData("ui/icon/124000/en/124959_hr1.tex", "lugares")]
+    [InlineData("ui/icon/125000/en/125001.tex", "videos")]
+    [InlineData("ui/icon/127000/en/127159.tex", "videos")]
+    [InlineData("ui/icon/181000/en/181173_hr1.tex", "titulos")]
+    [InlineData("ui/icon/999000/en/999001.tex", "otros")]
+    [InlineData("ui/uld/something.tex", "otros")]
+    public void Texture_path_gives_its_category(string path, string id)
+        => Assert.Equal(id, TextureCategoryCatalog.Of(path));
 }
