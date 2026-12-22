@@ -38,6 +38,7 @@ internal sealed class TranslationEngine : IAsyncDisposable
     private readonly string _directory;
     private readonly string _pluginVersion;
     private readonly CrashGuard _guard;
+    private readonly TextureTranslation _textures;
     private readonly CancellationTokenSource _stopping = new();
     private readonly Lock _gate = new();
     private readonly List<ToggleReport> _toggles = [];
@@ -70,12 +71,16 @@ internal sealed class TranslationEngine : IAsyncDisposable
         _directory = directory;
         _pluginVersion = pluginVersion;
         _guard = new CrashGuard(directory, () => Environment.TickCount64);
+        _textures = new TextureTranslation(dalamud, directory);
         _dalamud.PluginInterface.UiBuilder.Draw += ReadKeyboardOwner;
     }
 
     private string CachePath => Path.Combine(_directory, "texts.bin");
 
     public OriginalSwitch Switch { get; } = new();
+
+    /// <summary>The texture download, its progress and the size of the cache.</summary>
+    public PluginTextureService Textures => _textures.Service;
 
     /// <summary>Translated cells per category; empty until the texts are open.</summary>
     public IReadOnlyDictionary<string, int> TextCountsByCategory { get; private set; } = new Dictionary<string, int>();
@@ -191,6 +196,7 @@ internal sealed class TranslationEngine : IAsyncDisposable
 
         _showing = held;
         Keep(_screen.Toggle(held));
+        _textures.Show(held);
         if (_screen.LayoutFailure is { } layout && !_layoutWarned)
         {
             _layoutWarned = true;
@@ -238,6 +244,12 @@ internal sealed class TranslationEngine : IAsyncDisposable
             _screen?.Toggle(false);
         }
     }
+
+    /// <summary>Framework thread. Takes effect at once; what a category turned on lacks is downloaded.</summary>
+    public void SetInactiveTextureCategories(IReadOnlySet<string> categories) => _textures.SetInactiveCategories(categories);
+
+    /// <summary>Framework thread. The textures go back to the original and the active categories are downloaded again.</summary>
+    public void PurgeTextures() => _textures.Purge();
 
     public void SetKey(int virtualKey, OriginalKeyMode mode)
     {
@@ -300,6 +312,7 @@ internal sealed class TranslationEngine : IAsyncDisposable
             }
         }
 
+        text.AppendLine(_textures.Report());
         lock (_toggles)
         {
             if (_toggles.Count > 0)
@@ -453,6 +466,7 @@ internal sealed class TranslationEngine : IAsyncDisposable
             _guard.Arm();
             _hooks.Enable();
             _screen = new ScreenRefresher(_hooks);
+            _textures.Start();
 
             // Compiles the plugin's code while the rows are adopted: the first switch of the screen
             // compiled it on the spot, about 50 ms in one frame.
@@ -461,6 +475,7 @@ internal sealed class TranslationEngine : IAsyncDisposable
         }
         catch (Exception exception)
         {
+            _textures.Stop();
             _hooks?.Dispose();
             texts.Dispose();
             (_hooks, _texts, _screen) = (null, null, null);
@@ -493,6 +508,7 @@ internal sealed class TranslationEngine : IAsyncDisposable
             }
         }
 
+        _textures.Stop();
         _hooks.Dispose();
         _guard.Disarm();
         var (texts, warming) = (_texts, _warming);
@@ -556,6 +572,8 @@ internal sealed class TranslationEngine : IAsyncDisposable
             await building.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         }
 
+        await _textures.StopWorkAsync().ConfigureAwait(false);
+
         // It reads the texts' file, which is unmapped below: reading it afterwards kills the game.
         if (_warming is { } warming)
         {
@@ -589,8 +607,10 @@ internal sealed class TranslationEngine : IAsyncDisposable
                 }
             }
 
+            _textures.Stop();
             _hooks?.Dispose();
         }).ConfigureAwait(false);
+        await _textures.DisposeAsync().ConfigureAwait(false);
         _texts?.Dispose();
         _guard.Disarm();
         _stopping.Dispose();

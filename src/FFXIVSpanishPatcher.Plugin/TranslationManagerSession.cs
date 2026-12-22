@@ -81,6 +81,7 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
         _engine.SetEnabled(Configuration.TranslationEnabled);
         _engine.SetKey(Configuration.OriginalKey, Configuration.OriginalKeyMode);
         _engine.SetInactiveTextCategories(Configuration.DisabledTextCategories);
+        _engine.SetInactiveTextureCategories(new HashSet<string>(Configuration.DisabledTextureCategories));
         InstalledGameVersion = GamePathDetector.TryReadGameVersion(_dalamud.DataManager.GameData.DataPath.FullName);
         RecommendedGameVersion = DalamudBuildInputProvider.ReadRecommendedGameVersion(typeof(Plugin).Assembly);
         Milestones = ReadMilestones();

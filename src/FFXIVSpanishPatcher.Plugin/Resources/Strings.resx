@@ -103,17 +103,14 @@ No se han podido cargar los hitos incluidos.</value></data>
   <data name="HistoryHeading" xml:space="preserve"><value>HISTORIAL DE ESTA SESIÓN</value></data>
   <data name="LegalHeading" xml:space="preserve"><value>AVISO LEGAL</value></data>
   <data name="CommandHelp" xml:space="preserve"><value>Abre FFXIV Spanish Translation Manager. Con «reportar», abre el formulario de erratas.</value></data>
-  <data name="TexturesIdle" xml:space="preserve"><value>Se descargan al instalar o regenerar la traducción.</value></data>
+  <data name="TexturesIdle" xml:space="preserve"><value>Las texturas se descargan solas al activar una categoría.</value></data>
+  <data name="TexturesChecking" xml:space="preserve"><value>Comprobando texturas…</value></data>
+  <data name="TexturesMissing" xml:space="preserve"><value>Faltan {0:N0} texturas por descargar. Se reintentará al volver a abrir el juego.</value></data>
   <data name="TexturesDownloading" xml:space="preserve"><value>Descargando texturas: {0:N0} de {1:N0} ({2} de {3})</value></data>
   <data name="TexturesNeedNewerPlugin" xml:space="preserve"><value>Las texturas publicadas necesitan una versión más nueva del plugin.</value></data>
-  <data name="TexturesRepositoryUnreachableUsingCache" xml:space="preserve"><value>No se pudo consultar el repositorio de texturas. Se usan las ya descargadas.</value></data>
-  <data name="TexturesMissingUsingCache" xml:space="preserve"><value>Faltan {0:N0} texturas por descargar. Se usan las ya descargadas.</value></data>
-  <data name="TexturesDownloadCancelled" xml:space="preserve"><value>Descarga de texturas cancelada. Se conservan las ya descargadas.</value></data>
   <data name="TexturesDownloadFailed" xml:space="preserve"><value>La descarga de texturas falló: {0}</value></data>
   <data name="TexturesRepositoryUnreachable" xml:space="preserve"><value>No se pudo consultar el repositorio de texturas.</value></data>
-  <data name="TexturesPending" xml:space="preserve"><value>Descarga pendiente: {0:N0} texturas ({1}). Se incluyen al regenerar la traducción.</value></data>
-  <data name="TexturesCheckFailed" xml:space="preserve"><value>No se pudo comprobar las texturas: {0}</value></data>
-  <data name="TexturesUpToDate" xml:space="preserve"><value>Texturas al día: {0:N0} ({1}).</value></data>
+  <data name="TexturesUpToDate" xml:space="preserve"><value>Texturas al día.</value></data>
   <data name="WelcomeTitle" xml:space="preserve"><value>¡Te damos la bienvenida!</value></data>
   <data name="WelcomeMessage" xml:space="preserve"><value>Nos alegra que quieras vivir Eorzea en castellano. Del resto se encarga el plugin: misiones, diálogos y menús se traducen solos mientras juegas. Tú solo disfruta de la historia.</value></data>
   <data name="WelcomeBackTitle" xml:space="preserve"><value>¡Qué alegría verte de nuevo!</value></data>

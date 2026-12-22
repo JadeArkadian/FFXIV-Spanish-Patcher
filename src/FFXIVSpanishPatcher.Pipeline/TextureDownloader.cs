@@ -3,7 +3,7 @@ namespace FFXIVSpanishPatcher.Pipeline;
 /// <summary>How a texture update ended.</summary>
 public enum TextureUpdateStatus
 {
-    /// <summary>The cache holds exactly what is published.</summary>
+    /// <summary>The cache holds everything asked for of what is published.</summary>
     Complete,
 
     /// <summary>The manifest could not be fetched, or some textures could not be downloaded.</summary>
@@ -33,12 +33,24 @@ public sealed record TextureDownloadProgress(int Done, int Total, long BytesDone
 /// dominates and more of them at once is what helps; a host that shares the network with the game
 /// asks for fewer.
 /// </param>
+/// <param name="stored">
+/// Told of each texture the moment its file is in the cache, before the cache's index is written,
+/// for a reader that uses textures as they arrive. Called under a lock: it must be quick.
+/// </param>
+/// <param name="priority">
+/// Rank of a texture's path, lowest first, so what a player is likeliest to see arrives first; ties
+/// keep path order. Without it textures come in path order.
+/// </param>
+/// <param name="include">Which published textures to download; without it, all of them.</param>
 public sealed class TextureDownloader(
     HttpClient http,
     Uri baseAddress,
     TextureCache cache,
     Func<int, TimeSpan>? retryDelay = null,
-    int parallelism = TextureDownloader.DefaultParallelism)
+    int parallelism = TextureDownloader.DefaultParallelism,
+    Action<TextureManifestEntry>? stored = null,
+    Func<string, int>? priority = null,
+    Func<TextureManifestEntry, bool>? include = null)
 {
     public const int DefaultParallelism = 8;
     private const int Attempts = 4;
@@ -100,7 +112,7 @@ public sealed class TextureDownloader(
     /// <summary>Returns how many textures are still missing afterwards, and whether it gave up on the network.</summary>
     private async Task<(int Missing, bool Outage)> SyncAsync(TextureManifest manifest, IProgress<TextureDownloadProgress>? progress, CancellationToken cancellation)
     {
-        var delta = cache.Diff(manifest);
+        var delta = cache.Diff(manifest, include);
         cache.Remove(delta.ToDelete);
         cache.KeepDictionaries(manifest);
         int done = 0, failed = 0, unansweredInARow = 0;
@@ -132,8 +144,8 @@ public sealed class TextureDownloader(
         const int FlushEvery = 128;
         try
         {
-            await Parallel.ForEachAsync(
-            delta.ToDownload,
+            await Parallel.ForEachAsync<TextureManifestEntry>(
+            priority is null ? delta.ToDownload : delta.ToDownload.OrderBy(entry => priority(entry.Path)).ThenBy(entry => entry.Path, StringComparer.Ordinal),
             new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, parallelism), CancellationToken = cancellation },
             async (entry, token) =>
             {
@@ -157,6 +169,7 @@ public sealed class TextureDownloader(
                     {
                         done++;
                         bytesDone += entry.Size;
+                        stored?.Invoke(entry);
                         if (done % FlushEvery == 0)
                         {
                             cache.Flush();

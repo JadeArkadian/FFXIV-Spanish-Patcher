@@ -1,258 +1,131 @@
-using System.Security.Cryptography;
-using System.Text;
 using FFXIVSpanishPatcher.Pipeline;
+using FFXIVSpanishPatcher.Plugin.Engine;
 using FFXIVSpanishPatcher.Plugin.Resources;
 
 namespace FFXIVSpanishPatcher.Plugin;
 
 public enum TextureStatusKind
 {
-    /// <summary>Nothing to say: textures are not asked for, or nothing has been checked yet.</summary>
+    /// <summary>Nothing to say: no category is on, or nothing has been checked yet.</summary>
     Idle,
 
     /// <summary>Checking the repository or downloading.</summary>
     Working,
 
-    /// <summary>The cache holds everything that is published.</summary>
+    /// <summary>The cache holds everything published in the active categories.</summary>
     Ready,
 
-    /// <summary>Newer textures are published than the cache holds; the next regeneration fetches them.</summary>
-    UpdateAvailable,
-
-    /// <summary>The last check or download could not complete; what was downloaded is kept.</summary>
+    /// <summary>The last download could not complete; what was downloaded is kept.</summary>
     Problem,
 }
 
-public sealed record TextureStatus(TextureStatusKind Kind, string Message);
+/// <param name="Fraction">How much of a running download is done; null when there is no download.</param>
+public sealed record TextureStatus(TextureStatusKind Kind, string Message, float? Fraction = null);
 
-/// <summary>Decides which texture set the installed mod should carry.</summary>
-public static class TextureSetPlan
-{
-    /// <summary>Fingerprint value while textures are asked for but nothing is known about them yet.</summary>
-    public const string Pending = "pendiente";
-
-    /// <summary>
-    /// Until a regeneration has tried to download in this session, the mod should carry what is
-    /// published, so a newer set asks for a regeneration. After that it should carry whatever the
-    /// cache ended up with, so a download that could not complete is not retried in a loop.
-    /// </summary>
-    public static string Desired(bool include, bool downloadAttempted, string cachedSetId, string? publishedSetId)
-    {
-        if (!include)
-        {
-            return string.Empty;
-        }
-
-        if (downloadAttempted)
-        {
-            return cachedSetId;
-        }
-
-        return publishedSetId ?? (cachedSetId.Length == 0 ? Pending : cachedSetId);
-    }
-}
-
-/// <summary>
-/// The plugin's texture cache and what is known about the published repository.
-/// <see cref="StartCheck"/> only reads the manifest, beside the load; the files arrive in
-/// <see cref="DownloadAsync"/>, which a regeneration awaits as its first step and the session also
-/// runs in the background when newer textures are published.
-/// </summary>
-public sealed class PluginTextureService(string cacheDirectory, HttpClient http, Uri baseAddress, Func<int, TimeSpan>? retryDelay = null)
-    : IDisposable
+/// <summary>The plugin's texture cache, kept up to date with the published repository.</summary>
+public sealed class PluginTextureService
 {
     /// <summary>Fewer than the desktop default: the plugin shares the network with the game.</summary>
     public const int Parallelism = 4;
 
     public static readonly Uri PublishedRepository = new("https://raw.githubusercontent.com/JadeArkadian/FFXIV-Spanish-Textures/main/");
 
-    private static readonly TextureStatus IdleStatus = new(TextureStatusKind.Idle, Strings.TexturesIdle);
-    private CancellationTokenSource? _check;
-    private volatile TextureStatus _status = IdleStatus;
-    private volatile string _setId = string.Empty;
-    private volatile string? _publishedSetId;
+    private static readonly TextureStatus Idle = new(TextureStatusKind.Idle, Strings.TexturesIdle);
+    private readonly string _cacheDirectory;
+    private readonly HttpClient _http;
+    private readonly Uri _baseAddress;
+    private readonly Func<int, TimeSpan>? _retryDelay;
+    private volatile TextureStatus _status = Idle;
+    private volatile IReadOnlyDictionary<string, int> _publishedByCategory = new Dictionary<string, int>();
     private long _cacheBytes;
-    private int _changed;
 
-    /// <summary>Directory handed to the pipeline as <see cref="PatchRequest.TextureCachePath"/>.</summary>
-    public string CachePath => cacheDirectory;
+    public PluginTextureService(string cacheDirectory, HttpClient http, Uri baseAddress, Func<int, TimeSpan>? retryDelay = null)
+    {
+        (_cacheDirectory, _http, _baseAddress, _retryDelay) = (cacheDirectory, http, baseAddress, retryDelay);
+        try
+        {
+            Measure(new TextureCache(cacheDirectory));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Unreadable: the size stays unknown, as if empty.
+        }
+    }
 
     public TextureStatus Status => _status;
 
-    /// <summary>Identifies the cached textures a build would use; empty when there are none.</summary>
-    public string SetId => _setId;
-
-    /// <summary>Identifies the published textures; null until a check or a download has read the manifest.</summary>
-    public string? PublishedSetId => _publishedSetId;
-
-    /// <summary>True while there is something downloaded to delete.</summary>
-    public bool HasCache => _setId.Length > 0;
+    /// <summary>Published textures per category; empty until a download has read the manifest.</summary>
+    public IReadOnlyDictionary<string, int> PublishedByCategory => _publishedByCategory;
 
     public long CacheBytes => Interlocked.Read(ref _cacheBytes);
 
-    /// <summary>The check in flight, for callers that must wait for it (disposal, tests).</summary>
-    public Task Running { get; private set; } = Task.CompletedTask;
-
-    /// <summary>True once after the published set turned out to differ from the cached one; the game thread polls it.</summary>
-    public bool ConsumeChanged() => Interlocked.Exchange(ref _changed, 0) != 0;
-
-    /// <summary>Reads what the cache already holds.</summary>
-    public void Initialize() => ReadCache(new TextureCache(cacheDirectory));
-
-    /// <summary>Reads the published manifest in the background. It downloads no texture.</summary>
-    public void StartCheck()
-    {
-        Stop();
-        var check = _check = new CancellationTokenSource();
-        _status = new TextureStatus(TextureStatusKind.Working, "Comprobando texturas…");
-        Running = Task.Run(() => CheckAsync(check.Token));
-    }
-
-    /// <summary>Stops a running check.</summary>
-    public void Stop()
-    {
-        _check?.Cancel();
-        _check = null;
-        _status = IdleStatus;
-    }
-
     /// <summary>
-    /// Downloads whatever the cache lacks. True when the cache then holds everything published;
-    /// false leaves it with what it could get, still usable.
+    /// Downloads what the cache lacks of the active categories, telling of each texture as it can be
+    /// used. Whatever happens ends in <see cref="Status"/>. With no active category it does nothing.
     /// </summary>
-    public async Task<bool> DownloadAsync(Action<string>? report, CancellationToken cancellation)
+    public async Task DownloadAsync(IReadOnlySet<string> activeCategories, Action<TextureManifestEntry> stored, CancellationToken cancellation)
     {
-        void Say(TextureStatusKind kind, string message)
+        if (activeCategories.Count == 0)
         {
-            _status = new TextureStatus(kind, message);
-            report?.Invoke(message);
+            _status = Idle;
+            return;
         }
 
-        Say(TextureStatusKind.Working, "Comprobando texturas…");
-        var cache = new TextureCache(cacheDirectory);
+        _status = new TextureStatus(TextureStatusKind.Working, Strings.TexturesChecking);
+        var cache = new TextureCache(_cacheDirectory);
         try
         {
             var progress = new InlineProgress(update =>
             {
                 if (update.Total > 0)
                 {
-                    Say(TextureStatusKind.Working,
-                        Loc.Format(Strings.TexturesDownloading, update.Done, update.Total, Megabytes(update.BytesDone), Megabytes(update.BytesTotal)));
+                    _status = new TextureStatus(TextureStatusKind.Working,
+                        Loc.Format(Strings.TexturesDownloading, update.Done, update.Total, Megabytes(update.BytesDone), Megabytes(update.BytesTotal)),
+                        (float)update.Done / update.Total);
                 }
             });
-            var result = await CreateDownloader(cache).UpdateAsync(progress, cancellation).ConfigureAwait(false);
-            ReadCache(cache);
+            var result = await new TextureDownloader(_http, _baseAddress, cache, _retryDelay, Parallelism, stored, IconPriority.Rank,
+                    entry => activeCategories.Contains(TextureCategoryCatalog.Of(entry.Path)))
+                .UpdateAsync(progress, cancellation).ConfigureAwait(false);
             if (result.Manifest is { IsSupported: true } manifest)
             {
-                _publishedSetId = Identify(TextureCache.Storable(manifest));
+                _publishedByCategory = TextureCache.Storable(manifest).CountBy(entry => TextureCategoryCatalog.Of(entry.Path)).ToDictionary();
             }
 
-            if (result.Status == TextureUpdateStatus.Complete)
+            Measure(cache);
+            _status = result switch
             {
-                Say(TextureStatusKind.Ready, ReadyMessage(cache));
-                return true;
-            }
-
-            Say(TextureStatusKind.Problem, result.Status switch
-            {
-                TextureUpdateStatus.UnsupportedManifest => Strings.TexturesNeedNewerPlugin,
-                _ when result.Manifest is null => Strings.TexturesRepositoryUnreachableUsingCache,
-                _ => Loc.Format(Strings.TexturesMissingUsingCache, result.Missing),
-            });
-            return false;
+                { Status: TextureUpdateStatus.Complete } => new(TextureStatusKind.Ready, Strings.TexturesUpToDate),
+                { Status: TextureUpdateStatus.UnsupportedManifest } => new(TextureStatusKind.Problem, Strings.TexturesNeedNewerPlugin),
+                { Manifest: null } => new(TextureStatusKind.Problem, Strings.TexturesRepositoryUnreachable),
+                _ => new(TextureStatusKind.Problem, Loc.Format(Strings.TexturesMissing, result.Missing)),
+            };
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
             // Leave "Working" behind: nobody else resets the status of an abandoned download.
-            ReadCache(cache);
-            Say(TextureStatusKind.Problem, Strings.TexturesDownloadCancelled);
+            Measure(cache);
+            _status = Idle;
             throw;
         }
         catch (Exception exception) when (exception is IOException or HttpRequestException or UnauthorizedAccessException)
         {
-            ReadCache(cache);
-            Say(TextureStatusKind.Problem, Loc.Format(Strings.TexturesDownloadFailed, exception.Message));
-            return false;
+            _status = new TextureStatus(TextureStatusKind.Problem, Loc.Format(Strings.TexturesDownloadFailed, exception.Message));
         }
     }
 
-    /// <summary>Deletes every cached texture.</summary>
+    /// <summary>Deletes every cached texture. Never while a download runs.</summary>
     public void Purge()
     {
-        Stop();
-        var cache = new TextureCache(cacheDirectory);
+        var cache = new TextureCache(_cacheDirectory);
         cache.Purge();
-        ReadCache(cache);
-        _publishedSetId = null;
+        Measure(cache);
+        _status = Idle;
     }
-
-    public void Dispose() => Stop();
-
-    private async Task CheckAsync(CancellationToken cancellation)
-    {
-        try
-        {
-            var cache = new TextureCache(cacheDirectory);
-            var manifest = await CreateDownloader(cache).FetchManifestAsync(cancellation).ConfigureAwait(false);
-            if (cancellation.IsCancellationRequested)
-            {
-                return;
-            }
-
-            if (manifest is null)
-            {
-                _status = new TextureStatus(TextureStatusKind.Problem, Strings.TexturesRepositoryUnreachable);
-                return;
-            }
-
-            if (!manifest.IsSupported)
-            {
-                _status = new TextureStatus(TextureStatusKind.Problem, Strings.TexturesNeedNewerPlugin);
-                return;
-            }
-
-            var published = Identify(TextureCache.Storable(manifest));
-            _publishedSetId = published;
-            if (StringComparer.Ordinal.Equals(published, _setId))
-            {
-                _status = new TextureStatus(TextureStatusKind.Ready, ReadyMessage(cache));
-                return;
-            }
-
-            var pending = cache.Diff(manifest);
-            _status = new TextureStatus(
-                TextureStatusKind.UpdateAvailable,
-                Loc.Format(Strings.TexturesPending, pending.ToDownload.Count, Megabytes(pending.DownloadBytes)));
-            Interlocked.Exchange(ref _changed, 1);
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch (Exception exception) when (exception is IOException or HttpRequestException or UnauthorizedAccessException)
-        {
-            _status = new TextureStatus(TextureStatusKind.Problem, Loc.Format(Strings.TexturesCheckFailed, exception.Message));
-        }
-    }
-
-    private TextureDownloader CreateDownloader(TextureCache cache) => new(http, baseAddress, cache, retryDelay, Parallelism);
-
-    private void ReadCache(TextureCache cache)
-    {
-        var entries = cache.Entries();
-        _setId = Identify(entries);
-        Interlocked.Exchange(ref _cacheBytes, entries.Sum(entry => entry.Size));
-    }
-
-    private string ReadyMessage(TextureCache cache)
-        => Loc.Format(Strings.TexturesUpToDate, cache.Entries().Count, Megabytes(CacheBytes));
-
-    private static string Identify(IReadOnlyList<TextureManifestEntry> entries)
-        => entries.Count == 0
-            ? string.Empty
-            : Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(
-                string.Join('\n', entries.OrderBy(entry => entry.Path, StringComparer.Ordinal).Select(entry => $"{entry.Path}:{entry.Sha256}")))));
 
     public static string Megabytes(long bytes) => (bytes / 1048576.0).ToString("N1", Loc.Culture) + " MB";
+
+    private void Measure(TextureCache cache) => Interlocked.Exchange(ref _cacheBytes, cache.SizeBytes());
 
     /// <summary>Reports on the calling thread: there is no UI thread to marshal to here.</summary>
     private sealed class InlineProgress(Action<TextureDownloadProgress> report) : IProgress<TextureDownloadProgress>

@@ -53,180 +53,111 @@ public sealed class PluginTextureServiceTests : IDisposable
 
     private static readonly CancellationToken None = CancellationToken.None;
 
+    private static readonly HashSet<string> Titles = ["titulos"];
+    private const string Title = "ui/icon/181000/en/181001.tex";
+    private const string OtherTitle = "ui/icon/181000/en/181002_hr1.tex";
+    private const string Video = "ui/icon/125000/en/125001.tex";
+
+    private static void Ignore(TextureManifestEntry entry)
+    {
+    }
+
     [Fact]
     public async Task ACancelledDownload_Throws_AndDoesNotStayWorking()
     {
-        server.Publish(("ui/a.tex", "a"));
-        using var service = Create();
-        service.Initialize();
+        server.Publish((Title, "a"));
+        var service = Create();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => service.DownloadAsync(null, new CancellationToken(canceled: true)));
-
-        Assert.Equal(TextureStatusKind.Problem, service.Status.Kind);
-    }
-
-    [Fact]
-    public void ANewService_KnowsNothingAndHasNoCache()
-    {
-        using var service = Create();
-        service.Initialize();
+            () => service.DownloadAsync(Titles, Ignore, new CancellationToken(canceled: true)));
 
         Assert.Equal(TextureStatusKind.Idle, service.Status.Kind);
-        Assert.Equal(string.Empty, service.SetId);
-        Assert.Null(service.PublishedSetId);
-        Assert.False(service.HasCache);
-        Assert.False(service.ConsumeChanged());
     }
 
     [Fact]
-    public async Task Check_ReadsTheManifestButDownloadsNoTexture()
+    public async Task Download_FetchesOnlyTheActiveCategories()
     {
-        server.Publish(("ui/a.tex", "a"), ("ui/b.tex", "b"));
-        using var service = Create();
-        service.Initialize();
+        server.Publish((Title, "aa"), (Video, "b"));
+        var service = Create();
+        var stored = new List<string>();
 
-        service.StartCheck();
-        await service.Running;
+        await service.DownloadAsync(Titles, entry => stored.Add(entry.Path), None);
 
-        Assert.Equal(["manifest.json"], server.Requests);
-        Assert.False(service.HasCache);
-        Assert.Equal(TextureStatusKind.UpdateAvailable, service.Status.Kind);
-        Assert.Contains("2", service.Status.Message);
-        Assert.NotNull(service.PublishedSetId);
-        Assert.True(service.ConsumeChanged());      // the installed mod is now behind what is published
-        Assert.False(service.ConsumeChanged());
-    }
-
-    [Fact]
-    public async Task Download_FillsTheCacheAndMatchesWhatIsPublished()
-    {
-        server.Publish(("ui/a.tex", "a"), ("ui/b.tex", "bb"));
-        using var service = Create();
-        service.Initialize();
-        var reports = new List<string>();
-
-        var complete = await service.DownloadAsync(reports.Add, None);
-
-        Assert.True(complete);
-        Assert.True(service.HasCache);
-        Assert.Equal(3, service.CacheBytes);
-        Assert.Equal(service.PublishedSetId, service.SetId);
+        Assert.Equal([Title], stored);
+        Assert.DoesNotContain("tex/" + Video + ".zst", server.Requests);
+        Assert.Equal(2, service.CacheBytes);
         Assert.Equal(TextureStatusKind.Ready, service.Status.Kind);
-        Assert.Contains(reports, line => line.StartsWith(FFXIVSpanishPatcher.Plugin.Resources.Strings.TexturesDownloading[..10], StringComparison.Ordinal));
     }
 
     [Fact]
-    public async Task Check_APublishedEntryTheCacheRefuses_IsNotAPendingDownloadForever()
+    public async Task Download_WithNoActiveCategory_NeverTouchesTheNetwork()
     {
-        server.Publish(("ui/a.tex", "a"), ("exd/addon_0_en.exd", "b"));
-        using var service = Create();
-        service.Initialize();
-        await service.DownloadAsync(null, None);
+        server.Publish((Title, "a"));
+        var service = Create();
 
-        service.StartCheck();
-        await service.Running;
+        await service.DownloadAsync(new HashSet<string>(), Ignore, None);
 
-        Assert.Equal(TextureStatusKind.Ready, service.Status.Kind);
-        Assert.Equal(service.PublishedSetId, service.SetId);
+        Assert.Empty(server.Requests);
+        Assert.Equal(TextureStatusKind.Idle, service.Status.Kind);
     }
 
     [Fact]
-    public async Task Check_WithAnUpToDateCache_AnnouncesNothing()
+    public async Task Published_counts_by_category()
     {
-        server.Publish(("ui/a.tex", "a"));
-        using (var first = Create())
-        {
-            first.Initialize();
-            await first.DownloadAsync(null, None);
-        }
+        server.Publish((Title, "a"), (OtherTitle, "b"), ("ui/c.tex", "c"));
+        var service = Create();
+        Assert.Empty(service.PublishedByCategory);
 
-        using var service = Create();
-        service.Initialize();        // a new plugin load over the same cache
-        service.StartCheck();
-        await service.Running;
+        await service.DownloadAsync(Titles, Ignore, None);
 
-        Assert.Equal(TextureStatusKind.Ready, service.Status.Kind);
-        Assert.Equal(service.PublishedSetId, service.SetId);
-        Assert.False(service.ConsumeChanged());
+        Assert.Equal(2, service.PublishedByCategory["titulos"]);
+        Assert.Equal(1, service.PublishedByCategory["otros"]);
+        Assert.False(service.PublishedByCategory.ContainsKey("videos"));
     }
 
     [Fact]
-    public async Task Check_AfterATextureChanges_AnnouncesIt()
+    public async Task Download_AnUnreachableRepository_IsAProblem()
     {
-        server.Publish(("ui/a.tex", "old"));
-        using var service = Create();
-        service.Initialize();
-        await service.DownloadAsync(null, None);
-        var cached = service.SetId;
+        var service = Create();
 
-        server.Publish(("ui/a.tex", "new"));
-        service.StartCheck();
-        await service.Running;
-
-        Assert.Equal(cached, service.SetId);                 // still the old textures on disk
-        Assert.NotEqual(cached, service.PublishedSetId);
-        Assert.True(service.ConsumeChanged());
-    }
-
-    [Fact]
-    public async Task Check_AnUnreachableRepository_IsAProblemAndAnnouncesNothing()
-    {
-        using var service = Create();
-        service.Initialize();
-
-        service.StartCheck();
-        await service.Running;
+        await service.DownloadAsync(Titles, Ignore, None);
 
         Assert.Equal(TextureStatusKind.Problem, service.Status.Kind);
-        Assert.Null(service.PublishedSetId);
-        Assert.False(service.ConsumeChanged());
+        Assert.Empty(service.PublishedByCategory);
     }
 
     [Fact]
     public async Task Download_ThatCannotComplete_KeepsWhatItGot()
     {
-        server.Publish(("ui/a.tex", "a"), ("ui/b.tex", "b"));
-        server.Files.TryRemove("tex/ui/b.tex.zst", out _);
-        using var service = Create();
-        service.Initialize();
+        server.Publish((Title, "a"), (OtherTitle, "b"));
+        server.Files.TryRemove("tex/" + OtherTitle + ".zst", out _);
+        var service = Create();
 
-        var complete = await service.DownloadAsync(null, None);
+        await service.DownloadAsync(Titles, Ignore, None);
 
-        Assert.False(complete);
-        Assert.True(service.HasCache);                        // a.tex is usable
-        Assert.NotEqual(service.PublishedSetId, service.SetId);
+        Assert.Equal(1, service.CacheBytes);
         Assert.Equal(TextureStatusKind.Problem, service.Status.Kind);
     }
 
     [Fact]
-    public async Task Purge_EmptiesTheCacheAndForgetsWhatWasPublished()
+    public async Task Purge_EmptiesTheCache()
     {
-        server.Publish(("ui/a.tex", "a"));
-        using var service = Create();
-        service.Initialize();
-        await service.DownloadAsync(null, None);
+        server.Publish((Title, "a"));
+        var service = Create();
+        await service.DownloadAsync(Titles, Ignore, None);
 
         service.Purge();
 
-        Assert.False(service.HasCache);
         Assert.Equal(0, service.CacheBytes);
-        Assert.Null(service.PublishedSetId);
         Assert.Empty(new TextureCache(directory).Entries());
     }
 
-    [Theory]
-    // textures off: the mod carries none, whatever is cached or published
-    [InlineData(false, false, "cached", "published", "")]
-    // just ticked, nothing known: a value that differs from "no textures", so a regeneration is asked for
-    [InlineData(true, false, "", null, TextureSetPlan.Pending)]
-    // ticked with a cache and no news from the repository: carry the cache
-    [InlineData(true, false, "cached", null, "cached")]
-    // the repository has a newer set: ask for it
-    [InlineData(true, false, "cached", "published", "published")]
-    // a regeneration already tried: settle for what the cache has, even if it is behind
-    [InlineData(true, true, "cached", "published", "cached")]
-    [InlineData(true, true, "", "published", "")]
-    public void DesiredSet(bool include, bool attempted, string cached, string? published, string expected)
-        => Assert.Equal(expected, TextureSetPlan.Desired(include, attempted, cached, published));
+    [Fact]
+    public async Task ANewService_KnowsTheSizeOfTheCache()
+    {
+        server.Publish((Title, "abc"));
+        await Create().DownloadAsync(Titles, Ignore, None);
+
+        Assert.Equal(3, Create().CacheBytes);
+    }
 }

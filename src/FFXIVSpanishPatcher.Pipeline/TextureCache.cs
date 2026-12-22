@@ -56,12 +56,13 @@ public sealed class TextureCache(string directory)
         [.. published.Textures.Where(t => IsSafe(t) && (t.Dictionary is null || published.DictionaryOf(t) is not null))];
 
     /// <summary>Compares the cache with what is published now.</summary>
-    public TextureDelta Diff(TextureManifest published)
+    /// <param name="include">Which published textures are wanted; the others stay as they are. Without it, all of them.</param>
+    public TextureDelta Diff(TextureManifest published, Func<TextureManifestEntry, bool>? include = null)
     {
         var cached = Entries().ToDictionary(t => t.Path, StringComparer.Ordinal);
         var wanted = published.Textures.Select(t => t.Path).ToHashSet(StringComparer.Ordinal);
         TextureManifestEntry[] toDownload =
-            [.. published.Textures.Where(t => IsSafe(t) && (!cached.TryGetValue(t.Path, out var have) || have.Sha256 != t.Sha256))];
+            [.. published.Textures.Where(t => IsSafe(t) && include?.Invoke(t) != false && (!cached.TryGetValue(t.Path, out var have) || have.Sha256 != t.Sha256))];
         return new TextureDelta(
             toDownload,
             [.. cached.Keys.Where(path => !wanted.Contains(path)).Order(StringComparer.Ordinal)],

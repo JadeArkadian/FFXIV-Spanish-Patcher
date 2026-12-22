@@ -83,6 +83,62 @@ public sealed class TextureDownloaderTests : IDisposable
     }
 
     [Fact]
+    public async Task Update_TellsOfEachTextureAsItIsStored()
+    {
+        server.PublishManifest(server.Publish("ui/a.tex", "a"), server.Publish("ui/b.tex", "bb"));
+        var cache = new TextureCache(directory);
+        var stored = new List<string>();
+        var downloader = new TextureDownloader(new HttpClient(server), Base, cache, _ => TimeSpan.Zero, stored: entry =>
+        {
+            // Usable the moment it is told: the file is already in place.
+            Assert.True(File.Exists(cache.FilePath(entry.Path)));
+            lock (stored)
+            {
+                stored.Add(entry.Path);
+            }
+        });
+
+        await downloader.UpdateAsync(cancellation: TestContext.Current.CancellationToken);
+
+        Assert.Equal(["ui/a.tex", "ui/b.tex"], stored.Order());
+    }
+
+    [Fact]
+    public async Task Update_AsksForTheMostWantedFirst()
+    {
+        server.PublishManifest(
+            server.Publish("ui/a.tex", "a"), server.Publish("ui/b.tex", "b"), server.Publish("ui/c.tex", "c"), server.Publish("ui/d.tex", "d"));
+        var downloader = new TextureDownloader(
+            new HttpClient(server), Base, new TextureCache(directory), _ => TimeSpan.Zero, parallelism: 1,
+            priority: path => path is "ui/c.tex" or "ui/d.tex" ? 0 : 1);
+        var asked = new List<string>();
+        server.OnRequest = asked.Add;
+
+        await downloader.UpdateAsync(cancellation: TestContext.Current.CancellationToken);
+
+        // Same priority keeps path order.
+        Assert.Equal(["manifest.json", "tex/ui/c.tex.zst", "tex/ui/d.tex.zst", "tex/ui/a.tex.zst", "tex/ui/b.tex.zst"], asked);
+    }
+
+    [Fact]
+    public async Task Only_included_textures_are_downloaded()
+    {
+        var gone = server.Publish("ui/gone.tex", "g");
+        server.PublishManifest(server.Publish("ui/a.tex", "a"), gone);
+        var (all, cache) = Create();
+        await all.UpdateAsync(cancellation: TestContext.Current.CancellationToken);
+
+        // Turned off: what is cached stays, even when a newer one is published.
+        server.PublishManifest(server.Publish("ui/a.tex", "newer"), server.Publish("ui/b.tex", "b"), server.Publish("ui/c.tex", "c"));
+        var some = new TextureDownloader(new HttpClient(server), Base, cache, _ => TimeSpan.Zero, include: entry => entry.Path == "ui/b.tex");
+        var result = await some.UpdateAsync(cancellation: TestContext.Current.CancellationToken);
+
+        Assert.Equal(TextureUpdateStatus.Complete, result.Status);
+        Assert.Equal(["ui/a.tex", "ui/b.tex"], cache.Entries().Select(entry => entry.Path).Order());
+        Assert.Equal(1, cache.Entries().Single(entry => entry.Path == "ui/a.tex").Size);
+    }
+
+    [Fact]
     public async Task Update_FetchesOnlyTheDeltaAndDropsWhatIsGone()
     {
         var kept = server.Publish("ui/kept.tex", "kept");
