@@ -30,6 +30,8 @@ public sealed class Plugin : IAsyncDalamudPlugin
     [PluginService] internal static IGameInteropProvider Interop { get; private set; } = null!;
     [PluginService] internal static IDtrBar DtrBar { get; private set; } = null!;
     [PluginService] internal static ICondition Condition { get; private set; } = null!;
+    [PluginService] internal static INamePlateGui NamePlates { get; private set; } = null!;
+    [PluginService] internal static IObjectTable Objects { get; private set; } = null!;
 
     private readonly TranslationManagerSession _session;
     private readonly TranslationManagerWindow _window;
@@ -48,7 +50,9 @@ public sealed class Plugin : IAsyncDalamudPlugin
             Interop,
             DtrBar,
             ClientState,
-            Condition);
+            Condition,
+            NamePlates,
+            Objects);
         _session = new TranslationManagerSession(dalamud, new TranslationManagerNotifications(dalamud));
         _window = new TranslationManagerWindow(dalamud, _session, OpenReport);
 

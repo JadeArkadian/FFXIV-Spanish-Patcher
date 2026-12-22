@@ -203,6 +203,11 @@ internal sealed unsafe class RowStore(IGameHeap heap)
             {
                 Unlink(forgotten[i].OriginalHash, row);
                 Unlink(forgotten[i].SpanishHash, row);
+                if (_inactive.Contains(_entries[position].Sheet))
+                {
+                    continue;
+                }
+
                 var target = (byte*)_entries[position].Data + forgotten[i].Offset;
                 Retired.Add(
                     MemoryMarshal.CreateReadOnlySpanFromNullTerminated(target + (forgotten[i].Original & TextOffsetMask)),
@@ -290,6 +295,12 @@ internal sealed unsafe class RowStore(IGameHeap heap)
         lock (_lock)
         {
             if (!_texts.TryGetValue(hash, out var link) || link.Ambiguous)
+            {
+                return null;
+            }
+
+            // The original of an inactive category stays: its Spanish is not to be shown.
+            if (link.IsOriginal && _inactive.Contains(_entries[_index[link.Row]].Sheet))
             {
                 return null;
             }

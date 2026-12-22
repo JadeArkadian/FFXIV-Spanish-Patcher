@@ -62,7 +62,8 @@ internal sealed class TranslationEngine : IAsyncDisposable
     private int _adoptedRows;
     private bool _switchPending;
     private bool _showing;
-    private bool _layoutWarned;
+    private bool _titlesWarned;
+    private bool _tooltipsWarned;
     private volatile bool _typing;
 
     public TranslationEngine(DalamudServices dalamud, string directory, string pluginVersion)
@@ -170,15 +171,16 @@ internal sealed class TranslationEngine : IAsyncDisposable
 
         // Activated with the game running, after a deactivation left it in the original language:
         // what is on screen comes back as a release would, once the code is compiled. At a cold
-        // start nothing changes. A press before that does it itself.
+        // start nothing changes. With the key held it waits for the release.
         // shortcut: a name the player chose that matches a game text in an open window turns Spanish too (no press tells them apart).
-        if (_switchPending && _warm?.IsCompleted != false)
+        if (_switchPending && !_showing && _warm?.IsCompleted != false)
         {
             _switchPending = false;
-            if (!_showing)
-            {
-                _screen.Toggle(false);
-            }
+
+            // The names already on screen are found by the text the rows give now: back to the
+            // original first, as what is on screen.
+            _hooks.Rows.Show(original: true);
+            _screen.Toggle(false);
         }
 
         // Never switched while typing in a window, the plugin's own included.
@@ -197,10 +199,16 @@ internal sealed class TranslationEngine : IAsyncDisposable
         _showing = held;
         Keep(_screen.Toggle(held));
         _textures.Show(held);
-        if (_screen.LayoutFailure is { } layout && !_layoutWarned)
+        WarnOnce(_screen.TitlesFailure, ref _titlesWarned);
+        WarnOnce(_screen.TooltipsFailure, ref _tooltipsWarned);
+    }
+
+    private void WarnOnce(string? failure, ref bool warned)
+    {
+        if (failure is not null && !warned)
         {
-            _layoutWarned = true;
-            _dalamud.Log.Warning(layout);
+            warned = true;
+            _dalamud.Log.Warning(failure);
         }
     }
 
@@ -238,10 +246,14 @@ internal sealed class TranslationEngine : IAsyncDisposable
             return;
         }
 
+        _hooks.ForgetPairs();
         _hooks.Rows.SetInactiveSheets(InactiveSheets(_texts));
         if (!_showing && _adopted)
         {
             _screen?.Toggle(false);
+
+            // Turning a category off pairs its texts the other way round.
+            _hooks.ForgetPairs();
         }
     }
 
@@ -306,9 +318,10 @@ internal sealed class TranslationEngine : IAsyncDisposable
             text.AppendLine(CultureInfo.InvariantCulture, $"Live translated rows: {rows.RowCount:N0}; cells: {rows.CellCount:N0}; added memory: {rows.ExtraBytes / 1048576.0:N1} MiB; adopted at start: {_adoptedRows:N0}");
             text.AppendLine(CultureInfo.InvariantCulture, $"Cells that arrived already in Spanish: {rows.AlreadySpanish:N0}");
             text.AppendLine(CultureInfo.InvariantCulture, $"SetText: recording took {hooks.SetTextTime.TotalMilliseconds:N1} ms; nodes recorded {hooks.Given.Count:N0}{(hooks.SetTextFailure is { } setTextFailure ? $"; failure: {setTextFailure}" : "")}; pairs from freed rows {rows.Retired.Count:N0}");
-            if (hooks.Failure is { } failure)
+            text.AppendLine(CultureInfo.InvariantCulture, $"Composed in the other language: {hooks.ComposedCount:N0} in {hooks.ComposeTime.TotalMilliseconds:N0} ms; pairs kept {hooks.Composed.Count:N0}");
+            if (hooks.Failure is { } rowsFailure)
             {
-                text.AppendLine($"Failure: {failure}");
+                text.AppendLine($"Failure: {rowsFailure}");
             }
         }
 
@@ -324,13 +337,16 @@ internal sealed class TranslationEngine : IAsyncDisposable
 
             if (_toggles.LastOrDefault(toggle => toggle.ToOriginal) is { } last)
             {
-                text.AppendLine(CultureInfo.InvariantCulture, $"Last press, visible texts: labels {last.Labels}, exact {last.Exact}, composed {last.Composed}, ambiguous {last.Ambiguous}, unknown {last.Unknown}");
+                text.AppendLine(CultureInfo.InvariantCulture, $"Last press, visible texts: labels {last.Labels}, exact {last.Exact}, composed {last.Composed}, ambiguous {last.Ambiguous}, unknown {last.Unknown}, names {last.Names}");
             }
         }
 
-        if (_screen?.LayoutFailure is { } layout)
+        foreach (var failure in new[] { _screen?.TitlesFailure, _screen?.TooltipsFailure, _hooks?.ComposeFailure, _hooks?.NamesFailure })
         {
-            text.AppendLine($"Failure: {layout}");
+            if (failure is not null)
+            {
+                text.AppendLine($"Failure: {failure}");
+            }
         }
 
         return text.ToString();
@@ -459,13 +475,13 @@ internal sealed class TranslationEngine : IAsyncDisposable
         TextCountsByCategory = texts.CountByDomain();
         try
         {
-            (_adopted, _adoptedRows, _showing, _layoutWarned) = (false, 0, false, false);
+            (_adopted, _adoptedRows, _showing, _titlesWarned, _tooltipsWarned) = (false, 0, false, false, false);
             _texts = texts;
             _hooks = new GameHooks(_dalamud.SigScanner, _dalamud.Interop, _dalamud.Log, texts, new GameTexts(texts, _dalamud.DataManager.GameData, GameLanguage.Of(_dalamud.DataManager.Language)));
             _hooks.Rows.SetInactiveSheets(InactiveSheets(texts));
             _guard.Arm();
             _hooks.Enable();
-            _screen = new ScreenRefresher(_hooks);
+            _screen = new ScreenRefresher(_hooks, _dalamud.NamePlates, _dalamud.Objects);
             _textures.Start();
 
             // Compiles the plugin's code while the rows are adopted: the first switch of the screen

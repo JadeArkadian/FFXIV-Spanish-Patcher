@@ -20,4 +20,6 @@ internal sealed record DalamudServices(
     IGameInteropProvider Interop,
     IDtrBar DtrBar,
     IClientState ClientState,
-    ICondition Condition);
+    ICondition Condition,
+    INamePlateGui NamePlates,
+    IObjectTable Objects);

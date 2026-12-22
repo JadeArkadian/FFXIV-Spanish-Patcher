@@ -17,6 +17,8 @@ internal static class GameCode
     public const string Clear = "40 56 48 83 EC 20 0F B6 01";
     public const string Macro = "48 89 5C 24 08 4C 89 4C 24 20 4C 89 44 24 18 55 56 57 41 54 41 55 41 56 41 57 48 83 EC 30 0F B6 02";
 
+    public const string ObjectName = "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 48 89 7C 24 20 41 56 48 83 EC 20 8B D9 41 8B E9 48 8B 0D ?? ?? ?? ?? 45 8B F0 8B F2 E8";
+
     // ExcelModule's lookup of the n-th loaded sheet: «lea r10,[rcx+lists] / xor ecx,ecx / lea r8,[r10+count]».
     public const string SheetList = "4C 8D 91 ?? ?? ?? ?? 33 C9 4D 8D 42 ??";
 
@@ -40,9 +42,24 @@ internal static class GameCode
     public static readonly (string Name, string Signature)[] Functions =
     [
         ("table StoreRow", StoreTable), ("ring StoreRow", StoreRing), ("ExcelRow.Clear", Clear),
-        ("macro formatting", Macro),
+        ("macro formatting", Macro), ("object name", ObjectName),
         ("loaded sheets", SheetList), ("TextureResourceHandle table", TextureHandleTable),
     ];
+
+    // shortcut: memory FFXIVClientStructs does not map, fixed by hand; the checks where each is used
+    // stop that part of the plugin when a patch moves it. Upgrade when ClientStructs maps them.
+
+    /// <summary>RaptureAtkModule.NamePlateInfo: the id of the title shown, a Title row or <see cref="NoTitle"/>.</summary>
+    public const int NamePlateTitleId = 0x248;
+
+    /// <summary>The title id that makes the game look the title up again.</summary>
+    public const ushort NoTitle = 0xFFFF;
+
+    /// <summary>Above this a title id is no Title row: the offset moved.</summary>
+    public const ushort MaxTitleId = 0x2000;
+
+    /// <summary>AgentActionDetail's refresh flag, 0 or 1; 0x69 is the next field ClientStructs knows.</summary>
+    public const int ActionDetailRefresh = 0x68;
 
     /// <summary>
     /// Virtual functions of the allocator ExcelRow.Clear frees rows with: allocate (size, 0) and free.
@@ -59,9 +76,9 @@ internal static class GameCode
     /// <summary>Debug builds only: the checks named in ConfigDirectory/faults.txt fail on purpose.</summary>
     internal static IReadOnlySet<string> Faults { get; set; } = new HashSet<string>();
 
-    private static bool Fault(string name) => Faults.Contains(name);
+    internal static bool Fault(string name) => Faults.Contains(name);
 #else
-    private static bool Fault(string name) => false;
+    internal static bool Fault(string name) => false;
 #endif
 
     public static nint Single(ISigScanner scanner, string signature, string name)

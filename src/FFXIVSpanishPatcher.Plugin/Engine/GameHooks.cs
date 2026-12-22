@@ -10,7 +10,7 @@ namespace FFXIVSpanishPatcher.Plugin.Engine;
 
 /// <summary>
 /// Hooks on a row's life: when the game stores it and when it frees it. Nothing here runs when the
-/// game reads a text. Addresses and their meaning are documented in docs/evolucion-plugin-directo/MECANISMO.md.
+/// game reads a text. Addresses and their meaning are documented in docs/evolucion-v0.7.5/MECANISMO.md.
 /// </summary>
 internal sealed unsafe partial class GameHooks : IGameHeap, IDisposable
 {
@@ -86,6 +86,27 @@ internal sealed unsafe partial class GameHooks : IGameHeap, IDisposable
         _storeRingHook = interop.HookFromAddress<StoreRowDelegate>(_storeRing, StoreRing);
         _clearHook = interop.HookFromAddress<ClearDelegate>(clear, Clear);
         _setTextHook = interop.HookFromAddress<SetTextDelegate>(setText, SetText);
+
+        // Without these two the game is still translated: only the key reaches fewer texts.
+        try
+        {
+            _macroHook = interop.HookFromAddress<MacroDelegate>(GameCode.Single(scanner, GameCode.Macro, "macro formatting"), Macro);
+        }
+        catch (Exception exception)
+        {
+            ComposeFailure = exception.Message;
+            log.Warning($"Composed texts will not switch with the key: {exception.Message}");
+        }
+
+        try
+        {
+            _objectName = (delegate* unmanaged<int, uint, uint, uint, byte*>)GameCode.Single(scanner, GameCode.ObjectName, "object name");
+        }
+        catch (Exception exception)
+        {
+            NamesFailure = exception.Message;
+            log.Warning($"Character names will not switch with the key: {exception.Message}");
+        }
     }
 
     /// <summary>The other language of a composed text, or of a cell whose row the game already freed.</summary>
@@ -128,6 +149,7 @@ internal sealed unsafe partial class GameHooks : IGameHeap, IDisposable
         _clearHook.Enable();
         _storeTableHook.Enable();
         _storeRingHook.Enable();
+        _macroHook?.Enable();
         _setTextHook.Enable();
     }
 
@@ -332,6 +354,7 @@ internal sealed unsafe partial class GameHooks : IGameHeap, IDisposable
     public void Dispose()
     {
         _setTextHook.Dispose();
+        _macroHook?.Dispose();
         _storeTableHook.Dispose();
         _storeRingHook.Dispose();
         Rows.Abandon();

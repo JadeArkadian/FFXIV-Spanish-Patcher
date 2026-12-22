@@ -151,4 +151,42 @@ public sealed class LookupsTests
         Assert.Equal("INICIAR\0"u8, choice!.Other);
         Assert.False(ambiguous);
     }
+
+    [Fact]
+    public void A_name_plate_switches_each_line_and_is_remembered()
+    {
+        var fake = new Fake { Cells = { ["Proveedor de combate"] = "Battle Supplier" } };
+        var choice = Lookups.Choose(Lookups.For(Text("Faezghim\n《Proveedor de combate》"), 1, null, 1, toOriginal: true), fake, out _)!;
+        Assert.Equal("Faezghim\n《Battle Supplier》\0"u8, choice.Other);
+        Assert.True(choice.Remember);
+    }
+
+    [Fact]
+    public void A_capitalized_name_comes_back_capitalized_and_is_remembered()
+    {
+        var fake = new Fake { Cells = { ["engarzador de materia"] = "materia melder" } };
+        var choice = Lookups.Choose(Lookups.For(Text("Engarzador de Materia"), 1, null, 1, toOriginal: true), fake, out _)!;
+        Assert.Equal("Materia Melder\0"u8, choice.Other);
+        Assert.True(choice.Remember);
+    }
+
+    [Fact]
+    public void A_shortened_name_is_completed_only_toward_the_original()
+    {
+        var fake = new Fake { Starts = { ["Muelles inferiores de Li"] = "Limsa Lominsa Lower Decks" } };
+        var choice = Lookups.Choose(Lookups.For(Text("Muelles inferiores de Li..."), 1, null, 1, toOriginal: true), fake, out _)!;
+        // The English fits in the room the shortened Spanish took, «...» included.
+        Assert.Equal("Limsa Lominsa Lower Decks\0"u8, choice.Other);
+        Assert.True(choice.Composed);
+        Assert.Null(Lookups.Choose(Lookups.For(Text("Muelles inferiores de Li..."), 1, null, 1, toOriginal: false), fake, out _));
+    }
+
+    [Fact]
+    public void The_cell_the_text_is_wins_over_a_composition_of_the_same_text()
+    {
+        var fake = new Fake { Cells = { ["Cancelar"] = "Cancel" }, Pairs = { ["Cancelar"] = "Abort" } };
+        var choice = Lookups.Choose(Lookups.For(Text("Cancelar"), 1, null, 1, toOriginal: true), fake, out _)!;
+        Assert.Equal("Cancel\0"u8, choice.Other);
+        Assert.False(choice.Composed);
+    }
 }

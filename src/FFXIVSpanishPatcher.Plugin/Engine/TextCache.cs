@@ -62,35 +62,43 @@ internal static class TextCache
         var staging = Path.Combine(workDirectory, "staging");
         try
         {
-            Delete(tree);
-            var resolver = new ExdResolver(game);
-            var source = new ClientExdSource(resolver);
-            var result = new PatchPipeline(
-                EmbeddedTranslationSource.FromAssemblyResource(typeof(TextCache).Assembly, "FFXIVSpanishTranslationManager.translations.dat"),
-                new Backends(resolver, source)).Run(
-                new PatchRequest
-                {
-                    TreeOutputPath = tree,
-                    // Never left at its relative default: the current directory is the game's.
-                    OutputPath = Path.Combine(workDirectory, "unused.pmp"),
-                    StagingPath = staging,
-                    CompatibilityMode = PatchCompatibilityMode.BestEffortVersionMismatch,
-                    MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount - 1),
-                },
-                progress,
-                cancellation);
-            if (!result.Success)
-            {
-                throw new InvalidOperationException($"The pipeline ended with {result.Outcome}.");
-            }
-
-            SpanishTextFile.Build(tree, source, stamp, outputPath);
+            SpanishTextFile.Build(tree, BuildTree(game, workDirectory, cancellation, progress), stamp, outputPath);
         }
         finally
         {
             Delete(tree);
             Delete(staging);
         }
+    }
+
+    /// <summary>Runs the pipeline into <paramref name="workDirectory"/>/tree; returns the game's own pages to compare it with.</summary>
+    internal static IBaseExdSource BuildTree(GameData game, string workDirectory, CancellationToken cancellation,
+        IProgress<PipelineEvent>? progress = null)
+    {
+        var tree = Path.Combine(workDirectory, "tree");
+        Delete(tree);
+        var resolver = new ExdResolver(game);
+        var source = new ClientExdSource(resolver);
+        var result = new PatchPipeline(
+            EmbeddedTranslationSource.FromAssemblyResource(typeof(TextCache).Assembly, "FFXIVSpanishTranslationManager.translations.dat"),
+            new Backends(resolver, source)).Run(
+            new PatchRequest
+            {
+                TreeOutputPath = tree,
+                // Never left at its relative default: the current directory is the game's.
+                OutputPath = Path.Combine(workDirectory, "unused.pmp"),
+                StagingPath = Path.Combine(workDirectory, "staging"),
+                CompatibilityMode = PatchCompatibilityMode.BestEffortVersionMismatch,
+                MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount - 1),
+            },
+            progress,
+            cancellation);
+        if (!result.Success)
+        {
+            throw new InvalidOperationException($"The pipeline ended with {result.Outcome}.");
+        }
+
+        return source;
     }
 
     private static void Delete(string path)

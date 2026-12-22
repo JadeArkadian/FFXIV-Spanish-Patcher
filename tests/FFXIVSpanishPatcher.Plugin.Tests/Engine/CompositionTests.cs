@@ -1,0 +1,115 @@
+using System.Text;
+using FFXIVSpanishPatcher.Plugin.Engine;
+using Xunit;
+
+namespace FFXIVSpanishPatcher.Plugin.Tests.Engine;
+
+public sealed class CompositionTests
+{
+    [Fact]
+    public void A_composed_pair_only_turns_toward_the_language_asked_for()
+    {
+        var composed = new ComposedTexts();
+        composed.Add("Nv. 100"u8, "Lv. 100"u8, composedIsOriginal: false);
+
+        Assert.Equal("Lv. 100\0"u8, composed.Find("Nv. 100"u8, toOriginal: true)!);
+        Assert.Null(composed.Find("Nv. 100"u8, toOriginal: false));
+        Assert.Equal("Nv. 100\0"u8, composed.Find("Lv. 100"u8, toOriginal: false)!);
+        Assert.Null(composed.Find("Lv. 100"u8, toOriginal: true));
+
+        composed.Add("Hola\u0002\u0010\u0001\u0003adiós"u8, "Hi\u0002\u0010\u0001\u0003bye"u8, composedIsOriginal: false);
+        Assert.Equal("Hi\u0002\u0010\u0001\u0003bye\0"u8, composed.Find("Hola\u0002\u0010\u0001\u0003adiós"u8, toOriginal: true)!);
+        Assert.Equal("Hi\rbye\0"u8, composed.Find("Hola\radiós"u8, toOriginal: true)!);
+    }
+
+    [Fact]
+    public void A_name_plate_splits_into_name_and_title()
+    {
+        var parts = Parts.Split("Faezghim\n《Proveedor de combate》"u8)!;
+        Assert.Equal(2, parts.Count);
+        Assert.Equal("Faezghim"u8, parts[0].Inner);
+        Assert.Empty(parts[0].Open);
+        Assert.Equal("Proveedor de combate"u8, parts[1].Inner);
+        Assert.Equal("《"u8, parts[1].Open);
+        Assert.Null(Parts.Split("Sin salto"u8));
+
+        // An item detail joins description and category with carriage returns; each keeps its separator.
+        var lines = Parts.Split("Un lingote.\r\rMaterial"u8)!;
+        Assert.Equal(2, lines.Count);
+        Assert.Equal("\r\r"u8, lines[1].Before);
+        Assert.Equal("Material"u8, lines[1].Inner);
+
+        // An item name in colour: the name alone between its colour payloads.
+        var coloured = Parts.Split([0x02, 0x48, 0x04, 0xF2, 0x02, 0x25, 0x03, .. "Espada"u8, 0x02, 0x48, 0x02, 0x01, 0x03])!;
+        Assert.Equal("Espada"u8, coloured[0].Inner);
+        Assert.Equal(7, coloured[0].Before.Length);
+        Assert.Equal(5, coloured[1].Before.Length);
+        Assert.Empty(coloured[1].Inner);
+
+        // A numbered rank in colour: the name alone, the number kept in front.
+        var rank = Parts.Split([0x02, 0x48, 0x02, 0x3B, 0x03, .. "3. Amistoso"u8, 0x02, 0x48, 0x02, 0x01, 0x03])!;
+        Assert.Equal("3. "u8, rank[0].Open);
+        Assert.Equal("Amistoso"u8, rank[0].Inner);
+        Assert.Equal("Nv. 100"u8, Parts.Split([.. "Nv. 100"u8, 0x02, 0x48, 0x02, 0x01, 0x03])![0].Inner);
+    }
+
+    [Fact]
+    public void A_composed_text_is_found_when_a_window_encodes_its_payloads_its_own_way()
+    {
+        // A Gpose tooltip: formatted with line break payloads and an icon, shown with carriage returns
+        // and the icon encoded again.
+        var composed = new ComposedTexts();
+        byte[] spanish = [.. "Mirar a cámara:"u8, 0x02, 0x10, 0x01, 0x03, .. "Mando: "u8, 0x02, 0x1E, 0x02, 0x0C, 0x03, .. " Botón"u8];
+        byte[] english = [.. "Face Camera:"u8, 0x02, 0x10, 0x01, 0x03, .. "Gamepad: "u8, 0x02, 0x1E, 0x02, 0x0C, 0x03, .. " Button"u8];
+        composed.Add(spanish, english, composedIsOriginal: false);
+
+        byte[] shown = [.. "Mirar a cámara:\rMando: "u8, 0x02, 0x1E, 0x03, 0x0C, 0x01, 0x03, .. " Botón"u8];
+        byte[] expected = [.. "Face Camera:\rGamepad: "u8, 0x02, 0x1E, 0x03, 0x0C, 0x01, 0x03, .. " Button"u8, 0];
+        Assert.Equal(expected, composed.FindByShape(shown, toOriginal: true));
+        Assert.Null(composed.FindByShape(shown, toOriginal: false));
+    }
+
+    [Fact]
+    public void Pieces_a_composed_text_kept_in_Spanish_are_translated_on_their_own()
+    {
+        // The key name came as a parameter and «Mando» from a platform macro, both in Spanish.
+        byte[] icon = [0x02, 0x1E, 0x03, 0x0C, 0x01, 0x03];
+        byte[] spanish = [.. "Mirar a cámara:\nTeclado: Espacio\nMando: "u8, .. icon, .. " Botón"u8];
+        byte[] english = [.. "Face Camera:\nKeyboard: Espacio\nMando: "u8, .. icon, .. " Button"u8];
+        var known = new Dictionary<string, string> { ["Espacio"] = "Space\0", ["Mando"] = "Gamepad\0", ["Botón"] = "Button\0" };
+
+        var localized = GameHooks.Localize(english, spanish, piece => known.TryGetValue(Encoding.UTF8.GetString(piece), out var found) ? Encoding.UTF8.GetBytes(found) : null);
+
+        Assert.Equal([.. "Face Camera:\nKeyboard: Space\nGamepad: "u8, .. icon, .. " Button"u8], localized!);
+    }
+
+    [Fact]
+    public unsafe void A_node_keeps_what_it_was_given_until_it_shows_something_else()
+    {
+        var given = new GivenTexts();
+        fixed (byte* cell = "Una celda larga\0"u8)
+        {
+            given.Seen(1, cell, "Una \u0002\u0010\u0001\u0003celda larga"u8);
+            given.Seen(1, cell, "Una \u0002\u0010\u0001\u0003celda larga"u8);
+        }
+
+        var found = given.For(1, "Una \u0002\u0010\u0001\u0003celda larga"u8);
+        Assert.Equal("Una celda larga"u8, found!.Value.Text);
+
+        // Changed by some other way than SetText: what it was given no longer applies.
+        Assert.Null(given.For(1, "Otro texto"u8));
+        Assert.Null(given.For(2, "Una celda larga"u8));
+    }
+
+    [Fact]
+    public void Forgotten_pairs_no_longer_turn_a_text()
+    {
+        var composed = new ComposedTexts();
+        composed.Add("Nv. \u0002\u0010\u0001\u0003100"u8, "Lv. \u0002\u0010\u0001\u0003100"u8, composedIsOriginal: false);
+        composed.Clear();
+
+        Assert.Equal(0, composed.Count);
+        Assert.Null(composed.Find("Nv. \u0002\u0010\u0001\u0003100"u8, toOriginal: true));
+        Assert.Null(composed.FindByShape("Nv. \u0002\u0010\u0001\u0003100"u8, toOriginal: true));
+    }
+}

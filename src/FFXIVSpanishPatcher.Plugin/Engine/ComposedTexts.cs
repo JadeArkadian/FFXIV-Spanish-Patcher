@@ -45,6 +45,15 @@ internal sealed class ComposedTexts(int capacity = 8192)
         }
     }
 
+    public void Clear()
+    {
+        lock (_lock)
+        {
+            (_pairs, _older) = ([], []);
+            _shapes.Clear();
+        }
+    }
+
     private static ReadOnlySpan<byte> LineBreak => [0x02, 0x10, 0x01, 0x03];
 
     // Composed texts by their shape: the text without payloads and carriage returns.

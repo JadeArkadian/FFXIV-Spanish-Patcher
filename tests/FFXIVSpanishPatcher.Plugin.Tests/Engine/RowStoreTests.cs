@@ -332,5 +332,21 @@ public sealed class RowStoreTests : IDisposable
         static ReadOnlySpan<SpanishCell> Cells(SpanishTextFile.Sheet sheet) => sheet.TryGet(1, out var cells) ? cells : throw new InvalidOperationException();
     }
 
+    [Fact]
+    public void An_inactive_category_never_pairs_its_original_with_the_Spanish()
+    {
+        using var game = new FakeGame();
+        var (texts, page) = BuildTwoSheets();
+        using var _ = texts;
+        var both = new TwoSheets(texts, game, page);
+        both.Rows.SetInactiveSheets(new HashSet<nint> { both.ItemSheet.Id });
+        Assert.True(Adopt(both.Rows, both.ItemSheet, 1, both.Item));
+
+        // Composed again in Spanish, the text would turn Spanish on the next release.
+        Assert.Null(both.Rows.Counterpart("Sword"u8, out var _));
+        game.Unload(both.Item, both.Rows);
+        Assert.Null(both.Rows.Retired.Find("Sword"u8, toOriginal: false));
+    }
+
     public void Dispose() => Directory.Delete(_directory, recursive: true);
 }

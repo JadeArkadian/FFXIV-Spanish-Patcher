@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
 using Dalamud.Plugin.Services;
@@ -18,8 +19,7 @@ internal sealed record ToggleReport(
 }
 
 /// <summary>Changes the language of the texts already drawn. It only works on a press, a release and while held.</summary>
-// shortcut: object names, name plates, titles and the action tooltip are not refreshed; stage 4 adds them.
-internal sealed unsafe class ScreenRefresher(GameHooks hooks)
+internal sealed unsafe class ScreenRefresher(GameHooks hooks, INamePlateGui namePlates, IObjectTable objects)
 {
     private const int TextInput = 7;
 
@@ -40,6 +40,8 @@ internal sealed unsafe class ScreenRefresher(GameHooks hooks)
 
     // What each changed node said before, to put back exactly that on release.
     private readonly Dictionary<nint, (uint Shown, byte[] Before)> _changed = [];
+    // Nodes written in this pass: of the name plates, only these need measuring and baking again.
+    private readonly HashSet<nint> _written = [];
     private TextQuery? _held;
 
     /// <summary>
@@ -91,6 +93,7 @@ internal sealed unsafe class ScreenRefresher(GameHooks hooks)
 
             nodes.Add(new Node(node, addon, shown, pointer, visible, label, plan));
         });
+        var named = NamesFromRows();
         var read = Stopwatch.GetTimestamp();
 
         hooks.Rows.Show(toOriginal, query);
@@ -109,7 +112,7 @@ internal sealed unsafe class ScreenRefresher(GameHooks hooks)
             }
         }
 
-        const int names = 0;
+        var names = Rename(named, toOriginal);
         var counterparts = new Counterparts(hooks, query, toOriginal);
         int labels = 0, exact = 0, composed = 0, ambiguous = 0, unknown = 0;
         if (toOriginal)
@@ -182,9 +185,150 @@ internal sealed unsafe class ScreenRefresher(GameHooks hooks)
         }
 
         RefreshTooltips();
+        RefreshTitles();
+        MeasurePlates();
+        _written.Clear();
+        namePlates.RequestRedraw();
         return new ToggleReport(
             toOriginal, Ms(started, read), Ms(read, switched), Ms(switched, Stopwatch.GetTimestamp()),
             labels, exact, composed, ambiguous, unknown, names);
+    }
+
+    /// <summary>
+    /// Objects whose name is the one the game builds from the rows. Taken before switching, so a name
+    /// a player chose, or one another plugin set, is never touched.
+    /// </summary>
+    private List<(nint Object, uint NameId, uint Kind, byte[] Name)> NamesFromRows()
+    {
+        var found = new List<(nint, uint, uint, byte[])>();
+        foreach (var item in objects)
+        {
+            var target = (GameObject*)item.Address;
+            if (target == null || target->ObjectKind == FFXIVClientStructs.FFXIV.Client.Game.Object.ObjectKind.Pc)
+            {
+                continue;
+            }
+
+            // shortcut: falls back to BaseId when the object reports no name id; right for event NPCs, unverified for others.
+            var nameId = target->GetNameId() is var id and not 0 ? id : target->BaseId;
+            if (nameId == 0)
+            {
+                continue;
+            }
+
+            var kind = (uint)target->ObjectKind;
+            var name = hooks.ObjectNameOf(nameId, kind);
+            var current = MemoryMarshal.CreateReadOnlySpanFromNullTerminated(target->GetName().Value);
+            if (name.Length > 0 && SameName(name, current))
+            {
+                found.Add(((nint)target, nameId, kind, name));
+            }
+        }
+
+        return found;
+    }
+
+    /// <summary>Equal, or equal but for a lowercase ASCII first letter the object keeps.</summary>
+    private static bool SameName(ReadOnlySpan<byte> built, ReadOnlySpan<byte> current)
+        => built.Length == current.Length && built.Length > 0
+            && (built[0] == current[0] || (IsLower(current[0]) && char.ToLowerInvariant((char)built[0]) == current[0]))
+            && built[1..].SequenceEqual(current[1..]);
+
+    private static bool IsLower(byte value) => value is >= (byte)'a' and <= (byte)'z';
+
+    /// <summary>Gives each object the name the game now builds from the switched rows.</summary>
+    private int Rename(List<(nint Object, uint NameId, uint Kind, byte[] Name)> named, bool toOriginal)
+    {
+        var renamed = 0;
+        foreach (var (address, nameId, kind, _) in named)
+        {
+            var current = MemoryMarshal.CreateReadOnlySpanFromNullTerminated(((GameObject*)address)->GetName().Value).ToArray();
+            var name = hooks.ObjectNameOf(nameId, kind);
+            if (current.Length > 0 && name.Length > 0 && IsLower(current[0]))
+            {
+                name[0] = (byte)char.ToLowerInvariant((char)name[0]);
+            }
+
+            // The object keeps its name in a fixed 64-byte field.
+            if (name.Length is > 0 and < 64 && !name.AsSpan().SequenceEqual(current))
+            {
+                // Talk and the target bar keep copies of the name: let them find the other one.
+                hooks.Composed.Add(current, name, composedIsOriginal: !toOriginal);
+                fixed (byte* text = (byte[])[.. name, 0])
+                {
+                    ((GameObject*)address)->SetName(text);
+                }
+
+                renamed++;
+            }
+        }
+
+        return renamed;
+    }
+
+    /// <summary>
+    /// A name plate builds a player's title from the Title row only when the cached title id changes.
+    /// Forgetting the id makes the game build it again from the switched row.
+    /// </summary>
+    private void RefreshTitles()
+    {
+        var module = RaptureAtkModule.Instance();
+        if (TitlesFailure is not null || module == null)
+        {
+            return;
+        }
+
+        if (GameCode.Fault("titles") || sizeof(RaptureAtkModule.NamePlateInfo) < GameCode.NamePlateTitleId + sizeof(ushort))
+        {
+            TitlesFailure = LayoutChanged("name plate size", "Titles");
+            return;
+        }
+
+        // All of them before writing to any. A title id is a Title row, or already forgotten.
+        foreach (ref var info in module->NamePlateInfoEntries)
+        {
+            if (TitleId(ref info) is var id and > GameCode.MaxTitleId and not GameCode.NoTitle)
+            {
+                TitlesFailure = LayoutChanged($"name plate title {id:X}", "Titles");
+                return;
+            }
+        }
+
+        foreach (ref var info in module->NamePlateInfoEntries)
+        {
+            TitleId(ref info) = GameCode.NoTitle;
+            info.IsDirty = true;
+        }
+    }
+
+    private static ref ushort TitleId(ref RaptureAtkModule.NamePlateInfo info)
+        => ref Unsafe.As<byte, ushort>(ref Unsafe.AddByteOffset(ref Unsafe.As<RaptureAtkModule.NamePlateInfo, byte>(ref info), GameCode.NamePlateTitleId));
+
+    private void MeasurePlates()
+    {
+        // A plate measures its text only when the game hands it a different one. This plugin already
+        // wrote the new text into the node, so the game skips the plate and a longer name is cut to the
+        // size measured for the old one. Measure and bake again as the game would, only the plates
+        // written to: baking one again makes it flicker.
+        var plates = (AddonNamePlate*)RaptureAtkUnitManager.Instance()->GetAddonByName("NamePlate");
+        if (plates != null && plates->NamePlateObjectArray != null)
+        {
+            for (var i = 0; i < AddonNamePlate.NumNamePlateObjects; i++)
+            {
+                ref var plate = ref plates->NamePlateObjectArray[i];
+                if (plate.NameText == null || !_written.Contains((nint)plate.NameText))
+                {
+                    continue;
+                }
+
+                ushort width, height;
+                plate.NameText->GetTextDrawSize(&width, &height);
+                plate.TextW = (short)(width / 2);
+                plate.TextH = (short)(height / 2);
+                plate.BakeData.IsBaked = false;
+                plate.NeedsToBeBaked = true;
+            }
+        }
     }
 
     /// <summary>While the key is held, a window may write again a text it had cached: change it as on the press.</summary>
@@ -246,22 +390,24 @@ internal sealed unsafe class ScreenRefresher(GameHooks hooks)
             GameHooks.OwnWrite = false;
         }
 
-
+        _written.Add((nint)node);
         if (remember)
         {
             _changed[(nint)node] = (RowStore.Hash(Bytes(node->NodeText.StringPtr)), [.. restore ?? before, 0]);
         }
     }
 
-    /// <summary>Why the plugin no longer writes to a hand-written offset, or null.</summary>
-    public string? LayoutFailure { get; private set; }
+    // Why the plugin no longer writes to each hand-written offset, or null.
+    public string? TitlesFailure { get; private set; }
 
-    private void LayoutChanged(string what)
-        => LayoutFailure ??= $"Window memory is not shaped as expected ({what}), probably after a patch. Titles and tooltips are not refreshed.";
+    public string? TooltipsFailure { get; private set; }
+
+    private static string LayoutChanged(string what, string lost)
+        => $"Window memory is not shaped as expected ({what}), probably after a patch. {lost} are not refreshed.";
 
     private void RefreshTooltips()
     {
-        if (LayoutFailure is not null)
+        if (TooltipsFailure is not null)
         {
             return;
         }
@@ -276,13 +422,26 @@ internal sealed unsafe class ScreenRefresher(GameHooks hooks)
         if (item != null && item->IsAgentActive())
         {
             // A flag the agent clears once it has refreshed: 0 or 1, or the field moved.
-            if (item->Flag2 > 1)
+            if (item->Flag2 > 1 || GameCode.Fault("tooltips"))
             {
-                LayoutChanged($"ItemDetail refresh {item->Flag2:X}");
+                TooltipsFailure = LayoutChanged($"ItemDetail refresh {item->Flag2:X}", "Tooltips");
                 return;
             }
 
             item->Flag2 = 1;
+        }
+
+        var action = agents->GetAgentByInternalId(AgentId.ActionDetail);
+        if (action != null && action->IsAgentActive())
+        {
+            var refresh = (byte*)action + GameCode.ActionDetailRefresh;
+            if (*refresh > 1 || GameCode.Fault("tooltips"))
+            {
+                TooltipsFailure = LayoutChanged($"ActionDetail refresh {*refresh:X}", "Tooltips");
+                return;
+            }
+
+            *refresh = 1;
         }
     }
 
@@ -303,7 +462,7 @@ internal sealed unsafe class ScreenRefresher(GameHooks hooks)
         for (var i = 0; i < units.Count; i++)
         {
             var unit = units.Entries[i].Value;
-            // The chat log is one huge composed text per tab: out of this prototype's reach.
+            // The chat log is one huge composed text per tab: it does not switch.
             if (unit == null || !unit->IsVisible || !unit->IsReady || unit->NameString is var name && name.StartsWith("ChatLog", StringComparison.Ordinal))
             {
                 continue;
