@@ -209,6 +209,7 @@ Dos clientes del juego abiertos comparten carpeta:
 - El nombre del archivo, `texts-<hash de la marca>.bin`, cambia con cada versión. Windows no deja
   reemplazar un archivo abierto, y un cliente puede actualizar el plugin mientras el otro sigue con la
   versión anterior. La siguiente preparación borra los que ya nadie usa.
+- Solo uno descarga texturas: `TextureCache.lock` hace esperar al otro, que después usa las mismas.
 
 Cuando el juego guarda una fila, el plugin cambia su bloque por otro más grande con los dos textos.
 Cada celda apunta a uno u otro, así que cambiar de idioma es reescribir un número por celda y ningún

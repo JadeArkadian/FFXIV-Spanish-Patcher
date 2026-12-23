@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
 using Dalamud.Plugin.Services;
@@ -93,7 +92,7 @@ internal static class TextCache
         var outputPath = PathOf(workDirectory, stamp);
         var tree = Path.Combine(workDirectory, "tree");
         var staging = Path.Combine(workDirectory, "staging");
-        using var building = Lock(workDirectory, cancellation);
+        using var building = ClientLock.Take(Path.Combine(workDirectory, "texts.lock"), OtherClientWait, cancellation);
         DeleteFiles(workDirectory, keep: outputPath);
         using (var ready = TryOpen(outputPath, stamp))
         {
@@ -140,24 +139,6 @@ internal static class TextCache
         }
 
         return source;
-    }
-
-    /// <summary>The system frees it if the client that holds it dies. The empty file stays: deleting it could let two in.</summary>
-    private static FileStream Lock(string workDirectory, CancellationToken cancellation)
-    {
-        var started = Stopwatch.GetTimestamp();
-        while (true)
-        {
-            try
-            {
-                return new FileStream(Path.Combine(workDirectory, "texts.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
-            }
-            catch (IOException) when (Directory.Exists(workDirectory) && Stopwatch.GetElapsedTime(started) < OtherClientWait)
-            {
-                cancellation.WaitHandle.WaitOne(250);
-                cancellation.ThrowIfCancellationRequested();
-            }
-        }
     }
 
     private static void Delete(string path)

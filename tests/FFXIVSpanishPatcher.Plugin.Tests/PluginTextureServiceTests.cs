@@ -10,16 +10,11 @@ namespace FFXIVSpanishPatcher.Plugin.Tests;
 public sealed class PluginTextureServiceTests : IDisposable
 {
     private static readonly Uri Base = new("https://textures.test/main/");
-    private readonly string directory = Path.Combine(Path.GetTempPath(), "plugin-textures-" + Guid.NewGuid().ToString("N"));
+    private readonly string root = Directory.CreateTempSubdirectory("plugin-textures-").FullName;
+    private string directory => Path.Combine(root, "cache");
     private readonly Server server = new();
 
-    public void Dispose()
-    {
-        if (Directory.Exists(directory))
-        {
-            Directory.Delete(directory, recursive: true);
-        }
-    }
+    public void Dispose() => Directory.Delete(root, recursive: true);
 
     private sealed class Server : HttpMessageHandler
     {
@@ -150,6 +145,59 @@ public sealed class PluginTextureServiceTests : IDisposable
 
         Assert.Equal(0, service.CacheBytes);
         Assert.Empty(new TextureCache(directory).Entries());
+    }
+
+    /// <summary>The lock file another game client holds while it writes the cache.</summary>
+    private FileStream OtherClient() => new(directory + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+
+    [Fact]
+    public async Task Download_WaitsForAnotherClient_AndUsesWhatItStored()
+    {
+        server.Publish((Title, "a"), (OtherTitle, "b"));
+        var stored = new List<string>();
+        Task second;
+        using (OtherClient())
+        {
+            second = Task.Run(() => Create().DownloadAsync(Titles, entry => stored.Add(entry.Path), None), TestContext.Current.CancellationToken);
+            await Task.Delay(500, TestContext.Current.CancellationToken);
+            Assert.Empty(server.Requests);
+            await new TextureDownloader(new HttpClient(server), Base, new TextureCache(directory), include: entry => entry.Path == Title)
+                .UpdateAsync(cancellation: TestContext.Current.CancellationToken);
+        }
+
+        await second.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        Assert.Equal([Title, OtherTitle], stored);
+        Assert.Single(server.Requests, "tex/" + Title + ".zst");
+        Assert.Equal(2, new TextureCache(directory).Entries().Count);
+    }
+
+    [Fact]
+    public async Task Unloading_EndsTheWaitForAnotherClient()
+    {
+        server.Publish((Title, "a"));
+        var service = Create();
+        using var other = OtherClient();
+        using var unloading = new CancellationTokenSource(300);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Task.Run(
+            () => service.DownloadAsync(Titles, Ignore, unloading.Token), TestContext.Current.CancellationToken)
+            .WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
+
+        Assert.Equal(TextureStatusKind.Idle, service.Status.Kind);
+    }
+
+    /// <summary>It would delete the folder another client is writing to. It does not wait: unloading waits for it.</summary>
+    [Fact]
+    public async Task Purge_WhileAnotherClientDownloads_LeavesTheCache()
+    {
+        server.Publish((Title, "a"));
+        var service = Create();
+        await service.DownloadAsync(Titles, Ignore, None);
+        using var other = OtherClient();
+
+        Assert.Throws<IOException>(service.Purge);
+
+        Assert.Single(new TextureCache(directory).Entries());
     }
 
     [Fact]

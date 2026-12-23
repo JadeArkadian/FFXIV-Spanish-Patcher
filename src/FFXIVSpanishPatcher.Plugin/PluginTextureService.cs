@@ -30,6 +30,9 @@ public sealed class PluginTextureService
 
     public static readonly Uri PublishedRepository = new("https://raw.githubusercontent.com/JadeArkadian/FFXIV-Spanish-Textures/main/");
 
+    /// <summary>Another game client may be downloading everything over a slow network.</summary>
+    private static readonly TimeSpan OtherClientWait = TimeSpan.FromHours(1);
+
     private static readonly TextureStatus Idle = new(TextureStatusKind.Idle, Strings.TexturesIdle);
     private readonly string _cacheDirectory;
     private readonly HttpClient _http;
@@ -57,11 +60,15 @@ public sealed class PluginTextureService
     /// <summary>Published textures per category; empty until a download has read the manifest.</summary>
     public IReadOnlyDictionary<string, int> PublishedByCategory => _publishedByCategory;
 
+    /// <summary>Next to the cache, not inside: <see cref="Purge"/> deletes that folder.</summary>
+    private string LockPath => _cacheDirectory + ".lock";
+
     public long CacheBytes => Interlocked.Read(ref _cacheBytes);
 
     /// <summary>
     /// Downloads what the cache lacks of the active categories, telling of each texture as it can be
     /// used. Whatever happens ends in <see cref="Status"/>. With no active category it does nothing.
+    /// Blocks while another game client downloads into the same cache.
     /// </summary>
     public async Task DownloadAsync(IReadOnlySet<string> activeCategories, Action<TextureManifestEntry> stored, CancellationToken cancellation)
     {
@@ -75,6 +82,14 @@ public sealed class PluginTextureService
         var cache = new TextureCache(_cacheDirectory);
         try
         {
+            using var writing = ClientLock.Take(LockPath, OtherClientWait, cancellation);
+
+            // What another client stored since the caller read the cache is not downloaded again, so nothing else would tell of it.
+            foreach (var entry in cache.Entries())
+            {
+                stored(entry);
+            }
+
             var progress = new InlineProgress(update =>
             {
                 if (update.Total > 0)
@@ -114,9 +129,13 @@ public sealed class PluginTextureService
         }
     }
 
-    /// <summary>Deletes every cached texture. Never while a download runs.</summary>
+    /// <summary>
+    /// Deletes every cached texture. Never while a download runs: if it is another game client's, it
+    /// throws an <see cref="IOException"/> and deletes nothing.
+    /// </summary>
     public void Purge()
     {
+        using var writing = ClientLock.Take(LockPath, TimeSpan.Zero, CancellationToken.None);
         var cache = new TextureCache(_cacheDirectory);
         cache.Purge();
         Measure(cache);
