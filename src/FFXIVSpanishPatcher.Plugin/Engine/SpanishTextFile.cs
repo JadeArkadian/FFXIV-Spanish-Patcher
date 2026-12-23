@@ -243,7 +243,14 @@ internal sealed unsafe partial class SpanishTextFile : IDisposable
         }
         finally
         {
-            File.Delete(textsPath);
+            try
+            {
+                File.Delete(textsPath);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                // Held by an antivirus: the next build deletes it.
+            }
         }
     }
 

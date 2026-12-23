@@ -27,7 +27,7 @@ parcheo binario EXD, SeString y el árbol de salida, junto al código propio de 
 ## Estructura actual
 
 - `src/FFXIVSpanishPatcher.Pipeline` - orquestacion `load -> extract -> SeString gate -> patch ->
-  verify -> write`, detector de ruta/version del juego, categorias, integridad y eventos
+  verify -> write`, lector de la version del juego, categorias, integridad y eventos
   `IProgress<PipelineEvent>`. Tambien el manifiesto, la cache y la descarga de texturas
   (`TextureManifest`, `TextureCache`, `TextureDownloader`).
 - `src/FFXIVSpanishPatcher.Plugin` - plugin Dalamud; desde v0.7.5 traduce en memoria, sin Penumbra
@@ -51,10 +51,14 @@ parcheo binario EXD, SeString y el árbol de salida, junto al código propio de 
 - `data/recommended-game-version.txt` - version de FFXIV para la que se construyo el blob/release.
 - `data/translation-milestones.md` - historial Markdown embebido que muestra el plugin.
 - `data/translations/jsonl/` - corpus crudo local, git-ignored; no se versiona.
-- `tests/FFXIVSpanishPatcher.Tests` - tests de pipeline, EXD sintetico, categorias, detector, SeString
+- `tests/FFXIVSpanishPatcher.Tests` - tests de pipeline, EXD sintetico, categorias, version del juego, SeString
   y packaging.
 - `tests/FFXIVSpanishPatcher.Plugin.Tests` - carga/cancelación, ZIP Dalamud, configuración, estado
   y contratos IPC de Penumbra con fakes.
+- `tests/installer/test_installer.py` - ejecuta el instalador real del sistema contra carpetas de
+  Dalamud inventadas. Solo necesita Python.
+- `.github/workflows/installer.yml` - pasa ese test en Linux, Windows y Mac cuando cambia el
+  instalador.
 - `.github/workflows/ci.yml` - build + test en `main` y PR; ejecuta tambien los scripts de
   empaquetado del plugin y deja su ZIP como artifact.
 - `.github/workflows/release.yml` - tags `vX.Y.Z`: compila, prueba y publica el ZIP del plugin y
@@ -195,7 +199,7 @@ Usar xUnit. La suite cubre:
 - broadcast/alias de campos;
 - pipeline y resultados;
 - categorias;
-- detector de rutas/version;
+- lector de la version del juego;
 - carga del blob embebido;
 - motor, ventana, migración y paquete del plugin.
 

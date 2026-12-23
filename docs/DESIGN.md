@@ -330,7 +330,7 @@ descarga de la distribución oficial y nunca se redistribuyen.
 - EXD sintético para parcheo, broadcast, aliases e integridad;
 - hojas/páginas ausentes, `misses`, mismatch y cero aplicadas;
 - promoción transaccional y preservación de salida;
-- detector de juego/versiones;
+- lector de la versión del juego;
 - Markdown válido e inseguro;
 - plugin: filas y texturas sobre memoria falsa que detecta liberaciones erróneas, búsqueda de textos
   de pantalla, guardián, migración con fakes, modelo de la ventana y contenido del ZIP;

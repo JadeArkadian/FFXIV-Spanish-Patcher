@@ -29,13 +29,13 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
     private readonly TranslationManagerNotifications _notifications;
     private readonly TranslationEngine _engine;
     private readonly LanguageIndicator _indicator;
-    private readonly PluginEventQueue _events = new();
+    private readonly List<string> _history = [];
     private readonly CancellationTokenSource _pluginUpdateCheckCancellation = new();
     private Task? _pluginUpdateCheck;
     private volatile Version? _availablePluginUpdate;
     private int _pluginUpdateToastPending;
     private EngineState? _loggedState;
-    private IPluginConfigurationStore? _store;
+    private DalamudPluginConfigurationStore? _store;
     private DalamudPenumbraMigrationIpc? _penumbra;
 
     public TranslationManagerSession(DalamudServices dalamud, TranslationManagerNotifications notifications)
@@ -75,7 +75,8 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
         => TranslationManagerUiModel.Create(_engine.Snapshot, Configuration.TranslationEnabled, KeyName,
             Configuration.OriginalKeyMode);
 
-    public IReadOnlyList<PluginEvent> DrainEvents() => _events.Drain();
+    /// <summary>The last state changes, oldest first, with the player's local time. Main thread, as the window that draws it.</summary>
+    public IReadOnlyList<string> History => _history;
 
     public async Task LoadAsync(CancellationToken cancellationToken)
     {
@@ -92,7 +93,7 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
         _engine.SetKey(Configuration.OriginalKey, Configuration.OriginalKeyMode);
         _engine.SetInactiveTextCategories(Configuration.DisabledTextCategories);
         _engine.SetInactiveTextureCategories(new HashSet<string>(Configuration.DisabledTextureCategories));
-        InstalledGameVersion = GamePathDetector.TryReadGameVersion(_dalamud.DataManager.GameData.DataPath.FullName);
+        InstalledGameVersion = GameVersionReader.TryRead(_dalamud.DataManager.GameData.DataPath.FullName);
         RecommendedGameVersion = DalamudBuildInputProvider.ReadRecommendedGameVersion(typeof(Plugin).Assembly);
         Milestones = ReadMilestones();
         StartPluginUpdateCheck();
@@ -185,14 +186,12 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
         {
             _loggedState = state;
             var ui = UiSnapshot();
-            _events.Enqueue(new PluginEvent(DateTimeOffset.UtcNow, Guid.Empty,
-                ui.Tone switch
-                {
-                    StatusTone.Error => PluginEventSeverity.Error,
-                    StatusTone.Warning => PluginEventSeverity.Warning,
-                    _ => PluginEventSeverity.Information,
-                },
-                $"{ui.Title}. {ui.Message}"));
+            if (_history.Count == 40)
+            {
+                _history.RemoveAt(0);
+            }
+
+            _history.Add($"{DateTime.Now:HH:mm:ss} {ui.Title}. {ui.Message}");
             _dalamud.Log.Information("State: {State}", state);
         }
 

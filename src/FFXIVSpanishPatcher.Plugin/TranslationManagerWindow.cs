@@ -61,7 +61,6 @@ internal sealed partial class TranslationManagerWindow : IDisposable
     private readonly TranslationManagerSession _session;
     private readonly IFontHandle _titleFont;
     private readonly IFontHandle _largeIconFont;
-    private readonly List<PluginEvent> _eventHistory = [];
     private bool _windowOpen;
     private int _settingsTab;
     private bool _openMilestonesRequested;
@@ -132,7 +131,6 @@ internal sealed partial class TranslationManagerWindow : IDisposable
                 return;
             }
 
-            DrainEvents();
             DrawHeader();
             DrawPluginUpdateNotice();
             DrawDashboard();
@@ -1083,9 +1081,9 @@ internal sealed partial class TranslationManagerWindow : IDisposable
                 false,
                 PopupContentFlags))
         {
-            foreach (var entry in _eventHistory.TakeLast(40))
+            foreach (var entry in _session.History)
             {
-                ImGui.TextWrapped($"{entry.TimestampUtc:HH:mm:ss} [{entry.Severity}] {entry.Message}");
+                ImGui.TextWrapped(entry);
             }
         }
         ImGui.EndChild();
@@ -1094,14 +1092,5 @@ internal sealed partial class TranslationManagerWindow : IDisposable
             ImGui.CloseCurrentPopup();
         }
         ImGui.EndPopup();
-    }
-
-    private void DrainEvents()
-    {
-        _eventHistory.AddRange(_session.DrainEvents());
-        if (_eventHistory.Count > 128)
-        {
-            _eventHistory.RemoveRange(0, _eventHistory.Count - 128);
-        }
     }
 }

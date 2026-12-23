@@ -21,10 +21,8 @@ internal sealed class DalamudBuildInputProvider(Assembly assembly, IDataManager 
             ?? throw new InvalidOperationException("The embedded corpus was not found.");
         var corpusHash = Convert.ToHexString(SHA256.HashData(corpus));
         cancellationToken.ThrowIfCancellationRequested();
-        // Dalamud already owns the active Lumina instance. Prefer its data root over independent
-        // launcher/Steam discovery, which is unreliable for custom and Wine installations.
-        var gameVersion = GamePathDetector.TryReadGameVersion(dataManager.GameData.DataPath.FullName)
-                          ?? GamePathDetector.TryReadGameVersion(GamePathDetector.Detect())
+        // Of the game that is running, never of another installation.
+        var gameVersion = GameVersionReader.TryRead(dataManager.GameData.DataPath.FullName)
                           ?? GameVersionText.Unknown;
         return new GameDataBuildInput(gameVersion, corpusHash);
     }

@@ -150,9 +150,16 @@ internal static class TextCache
 
     private static void Delete(string path)
     {
-        if (Directory.Exists(path))
+        try
         {
-            Directory.Delete(path, recursive: true);
+            if (Directory.Exists(path))
+            {
+                Directory.Delete(path, recursive: true);
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // An antivirus has a page open: the texts are good all the same, and the next build deletes it.
         }
     }
 

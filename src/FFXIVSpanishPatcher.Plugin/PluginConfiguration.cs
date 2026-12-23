@@ -74,17 +74,7 @@ public sealed class PluginConfiguration : IPluginConfiguration
     private static HashSet<string> AllTextureCategories() => [.. TextureCategoryCatalog.All.Select(category => category.Id)];
 }
 
-/// <summary>Storage boundary; unit tests use configuration instances without touching Dalamud storage.</summary>
-public interface IPluginConfigurationStore
-{
-    bool IsReadOnly { get; }
-
-    PluginConfiguration Load();
-
-    void Save(PluginConfiguration configuration);
-}
-
-internal sealed class DalamudPluginConfigurationStore(IDalamudPluginInterface pluginInterface) : IPluginConfigurationStore
+internal sealed class DalamudPluginConfigurationStore(IDalamudPluginInterface pluginInterface)
 {
     private bool _isReadOnly;
 

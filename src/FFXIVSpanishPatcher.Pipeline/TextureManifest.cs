@@ -42,8 +42,9 @@ public sealed record TextureManifest(int Schema, IReadOnlyList<TextureManifestEn
     public bool IsSupported => Schema is >= 1 and <= CurrentSchema;
 
     public static TextureManifest Parse(string json) =>
-        JsonSerializer.Deserialize(json, TextureManifestJsonContext.Default.TextureManifest)
-        ?? throw new JsonException("The texture manifest is empty.");
+        JsonSerializer.Deserialize(json, TextureManifestJsonContext.Default.TextureManifest) is { Textures: not null } manifest
+            ? manifest
+            : throw new JsonException("The texture manifest has no list of textures.");
 
     /// <summary>Stable text form: entries sorted by path, indented, LF, trailing newline.</summary>
     public string ToJson()

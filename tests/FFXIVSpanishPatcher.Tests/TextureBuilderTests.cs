@@ -387,6 +387,13 @@ public class TextureBuilderTests
         Assert.Single(fixture.Log);
     }
 
+    [Theory]
+    [InlineData("null")]
+    [InlineData("""{"schema": 2}""")]
+    [InlineData("""{"schema": 2, "textures": null}""")]
+    public void Manifest_WithoutAListOfTexturesIsRejected(string json) =>
+        Assert.Throws<System.Text.Json.JsonException>(() => TextureManifest.Parse(json));
+
     [Fact]
     public void Manifest_UnknownSchemaIsNotSupported() =>
         Assert.False(TextureManifest.Parse("""{"schema": 99, "textures": []}""").IsSupported);

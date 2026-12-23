@@ -37,6 +37,12 @@ Resumen de todos los cambios relevantes del proyecto.
 - Con el juego en francés, alemán o japonés también traduce, aunque sin soporte oficial: puede
   quedar algún texto en el idioma del juego. La tecla del original y el indicador (EN, FR, DE o JA)
   devuelven al idioma del juego.
+- Más de 13.600 textos que se apagaban con **Interfaz** pasan a su categoría: los diálogos de los
+  FATE y las misiones de exploración cósmica van con **Misiones**, y las descripciones de los
+  contenidos, con **Lugares**, entre otros.
+- El historial de sesión muestra la hora local.
+- Un archivo temporal ocupado por otro programa, como un antivirus, ya no hace fallar la preparación
+  de los textos.
 
 ### Correcciones
 

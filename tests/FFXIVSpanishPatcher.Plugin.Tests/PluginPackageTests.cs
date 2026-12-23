@@ -11,8 +11,7 @@ namespace FFXIVSpanishPatcher.Plugin.Tests;
 
 public sealed class PluginPackageTests
 {
-    // The release workflow only runs this project's tests, so this is what stops a tag from
-    // shipping a corpus the pipeline can no longer read.
+    // This is what stops a tag from shipping a corpus the pipeline can no longer read.
     [Fact]
     public void EmbeddedCorpus_LoadsWithTheShippedReader()
     {
@@ -39,6 +38,21 @@ public sealed class PluginPackageTests
         });
         Assert.Contains(entries, entry => PackageableEntry.IsPackageable(entry, PackageableEntry.DefaultStatuses));
         Assert.Contains(entries, entry => string.Equals(entry.SourceKey!.Sheet, "Item", StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>A sheet with no category of its own is switched with Interfaz, wherever its texts belong.</summary>
+    [Fact]
+    public void EmbeddedCorpus_EveryLargeSheetHasACategoryOfItsOwn()
+    {
+        var unmapped = EmbeddedTranslationSource
+            .FromAssemblyResource(typeof(TextCache).Assembly, "FFXIVSpanishTranslationManager.translations.dat")
+            .Load()
+            .CountBy(entry => entry.SourceKey!.Sheet)
+            .Where(sheet => sheet.Value >= 200
+                && !TranslationCategoryCatalog.TryGet(TranslationCategories.DomainOfSheet(sheet.Key), out _))
+            .Select(sheet => $"{sheet.Key} ({sheet.Value})");
+
+        Assert.Empty(unmapped);
     }
 
     [Fact]

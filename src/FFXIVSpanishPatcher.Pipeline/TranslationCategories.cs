@@ -16,6 +16,9 @@ public static class TranslationCategories
         ("leve/", "misiones"),
         ("opening/", "misiones"),
         ("quest/", "misiones"),
+        ("raid/", "misiones"),
+        ("transport/", "misiones"),
+        ("warp/", "misiones"),
     ];
 
     /// <summary>
@@ -86,6 +89,20 @@ public static class TranslationCategories
         ["WKSNextPlanetGuidance"] = "interfaz",
         ["WKSPraiseUI"] = "interfaz",
         ["YardCatalogCategory"] = "interfaz",
+        ["BannerBg"] = "interfaz",
+        ["BannerDesignPreset"] = "interfaz",
+        ["BannerFrame"] = "interfaz",
+        ["CharaCardDecoration"] = "interfaz",
+        ["CreditCast"] = "interfaz",
+        ["DpsChallenge"] = "interfaz",
+        ["FashionCheckThemeCategory"] = "interfaz",
+        ["FashionCheckWeeklyTheme"] = "interfaz",
+        ["FishingSpot"] = "interfaz",
+        ["GroupPoseStamp"] = "interfaz",
+        ["HowToPage"] = "interfaz",
+        ["Hud"] = "interfaz",
+        ["PvPRankTransient"] = "interfaz",
+        ["RacingChocoboName"] = "interfaz",
 
         // Lugares (places, duties, weather, world factions), pnj (NPCs and enemies); titles, races and emotes go to interfaz.
         ["ENpcResident"] = "pnj",
@@ -102,17 +119,31 @@ public static class TranslationCategories
         ["GuardianDeity"] = "lugares",
         ["Town"] = "lugares",
         ["Aetheryte"] = "lugares",
+        ["ContentFinderConditionTransient"] = "lugares",
+        ["PartyContentTransient"] = "lugares",
+        ["PublicContent"] = "lugares",
+        ["MassivePcContent"] = "lugares",
+        ["DeepDungeon"] = "lugares",
+        ["Adventure"] = "lugares",
+        ["ChocoboTaxiStand"] = "lugares",
+        ["AirshipExplorationPoint"] = "lugares",
+        ["SubmarineExploration"] = "lugares",
+        ["SubmarineMap"] = "lugares",
+        ["IKDRoute"] = "lugares",
+        ["WKSPlanetSelect"] = "lugares",
         ["GrandCompany"] = "lugares",
         ["MonsterNote"] = "pnj",
         ["Emote"] = "interfaz",
         ["EmoteCategory"] = "interfaz",
         ["DawnMemberUIParam"] = "pnj",
+        ["SnipeTalkName"] = "pnj",
 
         // Classes and jobs: their names and categories, in a category of their own so the user can
         // keep them in English without touching the other names.
         ["ClassJob"] = "clases",
         ["ClassJobCategory"] = "clases",
         ["ClassJobActionUICategory"] = "clases",
+        ["MKDSupportJob"] = "clases",
 
         // Items: inventory, gear/UI categories, gathering/fishing and deep-dungeon items.
         ["Item"] = "items",
@@ -185,6 +216,12 @@ public static class TranslationCategories
         ["Treasure"] = "items",
         ["Warp"] = "items",
         ["YKW"] = "items",
+        ["XBMItem"] = "items",
+        ["XBMItemType"] = "items",
+        ["WKSCosmoToolName"] = "items",
+        ["GatheringSubCategory"] = "items",
+        ["NotebookDivision"] = "items",
+        ["NotebookDivisionCategory"] = "items",
 
         // Acciones / habilidades: combat and crafting actions, traits, statuses.
         ["Action"] = "acciones",
@@ -199,6 +236,17 @@ public static class TranslationCategories
         ["GeneralAction"] = "acciones",
         ["BuddyAction"] = "acciones",
         ["DeepDungeonFloorEffectUI"] = "acciones",
+        ["AozActionTransient"] = "acciones",
+        ["ActionComboRoute"] = "acciones",
+        ["ActionComboRouteTransient"] = "acciones",
+        ["MKDTrait"] = "acciones",
+        ["PvPSelectTrait"] = "acciones",
+        ["PvPSelectTraitTransient"] = "acciones",
+        ["BgcArmyAction"] = "acciones",
+        ["BgcArmyActionTransient"] = "acciones",
+        ["ChocoboRaceAbility"] = "acciones",
+        ["XBMPet"] = "acciones",
+        ["PetMirage"] = "acciones",
 
         // Misiones: quest text/dialogue, journal structure, cutscene names, Gold Saucer, cosmic exploration, FATEs and levequests.
         ["Quest"] = "misiones",
@@ -232,6 +280,28 @@ public static class TranslationCategories
         ["WeeklyBingoText"] = "misiones",
         ["Fate"] = "misiones",
         ["Leve"] = "misiones",
+        ["FateEvent"] = "misiones",
+        ["DynamicEvent"] = "misiones",
+        ["DynamicEventEnemyType"] = "misiones",
+        ["DynamicEventSingleBattle"] = "misiones",
+        ["GFateClimbing"] = "misiones",
+        ["GFateStelth"] = "misiones",
+        ["LegacyQuest"] = "misiones",
+        ["LeveClient"] = "misiones",
+        ["SkyIsland2Mission"] = "misiones",
+        ["SkyIsland2MissionDetail"] = "misiones",
+        ["WKSMissionUnit"] = "misiones",
+        ["WKSDevGrade"] = "misiones",
+        ["WKSPioneeringTrailString"] = "misiones",
+        ["WKSFateControl"] = "misiones",
+        ["WKSEmergencyInfoText"] = "misiones",
+        ["WKSMechaEventData"] = "misiones",
+        ["Snipe"] = "misiones",
+        ["SnipeTalk"] = "misiones",
+        ["GimmickYesNo"] = "misiones",
+        ["GimmickBill"] = "misiones",
+        ["AnimaWeapon5SpiritTalkParam"] = "misiones",
+        ["OpenContentCandidateName"] = "misiones",
 
         // Logros: achievements.
         ["Achievement"] = "logros",
@@ -242,6 +312,7 @@ public static class TranslationCategories
         ["Description"] = "logros",
         ["DescriptionStandAloneTransient"] = "logros",
         ["VVDVoteRouteLabel"] = "logros",
+        ["WKSAchievement"] = "logros",
 
         // Combat/system log messages: part of interfaz.
         ["LogMessage"] = "interfaz",
@@ -266,6 +337,8 @@ public static class TranslationCategories
         ["TripleTriadCard"] = "monturas",
         ["TripleTriadRule"] = "monturas",
         ["TripleTriadCompetition"] = "monturas",
+        ["OrnamentTransient"] = "monturas",
+        ["TripleTriadCardType"] = "monturas",
     };
 
     /// <summary>Raw category domain of a sheet; a sheet no rule covers returns its own name.</summary>

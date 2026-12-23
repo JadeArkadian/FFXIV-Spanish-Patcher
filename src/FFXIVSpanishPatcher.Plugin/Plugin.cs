@@ -80,7 +80,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
     private void OpenReport()
         => Util.OpenLink(TranslationReportLink.Build(
             _session.PluginVersion,
-            GamePathDetector.TryReadGameVersion(DataManager.GameData.DataPath.FullName),
+            GameVersionReader.TryRead(DataManager.GameData.DataPath.FullName),
             ClientState.TerritoryType));
 
     /// <summary>Checks that Dalamud-owned game data is readable without taking ownership of it.</summary>

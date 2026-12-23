@@ -38,6 +38,9 @@ public sealed class TranslationCategoriesTests
     [InlineData("LogMessage", "interfaz")]
     [InlineData("Title", "interfaz")]
     [InlineData("quest/010/ClsGla011_00011", "misiones")]
+    [InlineData("FateEvent", "misiones")]
+    [InlineData("raid/RaidGuideEntrance30", "misiones")]
+    [InlineData("ContentFinderConditionTransient", "lugares")]
     [InlineData("HojaQueNoExiste", "interfaz")]
     public void Sheet_maps_to_its_category(string sheet, string domain)
         => Assert.Equal(domain, TranslationCategoryCatalog.DomainOfSheet(sheet));
