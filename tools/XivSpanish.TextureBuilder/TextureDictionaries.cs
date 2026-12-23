@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text.Json;
 using FFXIVSpanishPatcher.Pipeline;
@@ -11,15 +13,16 @@ namespace XivSpanish.TextureBuilder;
 public sealed record TextureDictionaryConfig(string Name, string[] Prefixes, int Samples = 30);
 
 /// <summary>
-/// The shared dictionaries of a distribution directory. A dictionary is a handful of already
-/// published textures laid end to end; the rest of its group is compressed against it. Textures
+/// The shared dictionaries of a distribution directory. A dictionary is the distinct 4x4 blocks of
+/// a handful of already published textures; the rest of its group is compressed against it. Textures
 /// outside every group, and groups with nothing published yet, are compressed on their own.
+/// Compressing is safe from several threads.
 /// </summary>
 public sealed class TextureDictionaries : IDisposable
 {
     private readonly List<TextureDictionaryConfig> configs = [];
     private readonly Dictionary<string, (byte[] Content, TextureDictionaryEntry Entry)> ready = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, ZstdSharp.Compressor> compressors = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, ConcurrentBag<ZstdSharp.Compressor>> idle = new(StringComparer.Ordinal);
 
     public static TextureDictionaries Load(string outDir, TextureManifest previous, Action<string> log)
     {
@@ -70,13 +73,17 @@ public sealed class TextureDictionaries : IDisposable
 
     public byte[] Compress(byte[] tex, string? name)
     {
-        var key = name ?? string.Empty;
-        if (!compressors.TryGetValue(key, out var compressor))
+        // One compressor works on one texture at a time, and loading its dictionary is slow: they are reused.
+        var compressors = idle.GetOrAdd(name ?? string.Empty, _ => []);
+        var compressor = compressors.TryTake(out var used) ? used : TextureCodec.CreateCompressor(Content(name));
+        try
         {
-            compressors[key] = compressor = TextureCodec.CreateCompressor(Content(name));
+            return compressor.Wrap(tex).ToArray();
         }
-
-        return compressor.Wrap(tex).ToArray();
+        finally
+        {
+            compressors.Add(compressor);
+        }
     }
 
     /// <summary>
@@ -91,13 +98,17 @@ public sealed class TextureDictionaries : IDisposable
 
     public void Dispose()
     {
-        foreach (var compressor in compressors.Values)
+        foreach (var compressor in idle.Values.SelectMany(compressors => compressors))
         {
             compressor.Dispose();
         }
     }
 
-    /// <summary>Evenly spaced published textures of the group, high resolution first, up to the size the window allows.</summary>
+    /// <summary>
+    /// The blocks of evenly spaced published textures of the group, high resolution first, up to the
+    /// size the window allows. Each block goes in once: readers keep the dictionary in memory, and
+    /// repeating the empty background made it nine times larger without making any texture smaller.
+    /// </summary>
     private static byte[] Build(string outDir, TextureManifest previous, TextureDictionaryConfig config, TextureDictionaries set)
     {
         var group = previous.Textures
@@ -105,7 +116,8 @@ public sealed class TextureDictionaries : IDisposable
             .OrderBy(t => t.Path, StringComparer.Ordinal)
             .ToList();
         using var content = new MemoryStream();
-        foreach (var half in new[] { group.Where(t => TexFile.LowResTwin(t.Path) is not null), group.Where(t => TexFile.LowResTwin(t.Path) is null) })
+        var seen = new HashSet<UInt128>();
+        foreach (var half in new[] { group.Where(t => GamePath.LowResTwin(t.Path) is not null), group.Where(t => GamePath.LowResTwin(t.Path) is null) })
         {
             var list = half.ToList();
             var take = Math.Min(config.Samples, list.Count);
@@ -129,7 +141,9 @@ public sealed class TextureDictionaries : IDisposable
                     break;
                 }
 
-                content.Write(tex);
+                // The header is as long as five blocks, so blocks stay aligned.
+                var blocks = MemoryMarshal.Cast<byte, UInt128>(tex).ToArray().Where(seen.Add).ToArray();
+                content.Write(MemoryMarshal.AsBytes(blocks.AsSpan()));
             }
         }
 

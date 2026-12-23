@@ -121,7 +121,7 @@ public sealed class TextureDownloaderTests : IDisposable
     }
 
     [Fact]
-    public async Task Only_included_textures_are_downloaded()
+    public async Task Only_wanted_textures_are_downloaded()
     {
         var gone = server.Publish("ui/gone.tex", "g");
         server.PublishManifest(server.Publish("ui/a.tex", "a"), gone);
@@ -130,7 +130,7 @@ public sealed class TextureDownloaderTests : IDisposable
 
         // Turned off: what is cached stays, even when a newer one is published.
         server.PublishManifest(server.Publish("ui/a.tex", "newer"), server.Publish("ui/b.tex", "b"), server.Publish("ui/c.tex", "c"));
-        var some = new TextureDownloader(new HttpClient(server), Base, cache, _ => TimeSpan.Zero, include: entry => entry.Path == "ui/b.tex");
+        var some = new TextureDownloader(new HttpClient(server), Base, cache, _ => TimeSpan.Zero, wanted: published => published.Textures.Where(entry => entry.Path == "ui/b.tex"));
         var result = await some.UpdateAsync(cancellation: TestContext.Current.CancellationToken);
 
         Assert.Equal(TextureUpdateStatus.Complete, result.Status);

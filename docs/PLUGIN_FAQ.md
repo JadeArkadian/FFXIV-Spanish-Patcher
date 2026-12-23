@@ -114,8 +114,9 @@ en la pestaña **Texturas**.
 ### ¿Cuánto ocupan las texturas y cuándo se descargan?
 
 No vienen con el plugin. Al activar una categoría se descargan en segundo plano solo las suyas, y en
-cada arranque lo que falte o haya cambiado. Con todas las categorías ocupan unos 300 MB. La pestaña
-muestra el progreso y lo que ocupan en disco.
+cada arranque lo que falte o haya cambiado. Solo se descarga el tamaño que usa tu interfaz: con todas
+las categorías y la interfaz en alta resolución, unos 130 MB. La pestaña muestra el progreso y lo que
+ocupan en disco.
 
 ### ¿Cómo quito las texturas?
 

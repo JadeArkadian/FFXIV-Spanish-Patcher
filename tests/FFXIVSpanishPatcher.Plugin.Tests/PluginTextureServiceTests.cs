@@ -64,7 +64,7 @@ public sealed class PluginTextureServiceTests : IDisposable
         var service = Create();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => service.DownloadAsync(Titles, Ignore, new CancellationToken(canceled: true)));
+            () => service.DownloadAsync(Titles, null, Ignore, new CancellationToken(canceled: true)));
 
         Assert.Equal(TextureStatusKind.Idle, service.Status.Kind);
     }
@@ -76,12 +76,30 @@ public sealed class PluginTextureServiceTests : IDisposable
         var service = Create();
         var stored = new List<string>();
 
-        await service.DownloadAsync(Titles, entry => stored.Add(entry.Path), None);
+        await service.DownloadAsync(Titles, null, entry => stored.Add(entry.Path), None);
 
         Assert.Equal([Title], stored);
         Assert.DoesNotContain("tex/" + Video + ".zst", server.Requests);
         Assert.Equal(2, service.CacheBytes);
         Assert.Equal(TextureStatusKind.Ready, service.Status.Kind);
+    }
+
+    [Theory]
+    [InlineData(true, new[] { "ui/icon/181000/en/181002_hr1.tex", "ui/icon/181000/en/181003.tex" })]
+    [InlineData(false, new[] { "ui/icon/181000/en/181002.tex", "ui/icon/181000/en/181003.tex" })]
+    [InlineData(null, new[] { "ui/icon/181000/en/181002.tex", "ui/icon/181000/en/181002_hr1.tex", "ui/icon/181000/en/181003.tex" })]
+    public async Task Download_FetchesOnlyTheSizeTheGameLoads(bool? highResolution, string[] expected)
+    {
+        // 181003 is published in one size alone: it is wanted whatever the resolution.
+        server.Publish((OtherTitle, "high"), ("ui/icon/181000/en/181002.tex", "low"), ("ui/icon/181000/en/181003.tex", "only"));
+        var service = Create();
+        var stored = new List<string>();
+
+        await service.DownloadAsync(Titles, highResolution, entry => stored.Add(entry.Path), None);
+
+        Assert.Equal(expected, stored.Order(StringComparer.Ordinal));
+        Assert.Equal(TextureStatusKind.Ready, service.Status.Kind);
+        Assert.Equal(expected.Length, service.PublishedByCategory["titulos"]);
     }
 
     [Fact]
@@ -90,7 +108,7 @@ public sealed class PluginTextureServiceTests : IDisposable
         server.Publish((Title, "a"));
         var service = Create();
 
-        await service.DownloadAsync(new HashSet<string>(), Ignore, None);
+        await service.DownloadAsync(new HashSet<string>(), null, Ignore, None);
 
         Assert.Empty(server.Requests);
         Assert.Equal(TextureStatusKind.Idle, service.Status.Kind);
@@ -103,7 +121,7 @@ public sealed class PluginTextureServiceTests : IDisposable
         var service = Create();
         Assert.Empty(service.PublishedByCategory);
 
-        await service.DownloadAsync(Titles, Ignore, None);
+        await service.DownloadAsync(Titles, null, Ignore, None);
 
         Assert.Equal(2, service.PublishedByCategory["titulos"]);
         Assert.Equal(1, service.PublishedByCategory["otros"]);
@@ -115,7 +133,7 @@ public sealed class PluginTextureServiceTests : IDisposable
     {
         var service = Create();
 
-        await service.DownloadAsync(Titles, Ignore, None);
+        await service.DownloadAsync(Titles, null, Ignore, None);
 
         Assert.Equal(TextureStatusKind.Problem, service.Status.Kind);
         Assert.Empty(service.PublishedByCategory);
@@ -128,7 +146,7 @@ public sealed class PluginTextureServiceTests : IDisposable
         server.Files.TryRemove("tex/" + OtherTitle + ".zst", out _);
         var service = Create();
 
-        await service.DownloadAsync(Titles, Ignore, None);
+        await service.DownloadAsync(Titles, null, Ignore, None);
 
         Assert.Equal(1, service.CacheBytes);
         Assert.Equal(TextureStatusKind.Problem, service.Status.Kind);
@@ -139,7 +157,7 @@ public sealed class PluginTextureServiceTests : IDisposable
     {
         server.Publish((Title, "a"));
         var service = Create();
-        await service.DownloadAsync(Titles, Ignore, None);
+        await service.DownloadAsync(Titles, null, Ignore, None);
 
         service.Purge();
 
@@ -158,10 +176,10 @@ public sealed class PluginTextureServiceTests : IDisposable
         Task second;
         using (OtherClient())
         {
-            second = Task.Run(() => Create().DownloadAsync(Titles, entry => stored.Add(entry.Path), None), TestContext.Current.CancellationToken);
+            second = Task.Run(() => Create().DownloadAsync(Titles, null, entry => stored.Add(entry.Path), None), TestContext.Current.CancellationToken);
             await Task.Delay(500, TestContext.Current.CancellationToken);
             Assert.Empty(server.Requests);
-            await new TextureDownloader(new HttpClient(server), Base, new TextureCache(directory), include: entry => entry.Path == Title)
+            await new TextureDownloader(new HttpClient(server), Base, new TextureCache(directory), wanted: published => published.Textures.Where(entry => entry.Path == Title))
                 .UpdateAsync(cancellation: TestContext.Current.CancellationToken);
         }
 
@@ -180,7 +198,7 @@ public sealed class PluginTextureServiceTests : IDisposable
         using var unloading = new CancellationTokenSource(300);
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Task.Run(
-            () => service.DownloadAsync(Titles, Ignore, unloading.Token), TestContext.Current.CancellationToken)
+            () => service.DownloadAsync(Titles, null, Ignore, unloading.Token), TestContext.Current.CancellationToken)
             .WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
 
         Assert.Equal(TextureStatusKind.Idle, service.Status.Kind);
@@ -192,7 +210,7 @@ public sealed class PluginTextureServiceTests : IDisposable
     {
         server.Publish((Title, "a"));
         var service = Create();
-        await service.DownloadAsync(Titles, Ignore, None);
+        await service.DownloadAsync(Titles, null, Ignore, None);
         using var other = OtherClient();
 
         Assert.Throws<IOException>(service.Purge);
@@ -204,7 +222,7 @@ public sealed class PluginTextureServiceTests : IDisposable
     public async Task ANewService_KnowsTheSizeOfTheCache()
     {
         server.Publish((Title, "abc"));
-        await Create().DownloadAsync(Titles, Ignore, None);
+        await Create().DownloadAsync(Titles, null, Ignore, None);
 
         Assert.Equal(3, Create().CacheBytes);
     }

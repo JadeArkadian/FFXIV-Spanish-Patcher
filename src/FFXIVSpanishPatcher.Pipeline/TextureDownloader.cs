@@ -30,8 +30,7 @@ public sealed record TextureDownloadProgress(int Done, int Total, long BytesDone
 /// <param name="retryDelay">Wait before the n-th retry of a failed request; defaults to 1 s, 2 s, 4 s.</param>
 /// <param name="parallelism">
 /// Downloads in flight at once. The files are small, so on a high-latency link the wait per request
-/// dominates and more of them at once is what helps; a host that shares the network with the game
-/// asks for fewer.
+/// dominates and more of them at once is what helps.
 /// </param>
 /// <param name="stored">
 /// Told of each texture the moment its file is in the cache, before the cache's index is written,
@@ -41,7 +40,7 @@ public sealed record TextureDownloadProgress(int Done, int Total, long BytesDone
 /// Rank of a texture's path, lowest first, so what a player is likeliest to see arrives first; ties
 /// keep path order. Without it textures come in path order.
 /// </param>
-/// <param name="include">Which published textures to download; without it, all of them.</param>
+/// <param name="wanted">Picks from what is published what to download; without it, all of it.</param>
 public sealed class TextureDownloader(
     HttpClient http,
     Uri baseAddress,
@@ -50,7 +49,7 @@ public sealed class TextureDownloader(
     int parallelism = TextureDownloader.DefaultParallelism,
     Action<TextureManifestEntry>? stored = null,
     Func<string, int>? priority = null,
-    Func<TextureManifestEntry, bool>? include = null)
+    Func<TextureManifest, IEnumerable<TextureManifestEntry>>? wanted = null)
 {
     public const int DefaultParallelism = 8;
     private const int Attempts = 4;
@@ -112,7 +111,7 @@ public sealed class TextureDownloader(
     /// <summary>Returns how many textures are still missing afterwards, and whether it gave up on the network.</summary>
     private async Task<(int Missing, bool Outage)> SyncAsync(TextureManifest manifest, IProgress<TextureDownloadProgress>? progress, CancellationToken cancellation)
     {
-        var delta = cache.Diff(manifest, include);
+        var delta = cache.Diff(manifest, wanted?.Invoke(manifest));
         cache.Remove(delta.ToDelete);
         cache.KeepDictionaries(manifest);
         int done = 0, failed = 0, unansweredInARow = 0;

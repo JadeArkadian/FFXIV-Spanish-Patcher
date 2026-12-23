@@ -120,6 +120,10 @@ muestra el progreso. Puedes seguir jugando mientras tanto. Cada textura se ve en
 próxima vez que el juego la carga, por ejemplo al volver a abrir la ventana o al cambiar de zona. En
 cada arranque descarga lo que falte o haya cambiado en las categorías activas.
 
+Cada rótulo se publica en dos tamaños y el juego solo usa uno, según la resolución de la interfaz que
+tengas en su configuración. El plugin descarga solo ese. Si la cambias, descarga las del otro tamaño la
+próxima vez que inicies el juego.
+
 Apagar una categoría devuelve las imágenes originales al momento sin borrar nada. La tecla del
 original también cambia las texturas. **Vaciar** borra todo lo descargado, deja las originales y
 vuelve a descargar las categorías que sigan activas.

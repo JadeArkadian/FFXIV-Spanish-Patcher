@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using FFXIVSpanishPatcher.Pipeline;
 
@@ -14,7 +15,7 @@ public static class TextureExporter
 {
     /// <param name="sources">Root of the .psd tree; a file's relative path is its game path.</param>
     /// <param name="outDir">Distribution directory: <c>manifest.json</c> and <c>tex/</c>.</param>
-    /// <param name="readGameFile">Returns the vanilla file at a game path, or null if the game has none.</param>
+    /// <param name="readGameFile">Returns the vanilla file at a game path, or null if the game has none. Called by one thread at a time, like the other two.</param>
     /// <param name="log">Receives one line per skipped source.</param>
     /// <param name="progress">Receives one line per source that has to be encoded, with its position among all sources.</param>
     public static ExportSummary Run(
@@ -29,24 +30,33 @@ public static class TextureExporter
 
         var known = previous.Textures.ToDictionary(t => t.Path, StringComparer.Ordinal);
         using var dictionaries = TextureDictionaries.Load(outDir, previous, log);
-        var current = new Dictionary<string, TextureManifestEntry>(StringComparer.Ordinal);
+        var current = new ConcurrentDictionary<string, TextureManifestEntry>(StringComparer.Ordinal);
         int exported = 0, unchanged = 0, failed = 0;
+        var callbacks = new Lock();
+        byte[]? GameFile(string path)
+        {
+            lock (callbacks)
+            {
+                return readGameFile(path);
+            }
+        }
 
         var psds = Directory.EnumerateFiles(sources, "*.psd", SearchOption.AllDirectories).Order(StringComparer.Ordinal).ToList();
-        for (var n = 0; n < psds.Count; n++)
+        var oneByOne = Partitioner.Create(psds.Index(), EnumerablePartitionerOptions.NoBuffering);
+        Parallel.ForEach(oneByOne, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount - 1) }, item =>
         {
-            var psd = psds[n];
+            var (n, psd) = item;
             var gameFile = Path.ChangeExtension(Path.GetRelativePath(sources, psd), ".tex").Replace('\\', '/');
             // The low-resolution twin of an _hr1 texture is the same picture at half size, unless
             // someone drew it by hand: a .psd of its own next to this one wins.
-            var twin = TexFile.LowResTwin(gameFile) is { } t && readGameFile(t) is not null
+            var twin = GamePath.LowResTwin(gameFile) is { } t && GameFile(t) is not null
                 && !File.Exists(Path.Combine(sources, Path.ChangeExtension(t, ".psd"))) ? t : null;
             string[] targets = twin is null ? [gameFile] : [gameFile, twin];
             try
             {
                 var source = File.ReadAllBytes(psd);
                 var sourceHash = Hash(source);
-                var vanilla = targets.Select(path => readGameFile(path) ?? throw new InvalidDataException($"{path}: no such texture in the game.")).ToArray();
+                var vanilla = targets.Select(path => GameFile(path) ?? throw new InvalidDataException($"{path}: no such texture in the game.")).ToArray();
 
                 PsdImage? image = null;
                 var announced = false;
@@ -60,13 +70,17 @@ public static class TextureExporter
                     if (upToDate && entry!.Dictionary == dictionary)
                     {
                         current[targets[i]] = entry;
-                        unchanged++;
+                        Interlocked.Increment(ref unchanged);
                         continue;
                     }
 
                     if (!announced)
                     {
-                        progress?.Invoke($"[{n + 1}/{psds.Count}] {gameFile}");
+                        lock (callbacks)
+                        {
+                            progress?.Invoke($"[{n + 1}/{psds.Count}] {gameFile}");
+                        }
+
                         announced = true;
                     }
 
@@ -96,13 +110,17 @@ public static class TextureExporter
                     Directory.CreateDirectory(Path.GetDirectoryName(file)!);
                     File.WriteAllBytes(file, packed);
                     current[targets[i]] = new TextureManifestEntry(targets[i], Hash(packed), packed.Length, vanillaHash, sourceHash, dictionary);
-                    exported++;
+                    Interlocked.Increment(ref exported);
                 }
             }
             catch (Exception error) when (error is InvalidDataException or IOException)
             {
-                failed++;
-                log($"SKIP {error.Message}");
+                Interlocked.Increment(ref failed);
+                lock (callbacks)
+                {
+                    log($"SKIP {error.Message}");
+                }
+
                 // A source that fails keeps whatever was published for it before, unless its
                 // dictionary is gone: no reader could open that file again.
                 foreach (var path in targets)
@@ -113,7 +131,7 @@ public static class TextureExporter
                     }
                 }
             }
-        }
+        });
 
         var removed = 0;
         var texRoot = Path.Combine(outDir, "tex");

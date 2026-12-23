@@ -113,7 +113,7 @@ local.
 ```text
 FFXIV-Spanish  data/textures/psd/<ruta del juego>.psd
   → TextureBuilder export   lee el composite, toma dimensiones de la textura original del juego,
-                            codifica BC7 con mipmaps, deriva la gemela de baja resolución
+                            codifica BC7 pensado para zstd, deriva la gemela de baja resolución
   → FFXIV-Spanish-Textures  manifest.json + tex/<ruta del juego>.zst (zstd por fichero)
                             + dict/<nombre>.zst (diccionario compartido por estilo)
   → TextureDownloader       solo lo que falta o ha cambiado; reanudable
@@ -125,12 +125,24 @@ FFXIV-Spanish  data/textures/psd/<ruta del juego>.psd
 comprimido, el SHA-256 de la textura original contra la que se hizo y, si lo usa, el nombre de su
 diccionario. Un esquema más nuevo que el
 conocido se rechaza entero. `TextureDownloader` compara el manifiesto con la caché, descarga en
-paralelo (4 a la vez) verificando cada hash, y borra de la caché lo
-que ya no se publica.
+paralelo (8 a la vez) verificando cada hash, y borra de la caché lo
+que ya no se publica. Son miles de ficheros pequeños: el tiempo lo manda la espera de cada petición, no
+los megabytes. Por eso el plugin pide solo una de las dos resoluciones, la que indica la opción
+`UiAssetType` del juego (`TextureManifest.ForResolution`). Un rótulo publicado en un solo tamaño se
+descarga siempre, y si la opción no se puede leer se descargan los dos.
 
-Un diccionario son unas decenas de texturas ya publicadas de un mismo estilo, concatenadas. El
-resto del grupo se comprime contra él: cada textura sigue siendo un fichero, la descarga por
-diferencias no cambia y el lote ocupa en torno a un 24 % menos (medido: 52,4 → 39,8 MiB con 682
+Un bloque BC7 ocupa 16 bytes tenga lo que tenga, así que lo que pesa una textura publicada depende de
+cuánto se repite. `RdoEncoder` elige para cada bloque de 4x4 la opción con menor «error + bits que
+costará tras zstd»: la codificación normal, un ajuste propio, copiar un bloque anterior o reutilizar la
+mitad de uno. El resultado es BC7 corriente y ningún bloque queda visiblemente peor que con la
+codificación normal. Medido con las 4723 texturas: 337,4 → 181,9 MB. El color de los píxeles
+transparentes también cuenta un poco: el `.psd` suele guardar negro ahí, y al escalar la interfaz el
+juego lo mezcla con el borde del rótulo.
+
+Un diccionario son los bloques distintos de unas decenas de texturas ya publicadas de un mismo estilo,
+cada uno una sola vez: el plugin lo tiene en memoria mientras se juega, y con los repetidos ocupaba
+nueve veces más sin ahorrar descarga. El resto del grupo se comprime contra él: cada textura sigue
+siendo un fichero, la descarga por diferencias no cambia y el lote ocupa en torno a un 24 % menos (medido: 52,4 → 39,8 MiB con 682
 ficheros, diccionario incluido). `dictionaries.json`, en el repositorio de datos, dice qué prefijos
 de ruta comparten diccionario; el exportador lo construye la primera vez a partir de lo publicado y
 **no lo vuelve a generar nunca**. Lo que el juego añada o cambie después no lo invalida: una

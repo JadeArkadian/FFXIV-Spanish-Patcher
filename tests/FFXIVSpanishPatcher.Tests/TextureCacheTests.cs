@@ -127,6 +127,30 @@ public sealed class TextureCacheTests : IDisposable
         Assert.Empty(cache.Diff(Manifest(b)).ToDownload);
     }
 
+    // Publishing everything again under new dictionaries must not leave the old files behind for good.
+    [Fact]
+    public void KeepDictionaries_AlsoDropsTheTexturesNothingCanReadAnymore()
+    {
+        var bytes = "d"u8.ToArray();
+        var dictionary = new TextureDictionaryEntry("old", Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes)), bytes.Length);
+        var (plain, plainBytes) = Texture("ui/plain.tex", "plain");
+        var (packed, packedBytes) = Texture("ui/packed.tex", "packed");
+        packed = packed with { Dictionary = "old" };
+        var cache = new TextureCache(directory);
+        Assert.True(cache.StoreDictionary(dictionary, bytes));
+        Assert.True(cache.Store(plain, plainBytes));
+        Assert.True(cache.Store(packed, packedBytes));
+
+        cache.KeepDictionaries(new TextureManifest(TextureManifest.CurrentSchema, [plain, packed], [dictionary]));
+        Assert.Equal(2, cache.Entries().Count);
+
+        cache.KeepDictionaries(new TextureManifest(TextureManifest.CurrentSchema, [plain, packed with { Dictionary = "new" }], [dictionary with { Name = "new" }]));
+
+        Assert.False(File.Exists(cache.FilePath(packed.Path)));
+        Assert.False(File.Exists(cache.DictionaryPath("old")));
+        Assert.Equal([plain], new TextureCache(directory).Entries());
+    }
+
     [Fact]
     public void Purge_LeavesNothing()
     {

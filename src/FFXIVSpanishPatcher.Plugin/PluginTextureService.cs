@@ -25,9 +25,6 @@ public sealed record TextureStatus(TextureStatusKind Kind, string Message, float
 /// <summary>The plugin's texture cache, kept up to date with the published repository.</summary>
 public sealed class PluginTextureService
 {
-    /// <summary>Fewer than the desktop default: the plugin shares the network with the game.</summary>
-    public const int Parallelism = 4;
-
     public static readonly Uri PublishedRepository = new("https://raw.githubusercontent.com/JadeArkadian/FFXIV-Spanish-Textures/main/");
 
     /// <summary>Another game client may be downloading everything over a slow network.</summary>
@@ -57,7 +54,7 @@ public sealed class PluginTextureService
 
     public TextureStatus Status => _status;
 
-    /// <summary>Published textures per category; empty until a download has read the manifest.</summary>
+    /// <summary>Published textures per category, in the size the game loads; empty until a download has read the manifest.</summary>
     public IReadOnlyDictionary<string, int> PublishedByCategory => _publishedByCategory;
 
     /// <summary>Next to the cache, not inside: <see cref="Purge"/> deletes that folder.</summary>
@@ -70,7 +67,9 @@ public sealed class PluginTextureService
     /// used. Whatever happens ends in <see cref="Status"/>. With no active category it does nothing.
     /// Blocks while another game client downloads into the same cache.
     /// </summary>
-    public async Task DownloadAsync(IReadOnlySet<string> activeCategories, Action<TextureManifestEntry> stored, CancellationToken cancellation)
+    /// <param name="highResolution">Which size of each picture the game loads; null, both, when that is not known.</param>
+    public async Task DownloadAsync(
+        IReadOnlySet<string> activeCategories, bool? highResolution, Action<TextureManifestEntry> stored, CancellationToken cancellation)
     {
         if (activeCategories.Count == 0)
         {
@@ -99,12 +98,12 @@ public sealed class PluginTextureService
                         (float)update.Done / update.Total);
                 }
             });
-            var result = await new TextureDownloader(_http, _baseAddress, cache, _retryDelay, Parallelism, stored, IconPriority.Rank,
-                    entry => activeCategories.Contains(TextureCategoryCatalog.Of(entry.Path)))
+            var result = await new TextureDownloader(_http, _baseAddress, cache, _retryDelay, stored: stored, priority: IconPriority.Rank,
+                    wanted: published => published.ForResolution(highResolution).Where(entry => activeCategories.Contains(TextureCategoryCatalog.Of(entry.Path))))
                 .UpdateAsync(progress, cancellation).ConfigureAwait(false);
             if (result.Manifest is { IsSupported: true } manifest)
             {
-                _publishedByCategory = TextureCache.Storable(manifest).CountBy(entry => TextureCategoryCatalog.Of(entry.Path)).ToDictionary();
+                _publishedByCategory = TextureCache.Storable(manifest with { Textures = manifest.ForResolution(highResolution) }).CountBy(entry => TextureCategoryCatalog.Of(entry.Path)).ToDictionary();
             }
 
             Measure(cache);

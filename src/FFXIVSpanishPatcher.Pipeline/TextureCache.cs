@@ -54,16 +54,16 @@ public sealed class TextureCache(string directory)
         [.. published.Textures.Where(t => IsSafe(t) && (t.Dictionary is null || published.DictionaryOf(t) is not null))];
 
     /// <summary>Compares the cache with what is published now.</summary>
-    /// <param name="include">Which published textures are wanted; the others stay as they are. Without it, all of them.</param>
-    public TextureDelta Diff(TextureManifest published, Func<TextureManifestEntry, bool>? include = null)
+    /// <param name="wanted">The published textures to have; the others stay as they are. Without it, all of them.</param>
+    public TextureDelta Diff(TextureManifest published, IEnumerable<TextureManifestEntry>? wanted = null)
     {
         var cached = Entries().ToDictionary(t => t.Path, StringComparer.Ordinal);
-        var wanted = published.Textures.Select(t => t.Path).ToHashSet(StringComparer.Ordinal);
+        var publishedPaths = published.Textures.Select(t => t.Path).ToHashSet(StringComparer.Ordinal);
         TextureManifestEntry[] toDownload =
-            [.. published.Textures.Where(t => IsSafe(t) && include?.Invoke(t) != false && (!cached.TryGetValue(t.Path, out var have) || have.Sha256 != t.Sha256))];
+            [.. (wanted ?? published.Textures).Where(t => IsSafe(t) && (!cached.TryGetValue(t.Path, out var have) || have.Sha256 != t.Sha256))];
         return new TextureDelta(
             toDownload,
-            [.. cached.Keys.Where(path => !wanted.Contains(path)).Order(StringComparer.Ordinal)],
+            [.. cached.Keys.Where(path => !publishedPaths.Contains(path)).Order(StringComparer.Ordinal)],
             [.. toDownload.Select(published.DictionaryOf).OfType<TextureDictionaryEntry>().Distinct()
                 .Where(d => !HasDictionary(d.Name) || dictionaries[d.Name].Sha256 != d.Sha256)]);
     }
@@ -145,24 +145,27 @@ public sealed class TextureCache(string directory)
     }
 
     /// <summary>
-    /// Drops the dictionaries no published texture uses. What is published decides, not what is
-    /// cached: a dictionary fetched in a run that then stored no texture is kept for the next one.
+    /// Drops the dictionaries no published texture uses, and the cached textures that needed them:
+    /// nothing could read those again. What is published decides, not what is cached: a dictionary
+    /// fetched in a run that then stored no texture is kept for the next one.
     /// </summary>
     public void KeepDictionaries(TextureManifest published)
     {
         Index();
         var needed = published.Textures.Select(t => t.Dictionary).ToHashSet(StringComparer.Ordinal);
-        var unused = dictionaries.Keys.Where(name => !needed.Contains(name)).ToList();
+        var unused = dictionaries.Keys.Where(name => !needed.Contains(name)).ToHashSet(StringComparer.Ordinal);
+        if (unused.Count == 0)
+        {
+            return;
+        }
+
         foreach (var name in unused)
         {
             WhenFree(() => File.Delete(DictionaryPath(name)));
             dictionaries.Remove(name);
         }
 
-        if (unused.Count > 0)
-        {
-            Flush();
-        }
+        Remove(Index().Values.Where(t => t.Dictionary is not null && unused.Contains(t.Dictionary)).Select(t => t.Path).ToList());
     }
 
     /// <summary>Writes the index of stored textures to disk.</summary>

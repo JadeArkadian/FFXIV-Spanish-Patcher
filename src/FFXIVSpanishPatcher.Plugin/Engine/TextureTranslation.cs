@@ -1,3 +1,4 @@
+using Dalamud.Game.Config;
 using FFXIVSpanishPatcher.Pipeline;
 
 namespace FFXIVSpanishPatcher.Plugin.Engine;
@@ -166,6 +167,18 @@ internal sealed class TextureTranslation : IAsyncDisposable
     }
 
     /// <summary>
+    /// The game's interface resolution: which of the two sizes of each icon it loads. Null when it
+    /// cannot be read.
+    /// </summary>
+    private bool? HighResolution()
+        => !_dalamud.GameConfig.TryGet(SystemConfigOption.UiAssetType, out uint type) ? null : type switch
+        {
+            0 => false,
+            1 => true,
+            _ => null,
+        };
+
+    /// <summary>
     /// Downloads what the active categories lack, in the background; each texture is used the next
     /// time the game loads it. Then checks which originals a patch changed.
     /// </summary>
@@ -182,10 +195,11 @@ internal sealed class TextureTranslation : IAsyncDisposable
             try
             {
                 cancellation.ThrowIfCancellationRequested();
-                await Service.DownloadAsync(active, textures.Add, cancellation).ConfigureAwait(false);
+                var highResolution = await _dalamud.Framework.RunOnFrameworkThread(HighResolution).ConfigureAwait(false);
+                await Service.DownloadAsync(active, highResolution, textures.Add, cancellation).ConfigureAwait(false);
                 textures.CheckAll(cancellation);
-                _dalamud.Log.Information("Textures: {Status}; {Count:N0} cached, {Outdated:N0} changed by a patch.",
-                    Service.Status.Kind, textures.Count, textures.Outdated);
+                _dalamud.Log.Information("Textures: {Status}; {Count:N0} cached, {Outdated:N0} changed by a patch; high resolution: {High}.",
+                    Service.Status.Kind, textures.Count, textures.Outdated, highResolution?.ToString() ?? "unknown");
             }
             catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
             {

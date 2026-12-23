@@ -22,4 +22,5 @@ internal sealed record DalamudServices(
     IClientState ClientState,
     ICondition Condition,
     INamePlateGui NamePlates,
-    IObjectTable Objects);
+    IObjectTable Objects,
+    IGameConfig GameConfig);

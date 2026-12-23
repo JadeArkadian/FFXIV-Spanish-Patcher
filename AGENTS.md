@@ -166,6 +166,11 @@ exportador crea `dict/<nombre>.zst` la primera vez y despues no lo regenera. No 
 un diccionario publicado: obliga a todos los clientes a descargar de nuevo su grupo entero. Estilo
 nuevo = entrada nueva con nombre nuevo.
 
+El exportador no vuelve a codificar lo que no ha cambiado, tampoco si cambia el codificador. Rehacerlo
+todo obliga a todos los jugadores a descargarlo otra vez y tarda unas dos horas: borrar
+`manifest.json` y `dict/`, poner nombres nuevos en `dictionaries.json` y exportar dos veces (la primera
+codifica, la segunda crea los diccionarios y recomprime contra ellos).
+
 ## Pipeline
 
 `PatchPipeline.Run`:
