@@ -129,8 +129,8 @@ public sealed class PluginPackageTests
         // Two copies: beside the DLL for a dev plugin, beside the ZIP for the repository layout.
         var besideDll = Path.Combine(Path.GetDirectoryName(packageDirectory)!, "images", "icon.png");
         var besideZip = Path.Combine(packageDirectory, "images", "icon.png");
-        Assert.True(File.Exists(besideDll), $"Falta el icono junto a la DLL: {besideDll}");
-        Assert.True(File.Exists(besideZip), $"Falta el icono junto al ZIP: {besideZip}");
+        Assert.True(File.Exists(besideDll), $"The icon is missing beside the DLL: {besideDll}");
+        Assert.True(File.Exists(besideZip), $"The icon is missing beside the ZIP: {besideZip}");
 
         // PNG stores width and height big-endian right after the IHDR tag. Dalamud rejects an
         // icon that is not square or is larger than 512 px.

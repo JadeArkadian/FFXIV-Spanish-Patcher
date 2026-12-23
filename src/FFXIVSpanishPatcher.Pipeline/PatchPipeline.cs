@@ -63,7 +63,7 @@ public sealed class PatchPipeline
             return PatchResult.Failure(PatchOutcome.ValidationFailed);
         }
 
-        Report(PipelineComponent.Patcher, "Cargando traducciones (FFXIVSpanish)", PipelineLevel.Ok, entries.Count);
+        Report(PipelineComponent.Patcher, "Translations loaded", PipelineLevel.Ok, entries.Count);
 
         bool IsPackageableEntry(TranslationEntry e)
             => PackageableEntry.IsPackageable(e, request.Statuses);
@@ -162,7 +162,7 @@ public sealed class PatchPipeline
 
         using (backend)
         {
-            Report(PipelineComponent.Extractor, "Archivos base verificados", PipelineLevel.Ok);
+            Report(PipelineComponent.Extractor, "Base files checked", PipelineLevel.Ok);
 
             // 3. Group candidates by EXD page path.
             var pages = new Dictionary<string, PagePatch>(StringComparer.OrdinalIgnoreCase);

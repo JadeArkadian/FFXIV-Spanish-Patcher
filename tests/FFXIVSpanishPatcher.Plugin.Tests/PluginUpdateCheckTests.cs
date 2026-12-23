@@ -78,7 +78,7 @@ public sealed class PluginUpdateCheckTests
     public async Task FindNewerVersion_StaysQuietWhenTheRepositoryIsUnreachable()
     {
         using var missing = new HttpClient(new StubHandler(HttpStatusCode.NotFound, "404: Not Found"));
-        using var offline = new HttpClient(new StubHandler(new HttpRequestException("sin red")));
+        using var offline = new HttpClient(new StubHandler(new HttpRequestException("no network")));
         var installed = new Version(0, 6, 0, 0);
 
         Assert.Null(await PluginUpdateCheck.FindNewerVersionAsync(missing, installed, TestContext.Current.CancellationToken));
