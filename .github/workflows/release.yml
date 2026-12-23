@@ -50,6 +50,10 @@ jobs:
           "${{ needs.validate-tag.outputs.version }}"
           "${{ needs.validate-tag.outputs.tag }}"
 
+      # The rest of the suite. After packaging: the ZIP is already set apart, and this build cannot touch it.
+      - name: Test the pipeline
+        run: dotnet test tests/FFXIVSpanishPatcher.Tests/FFXIVSpanishPatcher.Tests.csproj -c Release --verbosity minimal
+
       - name: Package the Nexus Mods installer
         run: ./.github/scripts/release/package-installer.sh "${{ needs.validate-tag.outputs.version }}"
 

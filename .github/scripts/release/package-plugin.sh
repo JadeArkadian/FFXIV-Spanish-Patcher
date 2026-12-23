@@ -17,7 +17,7 @@ asset="FFXIVSpanishTranslationManager-$version.zip"
 
 # Building the test project builds the plugin with the same properties. Its package tests then
 # check the ZIP contents and that assembly, manifest and generated mod metadata share one version.
-dotnet restore "$tests" --locked-mode
+dotnet restore "$tests"
 dotnet build "$tests" \
   -c Release \
   --no-restore \

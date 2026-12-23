@@ -1,0 +1,34 @@
+name: Installer
+
+# The three installers must behave the same, and each only runs on its own system.
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'dalamud/installer/**'
+      - 'tests/installer/**'
+      - '.github/workflows/installer.yml'
+  pull_request:
+    paths:
+      - 'dalamud/installer/**'
+      - 'tests/installer/**'
+      - '.github/workflows/installer.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ ubuntu-latest, windows-latest, macos-latest ]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Test the installer of this system
+        run: $(command -v python || command -v python3) tests/installer/test_installer.py
+        shell: bash
