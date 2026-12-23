@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Dalamud.Plugin.Services;
 using FFXIVSpanishPatcher.Pipeline;
 using Lumina;
@@ -15,6 +16,9 @@ internal static class TextCache
     public const string FileName = "texts.bin";
 
     public const int FormatVersion = 2;
+
+    /// <summary>Building usually takes less than a minute.</summary>
+    private static readonly TimeSpan OtherClientWait = TimeSpan.FromMinutes(5);
 
     /// <summary>The plugin version is part of it: a Pipeline change with the same corpus changes the output.</summary>
     public static string Stamp(string pluginVersion, string? gameVersion, string corpusSha256)
@@ -56,12 +60,24 @@ internal static class TextCache
         IProgress<PipelineEvent>? progress = null)
         => Build(data.GameData, workDirectory, stamp, outputPath, cancellation, progress);
 
-    /// <summary>Writes <paramref name="outputPath"/> through a temporary file; the pipeline's work folders never stay.</summary>
+    /// <summary>
+    /// Writes <paramref name="outputPath"/> through a temporary file; the pipeline's work folders never stay.
+    /// Another game client may be building in the same folder: this one waits and uses its texts.
+    /// </summary>
     internal static void Build(GameData game, string workDirectory, string stamp, string outputPath, CancellationToken cancellation,
         IProgress<PipelineEvent>? progress = null)
     {
         var tree = Path.Combine(workDirectory, "tree");
         var staging = Path.Combine(workDirectory, "staging");
+        using var building = Lock(workDirectory, cancellation);
+        using (var ready = TryOpen(outputPath, stamp))
+        {
+            if (ready is not null)
+            {
+                return;
+            }
+        }
+
         try
         {
             SpanishTextFile.Build(tree, BuildTree(game, workDirectory, cancellation, progress), stamp, outputPath);
@@ -99,6 +115,24 @@ internal static class TextCache
         }
 
         return source;
+    }
+
+    /// <summary>The system frees it if the client that holds it dies. The empty file stays: deleting it could let two in.</summary>
+    private static FileStream Lock(string workDirectory, CancellationToken cancellation)
+    {
+        var started = Stopwatch.GetTimestamp();
+        while (true)
+        {
+            try
+            {
+                return new FileStream(Path.Combine(workDirectory, "texts.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+            }
+            catch (IOException) when (Directory.Exists(workDirectory) && Stopwatch.GetElapsedTime(started) < OtherClientWait)
+            {
+                cancellation.WaitHandle.WaitOne(250);
+                cancellation.ThrowIfCancellationRequested();
+            }
+        }
     }
 
     private static void Delete(string path)

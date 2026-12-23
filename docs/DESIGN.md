@@ -201,7 +201,8 @@ Engine/CrashGuard               no traduce tras dos cierres seguidos al arrancar
 ### Textos
 
 `texts.bin` se prepara fuera del hilo del juego y lleva una marca con la versión del plugin, la del
-juego y el SHA-256 del corpus. Mientras coincida, se abre sin rehacer nada.
+juego y el SHA-256 del corpus. Mientras coincida, se abre sin rehacer nada. Con dos clientes del juego
+abiertos, solo uno prepara los textos: `texts.lock` hace esperar al otro, que después usa los mismos.
 
 Cuando el juego guarda una fila, el plugin cambia su bloque por otro más grande con los dos textos.
 Cada celda apunta a uno u otro, así que cambiar de idioma es reescribir un número por celda y ningún

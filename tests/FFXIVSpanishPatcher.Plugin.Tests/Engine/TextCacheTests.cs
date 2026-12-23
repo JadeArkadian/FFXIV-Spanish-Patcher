@@ -121,15 +121,45 @@ public sealed class TextCacheTests : IDisposable
     public void Stamp_carries_format_plugin_game_and_corpus()
         => Assert.Equal("2|0.7.5|2026.11.25.0000.0000|ABC", TextCache.Stamp("0.7.5", "2026.11.25.0000.0000", "ABC"));
 
+    /// <summary>With no game to read, building again would throw: the texts of the other client have to be used.</summary>
+    [Fact]
+    public async Task A_second_client_waits_for_the_first_and_uses_its_texts()
+    {
+        Task second;
+        using (new FileStream(Path.Combine(_dir, "texts.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+        {
+            second = Task.Run(() => TextCache.Build((Lumina.GameData)null!, _dir, "a", _path, CancellationToken.None), TestContext.Current.CancellationToken);
+            await Task.Delay(500, TestContext.Current.CancellationToken);
+            Assert.False(second.IsCompleted);
+            BuildSynthetic(_path, "a");
+        }
+
+        await second.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        Assert.True(Directory.Exists(Path.Combine(_dir, "tree"))); // the work folder was not its own to delete
+    }
+
+    [Fact]
+    public async Task Unloading_ends_the_wait_for_another_client()
+    {
+        using var other = new FileStream(Path.Combine(_dir, "texts.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        using var unloading = new CancellationTokenSource(300);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Task.Run(
+            () => TextCache.Build((Lumina.GameData)null!, _dir, "a", _path, unloading.Token), TestContext.Current.CancellationToken)
+            .WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
+    }
+
     /// <summary>Opt-in: needs a local game (FFXIV_GAME_DIR).</summary>
     [Fact]
     public async Task The_plugin_generates_its_own_texts_and_cleans_up()
     {
         var gamePath = Environment.GetEnvironmentVariable("FFXIV_GAME_DIR");
         Assert.SkipWhen(gamePath is null, "FFXIV_GAME_DIR is not set");
-        TextCache.Build(GameLocator.Open(gamePath), _dir, "real", _path, CancellationToken.None);
 
-        Assert.Equal([_path], Directory.EnumerateFileSystemEntries(_dir));
+        // Two clients of the game that start together share the folder.
+        await Task.WhenAll(Enumerable.Range(0, 2).Select(_ => Task.Run(
+            () => TextCache.Build(GameLocator.Open(gamePath), _dir, "real", _path, CancellationToken.None))));
+
+        Assert.Equal([_path, Path.Combine(_dir, "texts.lock")], Directory.EnumerateFileSystemEntries(_dir).Order());
         using var texts = TextCache.TryOpen(_path, "real")!;
         Assert.True(texts.CellCount > 500_000);
         Assert.Equal(texts.CellCount, texts.CountByDomain().Values.Sum());
