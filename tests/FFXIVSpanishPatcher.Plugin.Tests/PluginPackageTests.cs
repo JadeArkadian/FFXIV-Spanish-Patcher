@@ -68,6 +68,8 @@ public sealed class PluginPackageTests
         var names = archive.Entries.Select(entry => entry.FullName).ToArray();
         Assert.Contains("FFXIVSpanishTranslationManager.dll", names);
         Assert.Contains("FFXIVSpanishTranslationManager.json", names);
+        Assert.Contains("LICENSE.md", names);
+        Assert.Contains("NOTICE.md", names);
         Assert.DoesNotContain(names, name => name is "Dalamud.dll" or "Lumina.dll" or "Lumina.Excel.dll"
             or "Microsoft.Extensions.ObjectPool.dll");
         // A folder inside the ZIP is a leftover such as bin/Release/publish, which would bring

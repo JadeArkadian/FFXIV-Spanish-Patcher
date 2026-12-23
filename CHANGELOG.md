@@ -63,6 +63,11 @@ Resumen de todos los cambios relevantes del proyecto.
 - **El programa de escritorio se retira**: la v0.7.4 es su última versión. El plugin hace lo mismo sin
   generar ni importar archivos. Si lo tienes descargado, puedes borrar su carpeta.
 
+### Licencia
+
+- El código fuente pasa de la licencia MIT a la **AGPL-3.0**, la misma que usa Dalamud. Lo publicado
+  hasta la v0.7.4 sigue siendo MIT.
+
 ### Correcciones
 
 - **Dawntrail, revisado entero**: los 131 lotes de guiones de misión (42.567 líneas de 697 hojas),

@@ -32,6 +32,8 @@
     <Content Include="images\icon.png" CopyToOutputDirectory="PreserveNewest" />
     <!-- Everything in the output folder goes into the ZIP. -->
     <Content Include="THIRD-PARTY-LICENSES.txt" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\LICENSE.md" Link="LICENSE.md" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\NOTICE.md" Link="NOTICE.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

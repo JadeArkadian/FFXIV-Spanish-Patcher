@@ -8,7 +8,7 @@ By submitting a contribution through a pull request, issue, patch, commit, or an
 
 ## Code Contributions
 
-Unless explicitly stated otherwise, contributions to the application source code, build scripts, project files, and technical documentation are provided under the MIT License used by this repository.
+Unless explicitly stated otherwise, contributions to the application source code, build scripts, project files, and technical documentation are published under the GNU Affero General Public License v3.0 used by this repository. You keep the copyright of your contribution.
 
 This repository uses Git LFS for `data/translations.dat`, the Zstandard-compressed translation blob embedded by the plugin. Before building, testing, or publishing from a fresh clone, make sure Git LFS has downloaded the real blob:
 
@@ -62,7 +62,7 @@ By contributing code, you confirm that:
 
 * You have the right to submit the contribution.
 * Your contribution does not knowingly include code you are not allowed to share.
-* Your contribution may be used, copied, modified, distributed, sublicensed, and published under the MIT License.
+* You grant the project maintainer a worldwide, perpetual, irrevocable, royalty-free, sublicensable, and transferable license to use, copy, modify, distribute, and publish your contribution, under the GNU Affero General Public License v3.0 or any other license the maintainer chooses for the project.
 
 ## Localization and Translation Contributions
 
@@ -77,7 +77,7 @@ By contributing localization or translation content to this project, you confirm
 
 This license grant is intended to allow the project to continue operating, distributing localization work, accepting future maintainers, and entering into potential commercial, official, or partnership arrangements related to the localization work.
 
-Unless explicitly stated otherwise, localization and translation contributions are not licensed under the MIT License.
+Unless explicitly stated otherwise, localization and translation contributions are not licensed under the license of the source code.
 
 ## Generated or AI-Assisted Contributions
 

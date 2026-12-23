@@ -28,11 +28,23 @@ The files it prepares or downloads are kept in the plugin's own configuration fo
 
 Users are responsible for understanding and complying with the terms, rules, and policies that apply to their own use of Final Fantasy XIV and any third-party modding tools.
 
+## Source Code License
+
+Copyright (C) 2026 Jade Arkadian and contributors
+
+The source code of this project is licensed under the GNU Affero General Public License, version 3
+(AGPL-3.0-only). The full text is in `LICENSE.md`. It covers the application source code, build
+scripts and project files, unless a file or directory explicitly states otherwise.
+
+Versions up to and including v0.7.4 were published under the MIT License and remain available under
+it. Code from those versions is still present in this one; its notice is at the end of this file.
+
 ## Localization Data
 
 Original Spanish translations, glossaries, terminology choices, localization notes, and other linguistic assets authored for this project belong to their respective authors unless explicitly stated otherwise.
 
-Unless a specific file or directory states otherwise, the MIT License in this repository applies only to the source code and not to localization data, translation files, glossaries, extracted game text, generated mod packages, or other non-code assets.
+Unless a specific file or directory states otherwise, the AGPL-3.0 license in this repository applies only to the source code and not to localization data, translation files, glossaries, extracted game text, generated mod packages, or other non-code assets.
+The translation data embedded in the plugin is separate data that the program reads, not part of its source code.
 
 ## Translated Textures
 
@@ -42,7 +54,7 @@ when the user enables them, they are downloaded from a separate data repository,
 local cache that the user can empty at any time. That repository carries its own notice.
 
 The textures are recreations made by this project so that labels the game draws as images can be
-shown in Spanish. They are not covered by the MIT License and are not published under any open
+shown in Spanish. They are not covered by the license of the source code and are not published under any open
 license. The names, logos and design elements they recreate remain the property of Square Enix.
 Rights holders can request removal by opening an issue in that repository.
 
@@ -69,3 +81,24 @@ the plugin package; both remain subject to their own licenses.
 This project is provided without warranty of any kind.
 
 Use of this project is at the user's own risk. The maintainers are not responsible for account actions, data loss, corrupted files, incompatibilities, game updates, broken mods, or any other consequences arising from use of this project.
+
+## MIT License (code published up to v0.7.4)
+
+Copyright (c) 2026 Jade Arkadian
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files covered by this license
+(the "Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish, distribute,
+sublicense, and/or sell copies of the Software, and to permit persons to whom
+the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE, NON-INFRINGEMENT, AND ANY CLAIM, DAMAGES OR
+OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
+IN THE SOFTWARE.

@@ -87,7 +87,7 @@ Las texturas traducidas son opcionales: son recreaciones hechas por este proyect
 
 No elude la propiedad del juego, suscripciones, autenticación ni restricciones de licencia. Eres responsable de cumplir los términos y políticas aplicables.
 
-Las traducciones pertenecen a sus autores. La licencia MIT aplica solo al código fuente. Este software se proporciona sin garantía; aviso completo en NOTICE.md.</value></data>
+Las traducciones pertenecen a sus autores. La licencia AGPL-3.0 aplica solo al código fuente. Este software se proporciona sin garantía; aviso completo en NOTICE.md.</value></data>
   <data name="VersionUnknown" xml:space="preserve"><value>No se ha podido comprobar la versión de FFXIV.</value></data>
   <data name="VersionCompatible" xml:space="preserve"><value>Versión de FFXIV compatible</value></data>
   <data name="VersionDiffers" xml:space="preserve"><value>La versión instalada difiere de la recomendada</value></data>
