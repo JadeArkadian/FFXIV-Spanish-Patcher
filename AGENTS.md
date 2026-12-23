@@ -27,7 +27,7 @@ parcheo binario EXD, SeString y el árbol de salida, junto al código propio de 
 ## Estructura actual
 
 - `src/FFXIVSpanishPatcher.Pipeline` - orquestacion `load -> extract -> SeString gate -> patch ->
-  package -> verify`, detector de ruta/version del juego, categorias, integridad y eventos
+  verify -> write`, detector de ruta/version del juego, categorias, integridad y eventos
   `IProgress<PipelineEvent>`. Tambien el manifiesto, la cache y la descarga de texturas
   (`TextureManifest`, `TextureCache`, `TextureDownloader`).
 - `src/FFXIVSpanishPatcher.Plugin` - plugin Dalamud; desde v0.7.5 traduce en memoria, sin Penumbra
@@ -37,7 +37,7 @@ parcheo binario EXD, SeString y el árbol de salida, junto al código propio de 
   ventana ImGui en `TranslationManagerWindow` (la bienvenida, en su `.Welcome.cs`) y las
   notificaciones en `TranslationManagerNotifications`.
 - `vendor/XivSpanish.Core` - modelos de traduccion, huella de la fuente (`SourceFingerprint`),
-  formato del blob (`TranslationBlob`), mapa de dominios, claves de origen.
+  formato del blob (`TranslationBlob`), claves de origen.
 - `vendor/XivSpanish.GameData` - Lumina, EXH/EXD, `ExdPatcher`, lectura de filas, parser/tokenizer
   SeString, `GameLocator`.
 - `vendor/XivSpanish.Packaging` - primitivas de empaquetado: broadcast, alias de campos,
@@ -180,19 +180,16 @@ nuevo = entrada nueva con nombre nuevo.
 `PatchPipeline.Run`:
 
 1. carga traducciones;
-2. aplica seleccion de categorias;
-3. abre el backend del juego instalado;
-4. agrupa por pagina EXD;
-5. por pagina: corre `ManifestSeStringGate` contra el texto real de cada fila, calcula broadcast
-   para duplicados y parchea;
-6. aplica contamination guard/min match rate;
-7. escribe el arbol en staging;
-8. verifica siempre la integridad;
-9. mueve el arbol verificado a su destino de forma atomica.
+2. abre el backend del juego instalado;
+3. agrupa por pagina EXD;
+4. por pagina: corre `ManifestSeStringGate` contra el texto real de cada fila, calcula broadcast
+   para duplicados, parchea, verifica siempre la integridad y la escribe en staging;
+5. aplica contamination guard/min match rate;
+6. mueve las paginas a su destino de forma atomica.
 
 Resultados esperados:
 
-- `Ok` o `PackagedWithMisses` producen un arbol usable.
+- `Ok` o `PackagedWithMisses` producen un arbol de paginas usable.
 - `NothingToPackage`, `Contaminated`, `ValidationFailed`, `GameDataError` y `OutputError` fallan sin
   arbol usable.
 - Las filas SeString inseguras nunca abortan el build: se omiten y cuentan como omisiones.

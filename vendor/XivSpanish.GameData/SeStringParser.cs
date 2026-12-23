@@ -41,16 +41,7 @@ public static class SeStringParser
     /// </summary>
     /// <param name="bytes">Raw bytes (may contain payloads with non-UTF8 bytes).</param>
     /// <returns>List of Literal and Payload segments.</returns>
-    public static List<SeStringSegment> Parse(byte[] bytes) => ParseCore(bytes, opaqueRuns: true);
-
-    /// <summary>
-    /// Legacy flat parse used ONLY by run-aware corpus migration: it does NOT treat a 0xFF run as a
-    /// single opaque payload, so it reproduces the original tokenization the corpus sources were
-    /// generated with (run prefix bytes flow through as literal/raw bytes). Do not use for patching.
-    /// </summary>
-    public static List<SeStringSegment> ParseLegacy(byte[] bytes) => ParseCore(bytes, opaqueRuns: false);
-
-    private static List<SeStringSegment> ParseCore(byte[] bytes, bool opaqueRuns)
+    public static List<SeStringSegment> Parse(byte[] bytes)
     {
         var segments = new List<SeStringSegment>();
         var i = 0;
@@ -77,7 +68,7 @@ public static class SeStringParser
                 var payloadBytes = bytes[payloadStart..i];
                 segments.Add(new SeStringSegment.Payload(payloadBytes));
             }
-            else if (opaqueRuns && bytes[i] == StringRunByte)
+            else if (bytes[i] == StringRunByte)
             {
                 // Length-prefixed string run: 0xFF <int-length> <length bytes>. The run body carries
                 // nested case strings (plural/Switch tables: "one".."ten", "player"/"players", role
@@ -184,11 +175,10 @@ public static class SeStringParser
                     segments.Add(new SeStringSegment.Literal(text));
                 }
 
-                // If we stopped at a non-UTF8 byte (not 0x02 or 0x00), treat it as opaque. In opaque-
-                // run mode 0xFF is handled by the run branch above so it is excluded here; in legacy
-                // mode 0xFF flows through as a single opaque byte (original tokenization).
+                // If we stopped at a non-UTF8 byte (not 0x02 or 0x00), treat it as opaque. 0xFF is
+                // handled by the run branch above.
                 if (i < bytes.Length && bytes[i] != StartByte && bytes[i] != NulTerminator
-                    && (!opaqueRuns || bytes[i] != StringRunByte))
+                    && bytes[i] != StringRunByte)
                 {
                     // Single non-UTF8 byte: treat as opaque payload
                     segments.Add(new SeStringSegment.Payload([bytes[i]]));

@@ -10,9 +10,9 @@ aplica las traducciones al castellano y las muestra en memoria mientras se juega
 instalación ni distribuye datos del juego.
 
 El procesamiento vive en el pipeline y en las bibliotecas propias bajo `vendor/`. El pipeline nació
-para generar paquetes de Penumbra y conserva ese formato de salida: el plugin le pide el árbol, guarda
-las celdas que cambian y descarta el resto. Hasta la v0.7.4 había también un programa de escritorio
-(el patcher) que publicaba el `.pmp`.
+para generar paquetes de Penumbra. Ahora solo escribe las páginas EXD parcheadas: el plugin guarda las
+celdas que cambian y descarta el resto. Hasta la v0.7.4 había también un programa de escritorio (el
+patcher) que publicaba el `.pmp`.
 
 ## Decisiones cerradas
 
@@ -36,7 +36,7 @@ las celdas que cambian y descarta el resto. Hasta la v0.7.4 había también un p
 
 ```text
 src/
-  FFXIVSpanishPatcher.Pipeline/     load → resolve → patch → package → verify; caché y descarga de texturas
+  FFXIVSpanishPatcher.Pipeline/     load → resolve → patch → verify → write; caché y descarga de texturas
   FFXIVSpanishPatcher.Plugin/       plugin de Dalamud: motor, sesión, ventana ImGui y migración
 vendor/
   XivSpanish.Core/                  modelos y manifest
@@ -67,7 +67,6 @@ sobrescribirse mediante una resincronización masiva; las mejoras se portan manu
 ITranslationSource      carga corpus embebido o fixtures
 IPatchBackend           resuelve sheets/rows y expone IBaseExdSource
 IPatchBackendFactory    abre cliente real o backend sintético
-ModTreeVerifier          valida árbol Penumbra v4 antes de publicarlo
 PatchPipeline           orquesta y emite PipelineEvent
 ```
 
@@ -75,30 +74,24 @@ PatchPipeline           orquesta y emite PipelineEvent
 
 ```mermaid
 flowchart LR
-  A["Cargar corpus"] --> B["Generar todas categorías"]
-  B --> D["Resolver hojas, filas y páginas"]
+  A["Cargar corpus"] --> D["Resolver hojas, filas y páginas"]
   D --> C["Leer EXD y pasar el SeString gate"]
   C --> E["Aplicar replacements"]
-  E --> F["Guard de contaminación"]
-  F --> G["Escribir árbol v4 temporal"]
-  G --> H["Verificar árbol"]
-  H --> I["Promover atómicamente"]
+  E --> H["Verificar la página"]
+  H --> G["Escribir en una carpeta temporal"]
+  G --> F["Guard de contaminación"]
+  F --> I["Promover atómicamente"]
 ```
 
 `IPatchBackend.ResolveExd` devuelve `Resolved`, `MissingSheet` o `UnresolvedRow`. El pipeline sigue
 con las páginas válidas, emite sus avisos y devuelve estadísticas estructuradas.
 
-### Árbol Penumbra v4 y categorías
+### Salida
 
-El árbol contiene siempre todas las páginas EXD que se hayan podido parchear. `meta.json` usa
-`FileVersion: 4`, sin `default_mod.json` ni `group_*.json`, y define un único grupo Multi estable:
-`Translation categories`. Sus nueve opciones agrupan los redirects por dominio. El plugin
-pide siempre todas y aplica la selección del usuario en memoria.
-
-Cada payload se escribe bajo `files/categories/{orden}-{dominio}/exd/...`. Antes de publicar el árbol,
-`ModTreeVerifier` reabre `meta.json` y todos los archivos del árbol: exige v4, grupo/opciones/orden
-estables, bitfield válido, redirects seguros y únicos, payload existente sin symlinks u huérfanos y
-cabecera `EXDF`. Si algo falla, no se publica nada.
+Una página EXD parcheada por archivo, en su ruta del juego (`exd/...`). Cada una pasa
+`ExdPage.FindStructuralProblem` antes de escribirse: el juego se fía de sus offsets, así que una página
+que no cuadra se queda en el idioma del juego. Las categorías no afectan a la salida. El plugin aplica la
+selección del usuario en memoria.
 
 ### Contrato binario SeString
 
@@ -158,11 +151,11 @@ En modo estricto, el guard conserva su función de detectar una base contaminada
 
 ### Salidas
 
-- `Ok`: árbol verificado, sin omisiones.
-- `PackagedWithMisses`: árbol verificado y utilizable, con cobertura parcial.
-- `NothingToPackage`: no se publica un árbol vacío.
+- `Ok`: páginas escritas, sin omisiones.
+- `PackagedWithMisses`: páginas escritas y utilizables, con cobertura parcial.
+- `NothingToPackage`: no hay ninguna página que escribir.
 - `Contaminated`: guard estricto.
-- `ValidationFailed`: el temporal no pasó integridad.
+- `ValidationFailed`: no se pudo cargar el corpus.
 - `GameDataError`: no se pudo abrir o leer la instalación.
 - `OutputError`: fallo al escribir o promover.
 
@@ -171,8 +164,8 @@ diagnóstico del plugin.
 
 ### Transacción de salida
 
-Cada ejecución escribe en un staging con GUID y el verificador se ejecuta siempre sobre él. Solo un
-árbol válido se mueve al destino, que no puede existir antes. El staging se limpia en `finally`.
+Cada ejecución escribe en un staging con GUID, y solo si termina bien se mueve al destino, que no puede
+existir antes. El staging se limpia en `finally`.
 
 ## Plugin de Dalamud
 

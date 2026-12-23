@@ -8,7 +8,6 @@ public enum PipelineComponent
     Extractor,
     Patcher,
     Packager,
-    Verifier,
 }
 
 /// <summary>Severity / styling hint for a <see cref="PipelineEvent"/>. The GUI colors the

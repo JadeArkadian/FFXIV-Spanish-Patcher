@@ -1,21 +1,11 @@
-using XivSpanish.Translation;
-
 namespace FFXIVSpanishPatcher.Pipeline;
 
 /// <summary>
-/// Resolves a translation entry to its category domain and decides whether a given selection
-/// includes it. The domain map is the patcher's own curated taxonomy (<see cref="PatcherDomains"/>),
-/// a superset of the upstream <see cref="DomainMap.Sprint2Default"/>: it adds the sheets that became
-/// translated after Sprint 2 so every shipped sheet lands in a visible, toggleable advanced-panel
-/// category instead of an invisible per-sheet fallback bucket. A sheet still not listed falls back to
-/// its own name so nothing is silently dropped. The GUI maps these domains to the pretty labels and
-/// tooltips of the advanced panel (see <c>CategoryCatalog</c>).
+/// The curated sheet -> category map. Every shipped sheet lands in a category the player can turn off;
+/// a sheet not listed falls back to its own name, so nothing is silently dropped.
 /// </summary>
 public static class TranslationCategories
 {
-    /// <summary>The curated sheet -> domain map used by the patcher's advanced panel.</summary>
-    public static DomainMap Domains => PatcherDomains;
-
     private static readonly (string Prefix, string Domain)[] PrefixDomains =
     [
         ("content/", "misiones"),
@@ -29,10 +19,8 @@ public static class TranslationCategories
     ];
 
     /// <summary>
-    /// Patcher taxonomy: every translated sheet -> one of the advanced-panel domains. Relevant,
-    /// distinct sheets get their own domain (lugares, pnj, items, acciones, logros, monturas); the
-    /// long tail is folded into the broader existing buckets (interfaz, misiones). This lives here (not in vendored <see cref="DomainMap"/>) because it is a
-    /// presentation decision of the patcher; the boundary rule keeps <c>vendor/</c> read-only.
+    /// Distinct sheets get their own category (lugares, pnj, items, acciones, logros, monturas); the long
+    /// tail is folded into the broader ones (interfaz, misiones).
     /// </summary>
     private static readonly Dictionary<string, string> SheetDomains = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -280,16 +268,9 @@ public static class TranslationCategories
         ["TripleTriadCompetition"] = "monturas",
     };
 
-    private static readonly DomainMap PatcherDomains = new(SheetDomains);
-
     /// <summary>Raw category domain of a sheet; a sheet no rule covers returns its own name.</summary>
     public static string DomainOfSheet(string sheet)
     {
-        if (string.IsNullOrWhiteSpace(sheet))
-        {
-            return DomainMap.UnknownDomain;
-        }
-
         if (SheetDomains.TryGetValue(sheet, out var domain))
         {
             return domain;

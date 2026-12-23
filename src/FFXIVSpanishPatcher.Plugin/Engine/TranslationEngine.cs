@@ -652,7 +652,6 @@ internal sealed class TranslationEngine : IAsyncDisposable
                 PipelineComponent.Pipeline => 0.05,
                 PipelineComponent.Patcher => 0.1,
                 PipelineComponent.Extractor => 0.2,
-                PipelineComponent.Verifier => 0.85,
                 PipelineComponent.Packager => 0.9,
                 _ => 0,
             };

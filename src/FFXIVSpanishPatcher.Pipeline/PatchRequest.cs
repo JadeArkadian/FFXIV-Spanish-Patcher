@@ -20,18 +20,11 @@ public enum PatchCompatibilityMode
 /// </summary>
 public sealed record PatchRequest
 {
-    /// <summary>
-    /// Category domains enabled by default in Penumbra's Multi group. Null enables all ten.
-    /// Every packageable entry is always emitted, regardless of this selection. Compared
-    /// case-insensitively.
-    /// </summary>
-    public IReadOnlyCollection<string>? Categories { get; init; }
-
     /// <summary>Only entries with one of these statuses are packaged. Defaults to
     /// <see cref="PackageableEntry.DefaultStatuses"/> (<c>approved</c> + <c>gold</c>).</summary>
     public IReadOnlySet<string> Statuses { get; init; } = PackageableEntry.DefaultStatuses;
 
-    /// <summary>Destination of the verified Penumbra tree; it must not exist.</summary>
+    /// <summary>Destination of the patched pages, each at its game path; it must not exist.</summary>
     public required string TreeOutputPath { get; init; }
 
     /// <summary>Staging directory for the tree (wiped and rebuilt each run).</summary>
@@ -52,17 +45,4 @@ public sealed record PatchRequest
 
     /// <summary>Emit verbose diagnostic events intended for troubleshooting, hidden by default.</summary>
     public bool DebugLogging { get; init; }
-
-    /// <summary>Penumbra <c>meta.json</c> fields.</summary>
-    public PackageMeta Meta { get; init; } = new();
-}
-
-/// <summary>Penumbra mod metadata written to <c>meta.json</c>.</summary>
-public sealed record PackageMeta
-{
-    public string Name { get; init; } = "FFXIV en Español";
-    public string Author { get; init; } = "Jade Arkadian";
-    public string Description { get; init; } = "Spanish translation of FFXIV through EXD file redirection for Penumbra.";
-    public string Version { get; init; } = "0.0.0";
-    public string Website { get; init; } = string.Empty;
 }

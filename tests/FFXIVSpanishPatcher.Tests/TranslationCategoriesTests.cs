@@ -18,13 +18,11 @@ public sealed class TranslationCategoriesTests
         => Assert.Equal("misiones", TranslationCategoryCatalog.DomainOfSheet(sheet));
 
     [Fact]
-    public void PenumbraCatalog_HasNineStableOptionsAndBuildsDefaults()
+    public void Catalog_has_the_nine_categories_in_order()
     {
         Assert.Equal(
             ["misiones", "lugares", "pnj", "clases", "acciones", "items", "monturas", "logros", "interfaz"],
             TranslationCategoryCatalog.All.Select(category => category.Domain));
-        Assert.Equal((1 << 9) - 1, TranslationCategoryCatalog.BuildDefaultSettings(selectedDomains: null));
-        Assert.Equal((1 << 5) | (1 << 8), TranslationCategoryCatalog.BuildDefaultSettings(["items", "INTERFAZ"]));
     }
 
     [Theory]

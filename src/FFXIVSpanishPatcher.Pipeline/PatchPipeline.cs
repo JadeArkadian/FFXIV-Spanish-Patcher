@@ -9,10 +9,10 @@ namespace FFXIVSpanishPatcher.Pipeline;
 
 /// <summary>
 /// Orchestrates a full run: load translations -> resolve/group pages -> patch each page (SeString
-/// gate, duplicate-row broadcast and safe field aliases) -> contamination guard -> package
-/// -> mandatory integrity verification -> atomic promotion. Progress is reported as
-/// <see cref="PipelineEvent"/>s. This is the orchestration ported from the upstream Packager's
-/// Program.cs Main; the game-data and packaging primitives it calls stay vendored.
+/// gate, duplicate-row broadcast, safe field aliases and structural check) -> contamination guard
+/// -> atomic promotion of the written pages. Progress is reported as <see cref="PipelineEvent"/>s.
+/// This is the orchestration ported from the upstream Packager's Program.cs Main; the game-data and
+/// packaging primitives it calls stay vendored.
 /// </summary>
 public sealed class PatchPipeline
 {
@@ -68,14 +68,6 @@ public sealed class PatchPipeline
         bool IsPackageableEntry(TranslationEntry e)
             => PackageableEntry.IsPackageable(e, request.Statuses);
         var candidateEntries = entries.Count(IsPackageableEntry);
-        var categoryStatistics = TranslationCategoryCatalog.All.ToDictionary(
-            category => category.Domain,
-            _ => new MutableCategoryStatistics(),
-            StringComparer.OrdinalIgnoreCase);
-        foreach (var entry in entries.Where(IsPackageableEntry))
-        {
-            categoryStatistics[TranslationCategoryCatalog.DomainOf(entry)].CandidateEntries++;
-        }
 
         var appliedWrites = 0;
         var unsafeSeStringEntries = 0;
@@ -85,11 +77,12 @@ public sealed class PatchPipeline
         var unresolvedRows = 0;
         var unsupportedPages = 0;
         var unsupportedPageEntries = 0;
+        var patchedPages = 0;
         var skippedPages = 0;
         var missingSheets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var missingPages = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        PatchStatistics Statistics(int patchedPages = 0) => new(
+        PatchStatistics Statistics() => new(
             CandidateEntries: candidateEntries,
             AppliedWrites: appliedWrites,
             RowMisses: rowMisses,
@@ -102,18 +95,13 @@ public sealed class PatchPipeline
             UnsupportedPages: unsupportedPages,
             UnsupportedPageEntries: unsupportedPageEntries,
             PatchedPages: patchedPages,
-            SkippedPages: skippedPages,
-            Categories: categoryStatistics.ToDictionary(
-                pair => pair.Key,
-                pair => pair.Value.Snapshot(),
-                StringComparer.OrdinalIgnoreCase));
+            SkippedPages: skippedPages);
 
         // Every page that cannot be patched is counted once, under the reason it was left out.
         void SkipPage(
             PageSkip reason,
             string exdPath,
             PagePatch page,
-            MutableCategoryStatistics category,
             string message)
         {
             var entryCount = page.ManifestEntryCount;
@@ -122,22 +110,18 @@ public sealed class PatchPipeline
                 case PageSkip.MissingSheet:
                     missingSheets.Add(page.Sheet);
                     missingSheetEntries += entryCount;
-                    category.MissingSheetEntries += entryCount;
                     break;
                 case PageSkip.MissingPage:
                     missingPages.Add(exdPath);
                     missingPageEntries += entryCount;
-                    category.MissingPageEntries += entryCount;
                     break;
                 case PageSkip.Unsupported:
                     unsupportedPages++;
                     unsupportedPageEntries += entryCount;
-                    category.UnsupportedPageEntries += entryCount;
                     break;
             }
 
             skippedPages++;
-            category.SkippedPages++;
             Report(PipelineComponent.Patcher, message, PipelineLevel.Warning, entryCount);
         }
 
@@ -177,13 +161,11 @@ public sealed class PatchPipeline
                 }
 
                 var key = entry.SourceKey!;
-                var category = categoryStatistics[TranslationCategoryCatalog.DomainOf(entry)];
                 var resolution = backend.ResolveExd(key);
                 if (resolution.Kind == ExdResolutionKind.MissingSheet)
                 {
                     missingSheets.Add(key.Sheet);
                     missingSheetEntries++;
-                    category.MissingSheetEntries++;
                     Increment(missingBySheet, key.Sheet);
                     continue;
                 }
@@ -191,25 +173,15 @@ public sealed class PatchPipeline
                 if (resolution.Kind != ExdResolutionKind.Resolved || resolution.Path is null)
                 {
                     unresolvedRows++;
-                    category.UnresolvedRows++;
                     Increment(unresolvedBySheet, key.Sheet);
                     continue;
                 }
 
                 var exdPath = resolution.Path;
-                var domain = TranslationCategoryCatalog.DomainOf(entry);
                 if (!pages.TryGetValue(exdPath, out var page))
                 {
-                    page = new PagePatch(key.Sheet, domain);
+                    page = new PagePatch(key.Sheet);
                     pages[exdPath] = page;
-                }
-                else if (!string.Equals(page.Domain, domain, StringComparison.OrdinalIgnoreCase))
-                {
-                    Report(
-                        PipelineComponent.Patcher,
-                        $"page {exdPath} belongs to several categories ({page.Domain}, {domain}); fix the category map before building.",
-                        PipelineLevel.Error);
-                    return PatchResult.Failure(PatchOutcome.ValidationFailed, Statistics());
                 }
 
                 page.AddManifest(
@@ -259,7 +231,6 @@ public sealed class PatchPipeline
             var gameReadErrors = 0;
             try
             {
-                var writer = new PenumbraModTreeWriter(runStaging);
                 // Game reads stay serialized: the partitioner pulls one page at a time under its own
                 // lock, so the backend never sees concurrent access. Only the CPU work fans out,
                 // and results come back in page order so counters, events and files stay deterministic.
@@ -271,7 +242,7 @@ public sealed class PatchPipeline
                     }
                 }
 
-                var patchedPages = Partitioner
+                var finishedPages = Partitioner
                     .Create(ReadPages(), EnumerablePartitionerOptions.NoBuffering)
                     .AsParallel()
                     .AsOrdered()
@@ -283,12 +254,11 @@ public sealed class PatchPipeline
                         payloadCatalogs.GetValueOrDefault(work.Page.Sheet),
                         request.DebugLogging));
 
-                foreach (var work in patchedPages)
+                foreach (var work in finishedPages)
                 {
                     work.Failure?.Throw();
                     var exdPath = work.ExdPath;
                     var page = work.Page;
-                    var category = categoryStatistics[page.Domain];
                     foreach (var pageEvent in work.Events)
                     {
                         progress?.Report(pageEvent);
@@ -301,19 +271,16 @@ public sealed class PatchPipeline
                             gameReadErrors++;
                         }
 
-                        SkipPage(skip, exdPath, page, category, work.SkipMessage!);
+                        SkipPage(skip, exdPath, page, work.SkipMessage!);
                         continue;
                     }
 
                     // SeString gate: rows left out because their target does not fit the game's text.
                     unsafeSeStringEntries += work.UnsafeEntries;
-                    category.UnsafeSeStringEntries += work.UnsafeEntries;
 
                     var result = work.Result!;
                     appliedWrites += result.Applied;
                     rowMisses += result.Missed.Count;
-                    category.AppliedWrites += result.Applied;
-                    category.RowMisses += result.Missed.Count;
                     foreach (var miss in result.Missed)
                     {
                         if (miss.Reason == ContaminationGuard.AbsentSourceReason)
@@ -326,13 +293,12 @@ public sealed class PatchPipeline
 
                     if (result.Applied > 0)
                     {
-                        writer.AddPatchedExd(exdPath, result.Bytes, page.Domain);
-                        category.PatchedPages++;
+                        WritePage(runStaging, exdPath, result.Bytes);
+                        patchedPages++;
                     }
                     else
                     {
                         skippedPages++;
-                        category.SkippedPages++;
                     }
 
                     Report(
@@ -363,9 +329,9 @@ public sealed class PatchPipeline
                     {
                         Report(PipelineComponent.Pipeline,
                             $"Base EXD contaminated or incompatible (match {guard.MatchRate:P1} < threshold {request.MinMatchRate:P1}). " +
-                            "Use a clean game install or confirm the compatibility mode in the application.",
+                            "Use a clean game install.",
                             PipelineLevel.Error);
-                        return PatchResult.Failure(PatchOutcome.Contaminated, Statistics(writer.FileCount));
+                        return PatchResult.Failure(PatchOutcome.Contaminated, Statistics());
                     }
 
                     Report(PipelineComponent.Pipeline,
@@ -373,42 +339,26 @@ public sealed class PatchPipeline
                         PipelineLevel.Warning);
                 }
 
-                if (appliedWrites == 0 || writer.FileCount == 0)
+                if (appliedWrites == 0)
                 {
                     if (gameReadErrors > 0 && gameReadErrors == pages.Count)
                     {
                         Report(PipelineComponent.Extractor,
                             "Could not read any game page; check the install and its permissions.",
                             PipelineLevel.Error);
-                        return PatchResult.Failure(PatchOutcome.GameDataError, Statistics(writer.FileCount));
+                        return PatchResult.Failure(PatchOutcome.GameDataError, Statistics());
                     }
 
                     Report(PipelineComponent.Pipeline,
-                        "No translation was applied; an empty package is not built.",
+                        "No translation was applied.",
                         PipelineLevel.Error);
-                    return PatchResult.Failure(PatchOutcome.NothingToPackage, Statistics(writer.FileCount));
+                    return PatchResult.Failure(PatchOutcome.NothingToPackage, Statistics());
                 }
 
-                // 7. Write and verify the v4 tree, then promote it atomically.
-                writer.WriteTree(request.Meta, request.Categories);
-                var treeProblems = new ModTreeVerifier().Verify(writer.StagingPath, writer.DeclaredFiles);
-                if (treeProblems.Count > 0)
-                {
-                    foreach (var problem in treeProblems)
-                    {
-                        Report(PipelineComponent.Verifier, problem, PipelineLevel.Error);
-                    }
-
-                    Report(PipelineComponent.Pipeline,
-                        "The v4 tree failed its integrity check.",
-                        PipelineLevel.Error);
-                    return PatchResult.Failure(PatchOutcome.ValidationFailed, Statistics(writer.FileCount));
-                }
-
-                PromoteVerifiedTree(writer.StagingPath, request.TreeOutputPath);
-                Report(PipelineComponent.Verifier, "Tree integrity verified", PipelineLevel.Ok);
-                Report(PipelineComponent.Packager, "Mod tree published to its destination", PipelineLevel.Ok);
-                var statistics = Statistics(writer.FileCount);
+                // 7. Promote the pages atomically.
+                PromoteTree(runStaging, request.TreeOutputPath);
+                Report(PipelineComponent.Packager, "Pages written", PipelineLevel.Ok, patchedPages);
+                var statistics = Statistics();
                 var outcome = statistics.HasOmissions ? PatchOutcome.PackagedWithMisses : PatchOutcome.Ok;
                 Report(PipelineComponent.Pipeline, CoverageMessage(statistics),
                     outcome == PatchOutcome.Ok ? PipelineLevel.Ok : PipelineLevel.Warning);
@@ -417,7 +367,7 @@ public sealed class PatchPipeline
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
                 Report(PipelineComponent.Packager,
-                    $"Could not write the package: {exception.Message}", PipelineLevel.Error);
+                    $"Could not write the pages: {exception.Message}", PipelineLevel.Error);
                 return PatchResult.Failure(PatchOutcome.OutputError, Statistics());
             }
             finally
@@ -851,17 +801,29 @@ public sealed class PatchPipeline
     private static void Increment(Dictionary<string, int> counts, string key)
         => counts[key] = counts.GetValueOrDefault(key) + 1;
 
-    private static void PromoteVerifiedTree(string temporaryTree, string treeOutputPath)
+    private static void WritePage(string tree, string exdPath, byte[] bytes)
+    {
+        if (!GamePath.IsSafe(exdPath))
+        {
+            throw new InvalidDataException($"unsafe game path: {exdPath}");
+        }
+
+        var destination = Path.Combine(tree, exdPath);
+        Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+        File.WriteAllBytes(destination, bytes);
+    }
+
+    private static void PromoteTree(string temporaryTree, string treeOutputPath)
     {
         if (Directory.Exists(treeOutputPath) || File.Exists(treeOutputPath))
         {
-            throw new IOException($"The mod tree destination already exists: {treeOutputPath}");
+            throw new IOException($"The tree destination already exists: {treeOutputPath}");
         }
 
         var parent = Path.GetDirectoryName(treeOutputPath);
         if (string.IsNullOrWhiteSpace(parent))
         {
-            throw new IOException("The mod tree destination has no parent directory.");
+            throw new IOException("The tree destination has no parent directory.");
         }
 
         Directory.CreateDirectory(parent);
@@ -909,12 +871,11 @@ public sealed class PatchPipeline
     }
 
     /// <summary>Replacements grouped for one EXD page, deduped per (field, source fingerprint).</summary>
-    private sealed class PagePatch(string sheet, string domain)
+    private sealed class PagePatch(string sheet)
     {
         private readonly Dictionary<uint, List<StringReplacement>> _rows = new();
 
         public string Sheet { get; } = sheet;
-        public string Domain { get; } = domain;
         public int ManifestEntryCount { get; private set; }
 
         public bool AddManifest(uint rowId, StringReplacement replacement, Action<string>? onConflict = null)
@@ -1007,32 +968,5 @@ public sealed class PatchPipeline
         MissingSheet,
         MissingPage,
         Unsupported,
-    }
-
-    private sealed class MutableCategoryStatistics
-    {
-        public int CandidateEntries { get; set; }
-        public int AppliedWrites { get; set; }
-        public int RowMisses { get; set; }
-        public int MissingSheetEntries { get; set; }
-        public int MissingPageEntries { get; set; }
-        public int UnresolvedRows { get; set; }
-        public int UnsafeSeStringEntries { get; set; }
-        public int UnsupportedPageEntries { get; set; }
-        public int PatchedPages { get; set; }
-        public int SkippedPages { get; set; }
-
-        public CategoryPatchStatistics Snapshot()
-            => new(
-                CandidateEntries,
-                AppliedWrites,
-                RowMisses,
-                MissingSheetEntries,
-                MissingPageEntries,
-                UnresolvedRows,
-                UnsafeSeStringEntries,
-                UnsupportedPageEntries,
-                PatchedPages,
-                SkippedPages);
     }
 }

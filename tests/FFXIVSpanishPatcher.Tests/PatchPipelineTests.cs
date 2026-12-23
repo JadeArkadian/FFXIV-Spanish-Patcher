@@ -1,5 +1,4 @@
 using System.Text;
-using System.Text.Json;
 using FFXIVSpanishPatcher.Pipeline;
 using XivSpanish.GameData;
 using XivSpanish.Translation;
@@ -86,19 +85,17 @@ public sealed class PatchPipelineTests : IDisposable
     ];
 
     private PatchRequest Request(
-        IReadOnlyCollection<string>? categories = null,
         bool debugLogging = false,
         PatchCompatibilityMode compatibilityMode = PatchCompatibilityMode.Strict) => new()
         {
             TreeOutputPath = Path.Combine(_temp, "tree"),
             StagingPath = Path.Combine(_temp, "staging"),
-            Categories = categories,
             DebugLogging = debugLogging,
             CompatibilityMode = compatibilityMode,
         };
 
     [Fact]
-    public void Run_PatchesSyntheticExd_AndProducesAVerifiedTree()
+    public void Run_PatchesSyntheticExd_AndWritesOnlyThePatchedPages()
     {
         var pipeline = new PatchPipeline(new ListTranslationSource(ApprovedManifest()), new FakePatchBackendFactory(BuildSource()));
         var events = new List<PipelineEvent>();
@@ -115,27 +112,10 @@ public sealed class PatchPipelineTests : IDisposable
         // row 1 (content) + row 2 (empty-offset write) + row 262 (content) + row 3256 (broadcast) = 4
         Assert.Equal(4, result.Applied);
         Assert.Equal(Path.Combine(_temp, "tree"), result.OutputPath);
-        Assert.Equal(3, result.Statistics.CategoryStatistics["interfaz"].CandidateEntries);
-        Assert.Equal(4, result.Statistics.CategoryStatistics["interfaz"].AppliedWrites);
-        Assert.Equal(1, result.Statistics.CategoryStatistics["interfaz"].PatchedPages);
+        Assert.Equal(3, result.Statistics.CandidateEntries);
 
-        // The tree is a valid categorized Penumbra v4 mod: one Multi group plus payload.
-        Assert.Equal(
-            [TranslationModIdentity.MarkerFileName, "files/categories/08-interfaz/exd/addon_0_en.exd", "meta.json"],
-            Payload(result).Order(StringComparer.Ordinal));
-        Assert.True(TranslationModIdentity.HasValidMarker(result.OutputPath!));
-
-        using var metadata = ReadMetadata(result);
-        Assert.Equal(4, metadata.RootElement.GetProperty("FileVersion").GetInt32());
-        Assert.Contains(
-            metadata.RootElement.GetProperty("ModTags").EnumerateArray().Select(tag => tag.GetString()),
-            tag => tag == "ffxiv-spanish-managed");
-        var groups = metadata.RootElement.GetProperty("Groups");
-        var group = Assert.Single(groups.EnumerateArray());
-        Assert.Equal("Translation categories", group.GetProperty("Name").GetString());
-        Assert.Equal("Multi", group.GetProperty("Type").GetString());
-        Assert.Equal(9, group.GetProperty("Options").GetArrayLength());
-        Assert.Equal((1 << 9) - 1, group.GetProperty("DefaultSettings").GetInt32());
+        // Only the patched pages, each at its own game path.
+        Assert.Equal([ExdPath], Payload(result));
 
         // The patched EXD carries the Spanish targets and no longer the English source.
         var patched = Encoding.UTF8.GetString(ReadExd(result, ExdPath));
@@ -144,8 +124,6 @@ public sealed class PatchPipelineTests : IDisposable
         Assert.Contains("Potencia de magia curativa", patched);
         Assert.DoesNotContain("Independent Arms Mender", patched);
 
-        // Verification is mandatory and reports success before the output is promoted.
-        Assert.Contains(events, e => e.Component == PipelineComponent.Verifier && e.Level == PipelineLevel.Ok);
         Assert.DoesNotContain(events, e => e.Level == PipelineLevel.Debug);
     }
 
@@ -160,7 +138,7 @@ public sealed class PatchPipelineTests : IDisposable
             cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.True(result.Success);
-        Assert.True(File.Exists(Path.Combine(output, "meta.json")));
+        Assert.True(File.Exists(Path.Combine(output, ExdPath)));
     }
 
     [Fact]
@@ -368,70 +346,6 @@ public sealed class PatchPipelineTests : IDisposable
             e.Level == PipelineLevel.Warning
             && e.Message.Contains("Addon", StringComparison.Ordinal)
             && e.Message.Contains("rowId(s): 1", StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public void Run_WithSelectedCategoryThatHasNoEntries_PackagesFullModWithOnlyThatDefault()
-    {
-        // Addon maps to Interfaz, but a selection only changes Penumbra defaults.
-        var pipeline = new PatchPipeline(new ListTranslationSource(ApprovedManifest()), new FakePatchBackendFactory(BuildSource()));
-
-        var result = pipeline.Run(
-            Request(categories: ["items"]),
-            cancellationToken: TestContext.Current.CancellationToken);
-
-        Assert.True(result.Success);
-        Assert.Contains("files/categories/08-interfaz/exd/addon_0_en.exd", Payload(result));
-        using var metadata = ReadMetadata(result);
-        var group = metadata.RootElement.GetProperty("Groups")[0];
-        Assert.Equal(1 << 5, group.GetProperty("DefaultSettings").GetInt32());
-    }
-
-    [Fact]
-    public void Run_WithMatchingCategory_PackagesNormally()
-    {
-        var pipeline = new PatchPipeline(new ListTranslationSource(ApprovedManifest()), new FakePatchBackendFactory(BuildSource()));
-
-        var result = pipeline.Run(
-            Request(categories: ["interfaz"]),
-            cancellationToken: TestContext.Current.CancellationToken);
-
-        Assert.True(result.Success);
-        Assert.Equal(4, result.Applied);
-        using var metadata = ReadMetadata(result);
-        Assert.Equal(1 << 8, metadata.RootElement.GetProperty("Groups")[0].GetProperty("DefaultSettings").GetInt32());
-    }
-
-    [Fact]
-    public void Run_CategorySelectionChangesOnlyDefaultSettings_NotPackagePayload()
-    {
-        const string itemPath = "exd/item_0_en.exd";
-        var source = new FakeExdSource()
-            .AddPage(ExdPath, SyntheticExd.BuildExd([(1u, "Independent Arms Mender")]))
-            .AddLayout("Addon", new ExdLayout(4, [0], 1))
-            .AddPage(itemPath, SyntheticExd.BuildExd([(1u, "Potion")]))
-            .AddLayout("Item", new ExdLayout(4, [0], 1));
-        var entries = new[]
-        {
-            Approved(1u, "Independent Arms Mender", "Armero independiente"),
-            Approved("Item", 1u, string.Empty, itemPath, "Potion", "Poción"),
-        };
-        var pipeline = new PatchPipeline(new ListTranslationSource(entries), new FakePatchBackendFactory(source));
-        var all = pipeline.Run(
-            Request() with { TreeOutputPath = Path.Combine(_temp, "all") },
-            cancellationToken: TestContext.Current.CancellationToken);
-        var itemsOnly = pipeline.Run(
-            Request(categories: ["items"]) with { TreeOutputPath = Path.Combine(_temp, "items") },
-            cancellationToken: TestContext.Current.CancellationToken);
-
-        Assert.True(all.Success);
-        Assert.True(itemsOnly.Success);
-        Assert.Equal(2, Payload(all).Count(name => name.EndsWith(".exd", StringComparison.Ordinal)));
-        Assert.Equal(Payload(all).Order(), Payload(itemsOnly).Order());
-        using var allMetadata = ReadMetadata(all);
-        using var itemsMetadata = ReadMetadata(itemsOnly);
-        Assert.Equal((1 << 9) - 1, allMetadata.RootElement.GetProperty("Groups")[0].GetProperty("DefaultSettings").GetInt32());
-        Assert.Equal(1 << 5, itemsMetadata.RootElement.GetProperty("Groups")[0].GetProperty("DefaultSettings").GetInt32());
     }
 
     [Fact]
@@ -895,13 +809,8 @@ public sealed class PatchPipelineTests : IDisposable
         => [.. Directory.EnumerateFiles(result.OutputPath!, "*", SearchOption.AllDirectories)
             .Select(file => Path.GetRelativePath(result.OutputPath!, file).Replace('\\', '/'))];
 
-    private static JsonDocument ReadMetadata(PatchResult result)
-        => JsonDocument.Parse(File.ReadAllBytes(Path.Combine(result.OutputPath!, "meta.json")));
-
     private static byte[] ReadExd(PatchResult result, string exdGamePath)
-        => File.ReadAllBytes(Path.Combine(
-            result.OutputPath!,
-            Payload(result).Single(name => name.EndsWith('/' + exdGamePath, StringComparison.Ordinal))));
+        => File.ReadAllBytes(Path.Combine(result.OutputPath!, exdGamePath));
 
     private sealed class ThrowingBackendFactory : IPatchBackendFactory
     {

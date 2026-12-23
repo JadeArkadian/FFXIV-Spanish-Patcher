@@ -25,20 +25,7 @@ public enum PatchOutcome
     OutputError,
 }
 
-/// <summary>Auditable coverage of one emitted Penumbra package.</summary>
-public sealed record CategoryPatchStatistics(
-    int CandidateEntries = 0,
-    int AppliedWrites = 0,
-    int RowMisses = 0,
-    int MissingSheetEntries = 0,
-    int MissingPageEntries = 0,
-    int UnresolvedRows = 0,
-    int UnsafeSeStringEntries = 0,
-    int UnsupportedPageEntries = 0,
-    int PatchedPages = 0,
-    int SkippedPages = 0);
-
-/// <summary>Auditable coverage of one emitted Penumbra package.</summary>
+/// <summary>Auditable coverage of one run.</summary>
 public sealed record PatchStatistics(
     int CandidateEntries = 0,
     int AppliedWrites = 0,
@@ -52,16 +39,9 @@ public sealed record PatchStatistics(
     int UnsupportedPages = 0,
     int UnsupportedPageEntries = 0,
     int PatchedPages = 0,
-    int SkippedPages = 0,
-    IReadOnlyDictionary<string, CategoryPatchStatistics>? Categories = null)
+    int SkippedPages = 0)
 {
-    private static readonly IReadOnlyDictionary<string, CategoryPatchStatistics> EmptyCategories =
-        new Dictionary<string, CategoryPatchStatistics>(StringComparer.OrdinalIgnoreCase);
-
-    /// <summary>Per-option coverage, keyed by stable Penumbra category domain.</summary>
-    public IReadOnlyDictionary<string, CategoryPatchStatistics> CategoryStatistics => Categories ?? EmptyCategories;
-
-    /// <summary>True when the verified package has less coverage than the selected manifest.</summary>
+    /// <summary>True when the pages cover less than the whole manifest.</summary>
     public bool HasOmissions =>
         RowMisses > 0
         || MissingSheetEntries > 0
@@ -71,7 +51,7 @@ public sealed record PatchStatistics(
         || UnsupportedPageEntries > 0
         || SkippedPages > 0;
 
-    /// <summary>Compatibility bridge for older UI/tests. Category exclusions are not counted.</summary>
+    /// <summary>Entries left in the original, whatever the reason.</summary>
     public int SkippedEntries =>
         RowMisses
         + MissingSheetEntries

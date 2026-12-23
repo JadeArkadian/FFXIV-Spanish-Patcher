@@ -19,10 +19,4 @@ public sealed class TranslationSourceKey
     /// </summary>
     [JsonPropertyName("exdPath")]
     public string? ExdPath { get; set; }
-
-    [JsonIgnore]
-    public bool IsComplete =>
-        !string.IsNullOrWhiteSpace(Sheet)
-        && RowId.HasValue
-        && !string.IsNullOrWhiteSpace(Field);
 }
