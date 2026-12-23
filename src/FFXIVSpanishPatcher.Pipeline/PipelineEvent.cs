@@ -1,7 +1,7 @@
 namespace FFXIVSpanishPatcher.Pipeline;
 
 /// <summary>Which internal component a <see cref="PipelineEvent"/> originates from. Mirrors the
-/// console prefixes shown in the GUI ([Extractor], [Patcher], [Packager], ...).</summary>
+/// console prefixes ([Extractor], [Patcher], [Packager], ...).</summary>
 public enum PipelineComponent
 {
     Pipeline,

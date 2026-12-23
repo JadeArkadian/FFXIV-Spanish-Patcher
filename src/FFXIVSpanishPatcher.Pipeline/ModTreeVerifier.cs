@@ -6,56 +6,6 @@ namespace FFXIVSpanishPatcher.Pipeline;
 /// <summary>Mandatory structural verification for an unpacked categorized Penumbra v4 mod tree.</summary>
 public sealed class ModTreeVerifier
 {
-    /// <summary>Verifies a completed tree by deriving its declared payload from <c>meta.json</c>.</summary>
-    public IReadOnlyList<string> Verify(string treePath)
-    {
-        if (!Directory.Exists(treePath))
-        {
-            return [$"mod tree not found: {treePath}"];
-        }
-
-        var metaPath = Path.Combine(treePath, "meta.json");
-        if (!File.Exists(metaPath))
-        {
-            return ["meta.json missing at mod tree root"];
-        }
-
-        try
-        {
-            using var document = JsonDocument.Parse(File.ReadAllBytes(metaPath));
-            var declared = new Dictionary<string, string>(StringComparer.Ordinal);
-            if (document.RootElement.TryGetProperty("Groups", out var groups) && groups.ValueKind == JsonValueKind.Array)
-            {
-                foreach (var group in groups.EnumerateArray())
-                {
-                    if (!group.TryGetProperty("Options", out var options) || options.ValueKind != JsonValueKind.Array)
-                    {
-                        continue;
-                    }
-
-                    foreach (var option in options.EnumerateArray())
-                    {
-                        if (!option.TryGetProperty("Files", out var files) || files.ValueKind != JsonValueKind.Object)
-                        {
-                            continue;
-                        }
-
-                        foreach (var file in files.EnumerateObject())
-                        {
-                            declared.TryAdd(file.Name, file.Value.GetString() ?? string.Empty);
-                        }
-                    }
-                }
-            }
-
-            return Verify(treePath, declared);
-        }
-        catch (JsonException exception)
-        {
-            return [$"invalid meta.json: {exception.Message}"];
-        }
-    }
-
     public IReadOnlyList<string> Verify(string treePath, IReadOnlyDictionary<string, string> declaredFiles)
     {
         var problems = new List<string>();
@@ -191,9 +141,9 @@ internal static class PenumbraV4ManifestVerifier
         }
 
         var groupList = groups.EnumerateArray().ToArray();
-        if (groupList.Length is not (1 or 2))
+        if (groupList.Length != 1)
         {
-            problems.Add("meta.json must contain the category group and at most the texture group");
+            problems.Add("meta.json must contain exactly the category group");
             return problems;
         }
 
@@ -232,7 +182,6 @@ internal static class PenumbraV4ManifestVerifier
         }
 
         var manifestFiles = new Dictionary<string, string>(StringComparer.Ordinal);
-        var checkedOptions = optionList.Select((option, index) => (option, Label: $"category option {index}")).ToList();
         for (var index = 0; index < optionList.Length; index++)
         {
             if (index < TranslationCategoryCatalog.All.Count
@@ -242,36 +191,16 @@ internal static class PenumbraV4ManifestVerifier
             }
         }
 
-        if (groupList.Length == 2)
+        for (var index = 0; index < optionList.Length; index++)
         {
-            var textures = groupList[1];
-            if (!StringPropertyEquals(textures, "Name", PackageModMetaV4.TextureGroupName) || !StringPropertyEquals(textures, "Type", "Multi"))
-            {
-                problems.Add("second group must be the Multi texture group");
-            }
-
-            if (!textures.TryGetProperty("Options", out var textureOptions) || textureOptions.ValueKind != JsonValueKind.Array
-                || textureOptions.GetArrayLength() != 1
-                || !StringPropertyEquals(textureOptions[0], "Name", PackageModMetaV4.TextureOptionName))
-            {
-                problems.Add("texture group must contain exactly its one stable option");
-            }
-            else
-            {
-                checkedOptions.Add((textureOptions[0], "texture option"));
-            }
-        }
-
-        foreach (var (option, label) in checkedOptions)
-        {
-            if (!option.TryGetProperty("Files", out var files))
+            if (!optionList[index].TryGetProperty("Files", out var files))
             {
                 continue;
             }
 
             if (files.ValueKind != JsonValueKind.Object)
             {
-                problems.Add($"{label} Files must be an object");
+                problems.Add($"category option {index} Files must be an object");
                 continue;
             }
 

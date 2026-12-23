@@ -67,8 +67,7 @@ sobrescribirse mediante una resincronización masiva; las mejoras se portan manu
 ITranslationSource      carga corpus embebido o fixtures
 IPatchBackend           resuelve sheets/rows y expone IBaseExdSource
 IPatchBackendFactory    abre cliente real o backend sintético
-ModTreeVerifier          valida árbol Penumbra v4 antes de archivarlo
-IIntegrityVerifier       reabre ZIP y valida estructura y contenido
+ModTreeVerifier          valida árbol Penumbra v4 antes de publicarlo
 PatchPipeline           orquesta y emite PipelineEvent
 ```
 
@@ -83,25 +82,23 @@ flowchart LR
   E --> F["Guard de contaminación"]
   F --> G["Escribir árbol v4 temporal"]
   G --> H["Verificar árbol"]
-  H --> I["Comprimir y verificar ZIP"]
-  I --> J["Promover atómicamente"]
+  H --> I["Promover atómicamente"]
 ```
 
 `IPatchBackend.ResolveExd` devuelve `Resolved`, `MissingSheet` o `UnresolvedRow`. El pipeline sigue
 con las páginas válidas, emite sus avisos y devuelve estadísticas estructuradas.
 
-### Paquete Penumbra v4 y categorías
+### Árbol Penumbra v4 y categorías
 
-El `.pmp` contiene siempre todas las páginas EXD que se hayan podido parchear. `meta.json` usa
+El árbol contiene siempre todas las páginas EXD que se hayan podido parchear. `meta.json` usa
 `FileVersion: 4`, sin `default_mod.json` ni `group_*.json`, y define un único grupo Multi estable:
-`Categorías de traducción`. Sus diez opciones agrupan los redirects por dominio. El plugin
+`Translation categories`. Sus nueve opciones agrupan los redirects por dominio. El plugin
 pide siempre todas y aplica la selección del usuario en memoria.
 
-Cada payload se escribe bajo `files/categories/{orden}-{dominio}/exd/...`. Antes de crear el ZIP,
+Cada payload se escribe bajo `files/categories/{orden}-{dominio}/exd/...`. Antes de publicar el árbol,
 `ModTreeVerifier` reabre `meta.json` y todos los archivos del árbol: exige v4, grupo/opciones/orden
 estables, bitfield válido, redirects seguros y únicos, payload existente sin symlinks u huérfanos y
-cabecera `EXDF`. `IntegrityVerifier` repite la comprobación relevante tras reabrir el ZIP. Cualquier
-fallo conserva la salida anterior.
+cabecera `EXDF`. Si algo falla, no se publica nada.
 
 ### Contrato binario SeString
 
@@ -131,7 +128,7 @@ FFXIV-Spanish  data/textures/psd/<ruta del juego>.psd
                             + dict/<nombre>.zst (diccionario compartido por estilo)
   → TextureDownloader       solo lo que falta o ha cambiado; reanudable
   → TextureCache            carpeta local con su índice
-  → PatchPipeline           copia las texturas al árbol v4
+  → SpanishTextures         las lee de la caché cuando el juego carga cada una
 ```
 
 `manifest.json` (esquema 2) lista por textura su ruta de juego, SHA-256 y tamaño del fichero
@@ -152,22 +149,18 @@ nombre y una textura suelta se publica sin ninguno. El cliente baja primero los 
 le faltan, los verifica igual que una textura y borra los que nada en la caché usa ya. La ventana
 de compresión es de 32 MiB (`TextureCodec.WindowLog`), así que un diccionario no pasa de 24 MiB.
 
-`PatchRequest.TextureCachePath` activa la inclusión. Por cada textura cacheada, el pipeline lee la
-original del juego con `IPatchBackend.ReadGameFile` y compara su hash con el del manifiesto: si un
-parche de FFXIV la ha cambiado, la textura se omite con un aviso en vez de sustituir una imagen que
-ya no es la misma. Las aceptadas se escriben bajo `files/textures/<ruta del juego>` y `meta.json`
-gana un segundo grupo Multi, `Texturas`, con una sola opción, `Texturas traducidas`. Sin texturas
-ese grupo no existe. `ModTreeVerifier` acepta uno o dos grupos y exige que el segundo sea
-exactamente ese.
+Las texturas no pasan por el pipeline. Antes de usar una, `SpanishTextures` compara el hash de la
+original del juego con el del manifiesto: si un parche de FFXIV la ha cambiado, la textura se queda en
+el idioma del juego en vez de sustituir una imagen que ya no es la misma.
 
 La baja coincidencia solo puede ignorarse con `BestEffortVersionMismatch`, el modo que usa el plugin.
 En modo estricto, el guard conserva su función de detectar una base contaminada o incompatible.
 
 ### Salidas
 
-- `Ok`: `.pmp` verificado, sin omisiones.
-- `PackagedWithMisses`: `.pmp` verificado y utilizable, con cobertura parcial.
-- `NothingToPackage`: ninguna escritura; no se publica paquete vacío.
+- `Ok`: árbol verificado, sin omisiones.
+- `PackagedWithMisses`: árbol verificado y utilizable, con cobertura parcial.
+- `NothingToPackage`: no se publica un árbol vacío.
 - `Contaminated`: guard estricto.
 - `ValidationFailed`: el temporal no pasó integridad.
 - `GameDataError`: no se pudo abrir o leer la instalación.
@@ -177,9 +170,8 @@ El resultado incluye `PatchStatistics`; el plugin no reconstruye métricas anali
 
 ### Transacción de salida
 
-Cada ejecución usa un staging con GUID y un temporal hermano de la salida. El verificador se ejecuta
-siempre sobre ese temporal. Solo un paquete válido reemplaza de forma atómica el destino; cualquier
-fallo conserva la salida anterior. Staging y temporales se limpian en `finally`.
+Cada ejecución escribe en un staging con GUID y el verificador se ejecuta siempre sobre él. Solo un
+árbol válido se mueve al destino, que no puede existir antes. El staging se limpia en `finally`.
 
 ## Plugin de Dalamud
 

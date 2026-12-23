@@ -9,8 +9,7 @@ los `.md` de documentación pueden ir en español.
 v0.7.5 lo hace en memoria, sin Penumbra, y es la única forma de distribuir la traducción. El programa
 de escritorio que generaba un `.pmp` (el patcher) se retiró en esa versión: no recrearlo.
 
-Landing page publica del proyecto: <https://ffxivspanish.carrd.co/>. Se usa como `Website` en el
-`meta.json` del `.pmp` generado.
+Landing page publica del proyecto: <https://ffxivspanish.carrd.co/>.
 
 El plugin:
 
@@ -187,15 +186,15 @@ nuevo = entrada nueva con nombre nuevo.
 5. por pagina: corre `ManifestSeStringGate` contra el texto real de cada fila, calcula broadcast
    para duplicados y parchea;
 6. aplica contamination guard/min match rate;
-7. escribe staging y un `.pmp` temporal;
+7. escribe el arbol en staging;
 8. verifica siempre la integridad;
-9. promueve la salida verificada de forma atomica.
+9. mueve el arbol verificado a su destino de forma atomica.
 
 Resultados esperados:
 
-- `Ok` o `PackagedWithMisses` producen paquete usable.
+- `Ok` o `PackagedWithMisses` producen un arbol usable.
 - `NothingToPackage`, `Contaminated`, `ValidationFailed`, `GameDataError` y `OutputError` fallan sin
-  paquete usable.
+  arbol usable.
 - Las filas SeString inseguras nunca abortan el build: se omiten y cuentan como omisiones.
 
 ## Tests

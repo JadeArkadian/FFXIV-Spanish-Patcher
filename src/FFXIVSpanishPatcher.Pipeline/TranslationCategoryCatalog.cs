@@ -2,7 +2,7 @@ using XivSpanish.Translation;
 
 namespace FFXIVSpanishPatcher.Pipeline;
 
-/// <summary>Stable Penumbra option metadata shared by package generation and the desktop UI.</summary>
+/// <summary>Stable metadata of a translation category, shared by the pipeline and the plugin.</summary>
 public sealed record TranslationCategoryDefinition(string Domain, string DisplayName, string Description, int Order);
 
 /// <summary>
@@ -14,11 +14,6 @@ public sealed record TranslationCategoryDefinition(string Domain, string Display
 public static class TranslationCategoryCatalog
 {
     public const string GroupName = "Translation categories";
-
-    /// <summary>Name of the option group that holds translated textures; present only when the mod has any.</summary>
-    public const string TextureGroupName = "Textures";
-
-    public const string TextureOptionName = "Translated textures";
 
     public static IReadOnlyList<TranslationCategoryDefinition> All { get; } =
     [

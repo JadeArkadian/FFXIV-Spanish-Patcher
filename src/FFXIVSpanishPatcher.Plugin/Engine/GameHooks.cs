@@ -122,9 +122,7 @@ internal sealed unsafe partial class GameHooks : IGameHeap, IDisposable
     /// <summary>The text each node was given, and by which game function.</summary>
     public GivenTexts Given { get; } = new();
 
-    /// <summary>SetText calls since the counter was last read, and what recording them cost.</summary>
-    public int SetTextCalls;
-
+    /// <summary>What recording the texts given to nodes has cost.</summary>
     public TimeSpan SetTextTime => Stopwatch.GetElapsedTime(0, Interlocked.Read(ref _setTextTicks));
 
     public string? SetTextFailure { get; private set; }
@@ -336,7 +334,6 @@ internal sealed unsafe partial class GameHooks : IGameHeap, IDisposable
         }
 
         var started = Stopwatch.GetTimestamp();
-        SetTextCalls++;
         try
         {
             var given = MemoryMarshal.CreateReadOnlySpanFromNullTerminated(text);

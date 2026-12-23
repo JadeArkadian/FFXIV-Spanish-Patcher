@@ -1,4 +1,3 @@
-using System.IO.Compression;
 using System.Text.Json;
 using FFXIVSpanishPatcher.Pipeline;
 using Xunit;
@@ -69,21 +68,6 @@ public sealed class ModTreeVerifierTests : IDisposable
         var problems = new ModTreeVerifier().Verify(_root, declared);
 
         Assert.Contains(problems, problem => problem.Contains("not a valid EXDF page", StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public void VerifyArchive_RejectsLegacyManifest()
-    {
-        var archivePath = Path.Combine(_root, "legacy.pmp");
-        using (var archive = ZipFile.Open(archivePath, ZipArchiveMode.Create))
-        {
-            using var writer = new StreamWriter(archive.CreateEntry("meta.json").Open());
-            writer.Write("""{"FileVersion":3,"Name":"Prueba"}""");
-        }
-
-        var problems = new IntegrityVerifier().Verify(archivePath, new Dictionary<string, string>());
-
-        Assert.Contains(problems, problem => problem.Contains("FileVersion must be 4", StringComparison.Ordinal));
     }
 
     private void WriteMetadata(int defaultSettings)

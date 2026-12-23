@@ -26,8 +26,6 @@ internal sealed class GameTexts(SpanishTextFile texts, Lumina.GameData game, Lan
     private Dictionary<string, string>? _names;
     private volatile Index? _index;
 
-    public bool Ready => _index is not null;
-
     /// <summary>Builds the index off the main thread; until then nothing is found.</summary>
     public Task Start() => Task.Run(() =>
     {

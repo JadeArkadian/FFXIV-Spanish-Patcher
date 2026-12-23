@@ -11,8 +11,7 @@ namespace FFXIVSpanishPatcher.Pipeline;
 /// Orchestrates a full run: load translations -> resolve/group pages -> patch each page (SeString
 /// gate, duplicate-row broadcast and safe field aliases) -> contamination guard -> package
 /// -> mandatory integrity verification -> atomic promotion. Progress is reported as
-/// <see cref="PipelineEvent"/>s so
-/// the GUI can stream a console. This is the orchestration ported from the upstream Packager's
+/// <see cref="PipelineEvent"/>s. This is the orchestration ported from the upstream Packager's
 /// Program.cs Main; the game-data and packaging primitives it calls stay vendored.
 /// </summary>
 public sealed class PatchPipeline
@@ -23,21 +22,12 @@ public sealed class PatchPipeline
 
     private readonly ITranslationSource _translations;
     private readonly IPatchBackendFactory _backendFactory;
-    private readonly IIntegrityVerifier _verifier;
 
-    public PatchPipeline(
-        ITranslationSource translations,
-        IPatchBackendFactory backendFactory,
-        IIntegrityVerifier? verifier = null)
+    public PatchPipeline(ITranslationSource translations, IPatchBackendFactory backendFactory)
     {
         _translations = translations;
         _backendFactory = backendFactory;
-        _verifier = verifier ?? new IntegrityVerifier();
     }
-
-    /// <summary>Wires the production client backend over a translation source.</summary>
-    public static PatchPipeline ForClient(ITranslationSource translations)
-        => new(translations, new ClientPatchBackendFactory());
 
     public PatchResult Run(
         PatchRequest request,
@@ -265,12 +255,10 @@ public sealed class PatchPipeline
             // A run that was killed never reached its own cleanup: its tree is still in here.
             DeleteDirectoryBestEffort(request.StagingPath);
             var runStaging = Path.Combine(request.StagingPath, Guid.NewGuid().ToString("N"));
-            var temporaryOutput = string.Empty;
             var missedAbsentSource = 0;
             var gameReadErrors = 0;
             try
             {
-                temporaryOutput = SiblingTemporaryPath(request.OutputPath);
                 var writer = new PenumbraModTreeWriter(runStaging);
                 // Game reads stay serialized: the partitioner pulls one page at a time under its own
                 // lock, so the backend never sees concurrent access. Only the CPU work fans out,
@@ -401,9 +389,7 @@ public sealed class PatchPipeline
                     return PatchResult.Failure(PatchOutcome.NothingToPackage, Statistics(writer.FileCount));
                 }
 
-                AddTextures(request, backend, writer, (component, message, level, count) => Report(component, message, level, count));
-
-                // 7. Write and verify the v4 tree, archive it, verify the ZIP, then promote atomically.
+                // 7. Write and verify the v4 tree, then promote it atomically.
                 writer.WriteTree(request.Meta, request.Categories);
                 var treeProblems = new ModTreeVerifier().Verify(writer.StagingPath, writer.DeclaredFiles);
                 if (treeProblems.Count > 0)
@@ -414,69 +400,19 @@ public sealed class PatchPipeline
                     }
 
                     Report(PipelineComponent.Pipeline,
-                        "The v4 tree failed its integrity check. The previous package, if any, is kept.",
+                        "The v4 tree failed its integrity check.",
                         PipelineLevel.Error);
                     return PatchResult.Failure(PatchOutcome.ValidationFailed, Statistics(writer.FileCount));
                 }
 
-                if (!string.IsNullOrWhiteSpace(request.TreeOutputPath))
-                {
-                    PromoteVerifiedTree(writer.StagingPath, request.TreeOutputPath);
-                    Report(PipelineComponent.Verifier, "Tree integrity verified", PipelineLevel.Ok);
-                    Report(PipelineComponent.Packager, "Mod tree published to its destination", PipelineLevel.Ok);
-                    var treeStatistics = Statistics(writer.FileCount);
-                    var treeOutcome = treeStatistics.HasOmissions ? PatchOutcome.PackagedWithMisses : PatchOutcome.Ok;
-                    Report(PipelineComponent.Pipeline, CoverageMessage(treeStatistics),
-                        treeOutcome == PatchOutcome.Ok ? PipelineLevel.Ok : PipelineLevel.Warning);
-                    return new PatchResult(treeOutcome, request.TreeOutputPath, treeStatistics);
-                }
-
-                Report(PipelineComponent.Packager, "Generando .pmp temporal...");
-                var output = PmpArchiveWriter.Create(writer.StagingPath, temporaryOutput);
-                Report(PipelineComponent.Packager,
-                    "Comprimiendo y empaquetando archivos", PipelineLevel.Ok, writer.FileCount);
-
-                IReadOnlyList<string> problems;
-                try
-                {
-                    problems = _verifier.Verify(output, writer.DeclaredFiles);
-                }
-                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-                {
-                    throw;
-                }
-                catch (Exception exception)
-                {
-                    problems = [$"Could not verify the package: {exception.Message}"];
-                }
-
-                if (problems.Count > 0)
-                {
-                    foreach (var problem in problems)
-                    {
-                        Report(PipelineComponent.Verifier, problem, PipelineLevel.Error);
-                    }
-
-                    Report(PipelineComponent.Pipeline,
-                        "The integrity check failed. The previous package, if any, is kept.",
-                        PipelineLevel.Error);
-                    return PatchResult.Failure(PatchOutcome.ValidationFailed, Statistics(writer.FileCount));
-                }
-
-                Report(PipelineComponent.Verifier, "Integrity verified", PipelineLevel.Ok);
-                PromoteVerifiedOutput(output, request.OutputPath);
-                Report(PipelineComponent.Packager, "Package published to its destination", PipelineLevel.Ok);
-
+                PromoteVerifiedTree(writer.StagingPath, request.TreeOutputPath);
+                Report(PipelineComponent.Verifier, "Tree integrity verified", PipelineLevel.Ok);
+                Report(PipelineComponent.Packager, "Mod tree published to its destination", PipelineLevel.Ok);
                 var statistics = Statistics(writer.FileCount);
                 var outcome = statistics.HasOmissions ? PatchOutcome.PackagedWithMisses : PatchOutcome.Ok;
                 Report(PipelineComponent.Pipeline, CoverageMessage(statistics),
                     outcome == PatchOutcome.Ok ? PipelineLevel.Ok : PipelineLevel.Warning);
-                Report(PipelineComponent.Pipeline,
-                    outcome == PatchOutcome.Ok
-                        ? "Completed successfully."
-                        : "Completed with omissions; the verified package is usable.",
-                    outcome == PatchOutcome.Ok ? PipelineLevel.Ok : PipelineLevel.Warning);
-                return new PatchResult(outcome, request.OutputPath, statistics);
+                return new PatchResult(outcome, request.TreeOutputPath, statistics);
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
@@ -486,11 +422,6 @@ public sealed class PatchPipeline
             }
             finally
             {
-                if (temporaryOutput.Length > 0)
-                {
-                    DeleteFileBestEffort(temporaryOutput);
-                }
-
                 DeleteDirectoryBestEffort(runStaging);
             }
         }
@@ -920,30 +851,6 @@ public sealed class PatchPipeline
     private static void Increment(Dictionary<string, int> counts, string key)
         => counts[key] = counts.GetValueOrDefault(key) + 1;
 
-    private static string SiblingTemporaryPath(string outputPath)
-    {
-        var fullOutput = Path.GetFullPath(outputPath);
-        var directory = Path.GetDirectoryName(fullOutput)
-            ?? throw new IOException($"Cannot tell the output directory of {outputPath}.");
-        Directory.CreateDirectory(directory);
-        return Path.Combine(
-            directory,
-            $".{Path.GetFileName(outputPath)}.{Guid.NewGuid():N}.tmp");
-    }
-
-    private static void PromoteVerifiedOutput(string temporaryPath, string outputPath)
-    {
-        var fullOutput = Path.GetFullPath(outputPath);
-        if (File.Exists(fullOutput))
-        {
-            File.Replace(temporaryPath, fullOutput, destinationBackupFileName: null, ignoreMetadataErrors: true);
-        }
-        else
-        {
-            File.Move(temporaryPath, fullOutput);
-        }
-    }
-
     private static void PromoteVerifiedTree(string temporaryTree, string treeOutputPath)
     {
         if (Directory.Exists(treeOutputPath) || File.Exists(treeOutputPath))
@@ -959,21 +866,6 @@ public sealed class PatchPipeline
 
         Directory.CreateDirectory(parent);
         Directory.Move(temporaryTree, treeOutputPath);
-    }
-
-    private static void DeleteFileBestEffort(string path)
-    {
-        try
-        {
-            if (File.Exists(path))
-            {
-                File.Delete(path);
-            }
-        }
-        catch
-        {
-            // Cleanup must not hide the real pipeline result.
-        }
     }
 
     private static void DeleteDirectoryBestEffort(string path)
@@ -1142,75 +1034,5 @@ public sealed class PatchPipeline
                 UnsupportedPageEntries,
                 PatchedPages,
                 SkippedPages);
-    }
-
-    /// <summary>
-    /// Copies the cached translated textures into the tree. A texture goes in only while the game
-    /// still ships the vanilla texture it was made for; after a patch changes that one, ours would
-    /// show stale art, so it is left out and the game's own texture stays visible.
-    /// </summary>
-    private static void AddTextures(
-        PatchRequest request,
-        IPatchBackend backend,
-        PenumbraModTreeWriter writer,
-        Action<PipelineComponent, string, PipelineLevel, int?> report)
-    {
-        if (string.IsNullOrWhiteSpace(request.TextureCachePath))
-        {
-            return;
-        }
-
-        var cache = new TextureCache(request.TextureCachePath);
-        var omitted = 0;
-        // One decompressor per dictionary: loading a dictionary costs more than reading a texture with it.
-        var decompressors = new Dictionary<string, ZstdSharp.Decompressor>(StringComparer.Ordinal);
-        try
-        {
-            foreach (var entry in cache.Entries().OrderBy(entry => entry.Path, StringComparer.Ordinal))
-            {
-                var vanilla = backend.ReadGameFile(entry.Path);
-                if (vanilla is null || Convert.ToHexStringLower(SHA256.HashData(vanilla)) != entry.VanillaSha256)
-                {
-                    omitted++;
-                    report(PipelineComponent.Patcher, $"Texture skipped: the game no longer ships the expected original ({entry.Path})", PipelineLevel.Warning, null);
-                    continue;
-                }
-
-                try
-                {
-                    var key = entry.Dictionary ?? string.Empty;
-                    if (!decompressors.TryGetValue(key, out var decompressor))
-                    {
-                        decompressor = new ZstdSharp.Decompressor();
-                        if (cache.ReadDictionary(entry) is { } dictionary)
-                        {
-                            decompressor.LoadDictionary(dictionary);
-                        }
-
-                        decompressors[key] = decompressor;
-                    }
-
-                    writer.AddTexture(entry.Path, decompressor.Unwrap(File.ReadAllBytes(cache.FilePath(entry.Path)), TextureCodec.MaxDecompressedBytes).ToArray());
-                }
-                catch (Exception error) when (error is ZstdSharp.ZstdException or IOException)
-                {
-                    omitted++;
-                    report(PipelineComponent.Patcher, $"Texture skipped: could not read it from the cache ({entry.Path})", PipelineLevel.Warning, null);
-                }
-            }
-        }
-        finally
-        {
-            foreach (var decompressor in decompressors.Values)
-            {
-                decompressor.Dispose();
-            }
-        }
-
-        report(
-            PipelineComponent.Packager,
-            omitted == 0 ? "Texturas traducidas incluidas" : $"Texturas traducidas incluidas ({omitted} omitidas)",
-            omitted == 0 ? PipelineLevel.Ok : PipelineLevel.Warning,
-            writer.TextureCount);
     }
 }

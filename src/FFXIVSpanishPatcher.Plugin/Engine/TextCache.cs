@@ -87,8 +87,6 @@ internal static class TextCache
             new PatchRequest
             {
                 TreeOutputPath = tree,
-                // Never left at its relative default: the current directory is the game's.
-                OutputPath = Path.Combine(workDirectory, "unused.pmp"),
                 StagingPath = Path.Combine(workDirectory, "staging"),
                 CompatibilityMode = PatchCompatibilityMode.BestEffortVersionMismatch,
                 MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount - 1),

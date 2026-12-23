@@ -104,17 +104,15 @@ public sealed class PluginPackageTests
     }
 
     [Fact]
-    public void ReleasePackage_ManifestAssemblyAndModMetadataShareOneVersion()
+    public void ReleasePackage_ManifestAndAssemblyShareOneVersion()
     {
         var assembly = typeof(TextCache).Assembly;
         using var archive = ZipFile.OpenRead(ReleasePackagePath());
         using var manifest = JsonDocument.Parse(archive.GetEntry("FFXIVSpanishTranslationManager.json")!.Open());
         var manifestVersion = manifest.RootElement.GetProperty("AssemblyVersion").GetString();
 
-        // Dalamud compares the manifest with the loaded assembly to decide whether an update is
-        // pending, and the generated mod carries the same number in its own metadata.
+        // Dalamud compares the manifest with the loaded assembly to decide whether an update is pending.
         Assert.Equal(assembly.GetName().Version!.ToString(), manifestVersion);
-        Assert.Equal(PackageMetadataFactory.PackageVersionFromAssembly(assembly) + ".0", manifestVersion);
     }
 
     [Fact]

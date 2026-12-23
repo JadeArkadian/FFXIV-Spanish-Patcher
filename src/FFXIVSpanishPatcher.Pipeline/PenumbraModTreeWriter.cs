@@ -1,18 +1,16 @@
-using System.IO.Compression;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace FFXIVSpanishPatcher.Pipeline;
 
 /// <summary>
-/// Writes the categorized Penumbra v4 tree. Every package has the same ten options; selected
+/// Writes the categorized Penumbra v4 tree. Every tree has the same nine options; selected
 /// domains only control the Multi group's initial bitfield, never which EXD pages are written.
 /// </summary>
 internal sealed class PenumbraModTreeWriter
 {
     private readonly SortedDictionary<string, string> _declared = new(StringComparer.Ordinal);
     private readonly IReadOnlyDictionary<string, SortedDictionary<string, string>> _filesByDomain;
-    private readonly SortedDictionary<string, string> _textures = new(StringComparer.Ordinal);
     private readonly string _stagingPath;
 
     public PenumbraModTreeWriter(string stagingPath)
@@ -33,9 +31,7 @@ internal sealed class PenumbraModTreeWriter
     public string StagingPath => _stagingPath;
 
     /// <summary>Patched EXD pages written so far.</summary>
-    public int FileCount => _declared.Count - _textures.Count;
-
-    public int TextureCount => _textures.Count;
+    public int FileCount => _declared.Count;
 
     public IReadOnlyDictionary<string, string> DeclaredFiles => _declared;
 
@@ -61,24 +57,7 @@ internal sealed class PenumbraModTreeWriter
         _filesByDomain[category.Domain].Add(exdGamePath, modRelative);
     }
 
-    /// <summary>Writes a translated texture and records its redirect in the texture group.</summary>
-    public void AddTexture(string gamePath, byte[] tex)
-    {
-        ValidateGamePath(gamePath);
-        var modRelative = $"files/textures/{gamePath}";
-        var destination = ResolveInsideTree(modRelative);
-        Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-        File.WriteAllBytes(destination, tex);
-
-        if (!_declared.TryAdd(gamePath, modRelative))
-        {
-            throw new InvalidDataException($"game path declared more than once: {gamePath}");
-        }
-
-        _textures.Add(gamePath, modRelative);
-    }
-
-    /// <summary>Writes only v4 metadata; callers can verify this tree or archive it afterwards.</summary>
+    /// <summary>Writes only v4 metadata; the caller verifies the tree afterwards.</summary>
     public void WriteTree(PackageMeta meta, IReadOnlyCollection<string>? selectedDomains)
     {
         var options = TranslationCategoryCatalog.All
@@ -87,7 +66,7 @@ internal sealed class PenumbraModTreeWriter
                 category.Description,
                 _filesByDomain[category.Domain]))
             .ToArray();
-        var root = PackageModMetaV4.From(meta, options, TranslationCategoryCatalog.BuildDefaultSettings(selectedDomains), _textures);
+        var root = PackageModMetaV4.From(meta, options, TranslationCategoryCatalog.BuildDefaultSettings(selectedDomains));
         WriteJsonAtomically(Path.Combine(_stagingPath, "meta.json"), root);
         TranslationModIdentity.Write(_stagingPath);
     }
@@ -132,34 +111,6 @@ internal sealed class PenumbraModTreeWriter
     }
 }
 
-/// <summary>Archives a previously verified mod tree without changing its manifests or payload.</summary>
-internal static class PmpArchiveWriter
-{
-    public static string Create(string treePath, string outputPath)
-    {
-        var directory = Path.GetDirectoryName(outputPath);
-        if (!string.IsNullOrWhiteSpace(directory))
-        {
-            Directory.CreateDirectory(directory);
-        }
-
-        if (File.Exists(outputPath))
-        {
-            File.Delete(outputPath);
-        }
-
-        using var archive = ZipFile.Open(outputPath, ZipArchiveMode.Create);
-        foreach (var file in Directory.EnumerateFiles(treePath, "*", SearchOption.AllDirectories)
-                     .OrderBy(path => path, StringComparer.Ordinal))
-        {
-            var entryName = Path.GetRelativePath(treePath, file).Replace(Path.DirectorySeparatorChar, '/');
-            archive.CreateEntryFromFile(file, entryName, CompressionLevel.Optimal);
-        }
-
-        return outputPath;
-    }
-}
-
 internal sealed class PackageModMetaV4
 {
     [JsonPropertyName("FileVersion")] public int FileVersion => 4;
@@ -173,13 +124,7 @@ internal sealed class PackageModMetaV4
     [JsonPropertyName("DefaultData")] public PenumbraModContainer DefaultData => new();
     [JsonPropertyName("Groups")] public IReadOnlyList<PenumbraModGroup> Groups { get; init; } = [];
 
-    /// <summary>Name of the option group that holds translated textures; present only when there are any.</summary>
-    public const string TextureGroupName = TranslationCategoryCatalog.TextureGroupName;
-
-    public const string TextureOptionName = TranslationCategoryCatalog.TextureOptionName;
-
-    public static PackageModMetaV4 From(
-        PackageMeta meta, IReadOnlyList<PenumbraModOption> options, int defaultSettings, SortedDictionary<string, string> textures)
+    public static PackageModMetaV4 From(PackageMeta meta, IReadOnlyList<PenumbraModOption> options, int defaultSettings)
         => new()
         {
             Name = meta.Name,
@@ -194,16 +139,6 @@ internal sealed class PackageModMetaV4
                     "Turn on the translation categories you want.",
                     defaultSettings,
                     options),
-                .. textures.Count == 0
-                    ? []
-                    : new[]
-                    {
-                        new PenumbraModGroup(
-                            TextureGroupName,
-                            "Game signs and logos translated into Spanish.",
-                            1,
-                            [new PenumbraModOption(TextureOptionName, "Replaces textures with English text by their Spanish version.", textures)]),
-                    },
             ],
         };
 }

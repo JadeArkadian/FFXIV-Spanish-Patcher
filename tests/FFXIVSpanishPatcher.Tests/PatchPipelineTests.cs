@@ -1,4 +1,3 @@
-using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
 using FFXIVSpanishPatcher.Pipeline;
@@ -10,7 +9,7 @@ namespace FFXIVSpanishPatcher.Tests;
 
 /// <summary>
 /// End-to-end pipeline test against a synthetic EXD: patches real binary EXD bytes, broadcasts a
-/// translation to a duplicate row, fills an empty-offset column, packages a <c>.pmp</c> and verifies
+/// translation to a duplicate row, fills an empty-offset column, writes the tree and verifies
 /// its structure — all without a game install or any versioned <c>.exd</c>.
 /// </summary>
 public sealed class PatchPipelineTests : IDisposable
@@ -91,7 +90,7 @@ public sealed class PatchPipelineTests : IDisposable
         bool debugLogging = false,
         PatchCompatibilityMode compatibilityMode = PatchCompatibilityMode.Strict) => new()
         {
-            OutputPath = Path.Combine(_temp, "out.pmp"),
+            TreeOutputPath = Path.Combine(_temp, "tree"),
             StagingPath = Path.Combine(_temp, "staging"),
             Categories = categories,
             DebugLogging = debugLogging,
@@ -99,7 +98,7 @@ public sealed class PatchPipelineTests : IDisposable
         };
 
     [Fact]
-    public void Run_PatchesSyntheticExd_AndProducesValidPmp()
+    public void Run_PatchesSyntheticExd_AndProducesAVerifiedTree()
     {
         var pipeline = new PatchPipeline(new ListTranslationSource(ApprovedManifest()), new FakePatchBackendFactory(BuildSource()));
         var events = new List<PipelineEvent>();
@@ -115,21 +114,18 @@ public sealed class PatchPipelineTests : IDisposable
         Assert.Equal(0, result.Missed);
         // row 1 (content) + row 2 (empty-offset write) + row 262 (content) + row 3256 (broadcast) = 4
         Assert.Equal(4, result.Applied);
-        Assert.True(File.Exists(result.OutputPath));
+        Assert.Equal(Path.Combine(_temp, "tree"), result.OutputPath);
         Assert.Equal(3, result.Statistics.CategoryStatistics["interfaz"].CandidateEntries);
         Assert.Equal(4, result.Statistics.CategoryStatistics["interfaz"].AppliedWrites);
         Assert.Equal(1, result.Statistics.CategoryStatistics["interfaz"].PatchedPages);
 
-        // The package is a valid categorized Penumbra v4 mod: one Multi group plus payload.
-        using var archive = ZipFile.OpenRead(result.OutputPath!);
-        var names = archive.Entries.Select(e => e.FullName).ToHashSet();
-        Assert.Contains("meta.json", names);
-        Assert.Contains(TranslationModIdentity.MarkerFileName, names);
-        Assert.DoesNotContain("default_mod.json", names);
-        Assert.DoesNotContain(names, name => name.StartsWith("group_", StringComparison.Ordinal));
-        Assert.Contains("files/categories/08-interfaz/exd/addon_0_en.exd", names);
+        // The tree is a valid categorized Penumbra v4 mod: one Multi group plus payload.
+        Assert.Equal(
+            [TranslationModIdentity.MarkerFileName, "files/categories/08-interfaz/exd/addon_0_en.exd", "meta.json"],
+            Payload(result).Order(StringComparer.Ordinal));
+        Assert.True(TranslationModIdentity.HasValidMarker(result.OutputPath!));
 
-        using var metadata = JsonDocument.Parse(ReadEntryBytes(archive, "meta.json"));
+        using var metadata = ReadMetadata(result);
         Assert.Equal(4, metadata.RootElement.GetProperty("FileVersion").GetInt32());
         Assert.Contains(
             metadata.RootElement.GetProperty("ModTags").EnumerateArray().Select(tag => tag.GetString()),
@@ -142,7 +138,7 @@ public sealed class PatchPipelineTests : IDisposable
         Assert.Equal((1 << 9) - 1, group.GetProperty("DefaultSettings").GetInt32());
 
         // The patched EXD carries the Spanish targets and no longer the English source.
-        var patched = ReadEntryText(archive, "files/categories/08-interfaz/exd/addon_0_en.exd");
+        var patched = Encoding.UTF8.GetString(ReadExd(result, ExdPath));
         Assert.Contains("Armero independiente", patched);
         Assert.Contains("Texto generado", patched);
         Assert.Contains("Potencia de magia curativa", patched);
@@ -156,15 +152,15 @@ public sealed class PatchPipelineTests : IDisposable
     [Fact]
     public void Run_CreatesAMissingOutputFolder()
     {
-        var output = Path.Combine(_temp, "Documentos", "Output", "out.pmp");
+        var output = Path.Combine(_temp, "missing", "folder", "tree");
         var pipeline = new PatchPipeline(new ListTranslationSource(ApprovedManifest()), new FakePatchBackendFactory(BuildSource()));
 
         var result = pipeline.Run(
-            Request() with { OutputPath = output },
+            Request() with { TreeOutputPath = output },
             cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.True(result.Success);
-        Assert.True(File.Exists(output));
+        Assert.True(File.Exists(Path.Combine(output, "meta.json")));
     }
 
     [Fact]
@@ -177,31 +173,13 @@ public sealed class PatchPipelineTests : IDisposable
         var events = new List<PipelineEvent>();
 
         var result = pipeline.Run(
-            Request() with { OutputPath = Path.Combine(blocker, "Output", "out.pmp") },
+            Request() with { TreeOutputPath = Path.Combine(blocker, "folder", "tree") },
             new SyncProgress<PipelineEvent>(events.Add),
             TestContext.Current.CancellationToken);
 
         Assert.False(result.Success);
         Assert.Equal(PatchOutcome.OutputError, result.Outcome);
         Assert.Contains(events, e => e.Component == PipelineComponent.Packager && e.Level == PipelineLevel.Error);
-    }
-
-    [Fact]
-    public void Run_WithTreeOutput_PromotesVerifiedTreeWithoutCreatingPmp()
-    {
-        var treeOutput = Path.Combine(_temp, "candidate-tree");
-        var pipeline = new PatchPipeline(new ListTranslationSource(ApprovedManifest()), new FakePatchBackendFactory(BuildSource()));
-
-        var result = pipeline.Run(
-            Request() with { TreeOutputPath = treeOutput },
-            cancellationToken: TestContext.Current.CancellationToken);
-
-        Assert.True(result.Success);
-        Assert.Equal(treeOutput, result.OutputPath);
-        Assert.True(File.Exists(Path.Combine(treeOutput, "meta.json")));
-        Assert.True(TranslationModIdentity.HasValidMarker(treeOutput));
-        Assert.False(File.Exists(Path.Combine(_temp, "out.pmp")));
-        Assert.Empty(new ModTreeVerifier().Verify(treeOutput));
     }
 
     [Fact]
@@ -225,8 +203,7 @@ public sealed class PatchPipelineTests : IDisposable
         Assert.Equal(1, result.Applied);
         Assert.Equal(0, result.Skipped);
 
-        using var archive = ZipFile.OpenRead(result.OutputPath!);
-        var patched = ReadExdEntryBytes(archive, exdPath);
+        var patched = ReadExd(result, exdPath);
         var patchedRaw = ExdRowReader.ReadRawStrings(patched, 4, [0])
             .Single(row => row.RowId == 121u)
             .Raw;
@@ -404,9 +381,8 @@ public sealed class PatchPipelineTests : IDisposable
             cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.True(result.Success);
-        using var archive = ZipFile.OpenRead(result.OutputPath!);
-        Assert.NotNull(archive.GetEntry("files/categories/08-interfaz/exd/addon_0_en.exd"));
-        using var metadata = JsonDocument.Parse(ReadEntryBytes(archive, "meta.json"));
+        Assert.Contains("files/categories/08-interfaz/exd/addon_0_en.exd", Payload(result));
+        using var metadata = ReadMetadata(result);
         var group = metadata.RootElement.GetProperty("Groups")[0];
         Assert.Equal(1 << 5, group.GetProperty("DefaultSettings").GetInt32());
     }
@@ -422,8 +398,7 @@ public sealed class PatchPipelineTests : IDisposable
 
         Assert.True(result.Success);
         Assert.Equal(4, result.Applied);
-        using var archive = ZipFile.OpenRead(result.OutputPath!);
-        using var metadata = JsonDocument.Parse(ReadEntryBytes(archive, "meta.json"));
+        using var metadata = ReadMetadata(result);
         Assert.Equal(1 << 8, metadata.RootElement.GetProperty("Groups")[0].GetProperty("DefaultSettings").GetInt32());
     }
 
@@ -443,21 +418,18 @@ public sealed class PatchPipelineTests : IDisposable
         };
         var pipeline = new PatchPipeline(new ListTranslationSource(entries), new FakePatchBackendFactory(source));
         var all = pipeline.Run(
-            Request() with { OutputPath = Path.Combine(_temp, "all.pmp") },
+            Request() with { TreeOutputPath = Path.Combine(_temp, "all") },
             cancellationToken: TestContext.Current.CancellationToken);
         var itemsOnly = pipeline.Run(
-            Request(categories: ["items"]) with { OutputPath = Path.Combine(_temp, "items.pmp") },
+            Request(categories: ["items"]) with { TreeOutputPath = Path.Combine(_temp, "items") },
             cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.True(all.Success);
         Assert.True(itemsOnly.Success);
-        using var allArchive = ZipFile.OpenRead(all.OutputPath!);
-        using var itemsArchive = ZipFile.OpenRead(itemsOnly.OutputPath!);
-        var allPayload = allArchive.Entries.Where(entry => entry.FullName.EndsWith(".exd", StringComparison.Ordinal)).Select(entry => entry.FullName).Order().ToArray();
-        var itemsPayload = itemsArchive.Entries.Where(entry => entry.FullName.EndsWith(".exd", StringComparison.Ordinal)).Select(entry => entry.FullName).Order().ToArray();
-        Assert.Equal(allPayload, itemsPayload);
-        using var allMetadata = JsonDocument.Parse(ReadEntryBytes(allArchive, "meta.json"));
-        using var itemsMetadata = JsonDocument.Parse(ReadEntryBytes(itemsArchive, "meta.json"));
+        Assert.Equal(2, Payload(all).Count(name => name.EndsWith(".exd", StringComparison.Ordinal)));
+        Assert.Equal(Payload(all).Order(), Payload(itemsOnly).Order());
+        using var allMetadata = ReadMetadata(all);
+        using var itemsMetadata = ReadMetadata(itemsOnly);
         Assert.Equal((1 << 9) - 1, allMetadata.RootElement.GetProperty("Groups")[0].GetProperty("DefaultSettings").GetInt32());
         Assert.Equal(1 << 5, itemsMetadata.RootElement.GetProperty("Groups")[0].GetProperty("DefaultSettings").GetInt32());
     }
@@ -477,8 +449,7 @@ public sealed class PatchPipelineTests : IDisposable
         Assert.Equal(PatchOutcome.Ok, result.Outcome);
         Assert.Equal(2, result.Applied);
 
-        using var archive = ZipFile.OpenRead(result.OutputPath!);
-        var patched = ReadExdEntryBytes(archive, ItemExdPath);
+        var patched = ReadExd(result, ItemExdPath);
         var fields = new[] { "Singular", "Plural", "Name" };
         var values = ExdRowReader.ReadRawStrings(patched, 12, [0, 4, 8])
             .Where(row => row.RowId == 9553)
@@ -533,8 +504,7 @@ public sealed class PatchPipelineTests : IDisposable
             && e.Message.Contains("skipped", StringComparison.OrdinalIgnoreCase));
 
         // The unsafe row keeps the game's own bytes.
-        using var archive = ZipFile.OpenRead(result.OutputPath!);
-        var patched = ExdRowReader.ReadRawStrings(ReadExdEntryBytes(archive, ExdPath), 4, [0]);
+        var patched = ExdRowReader.ReadRawStrings(ReadExd(result, ExdPath), 4, [0]);
         Assert.Equal(payloadRow, patched.Single(row => row.RowId == 999u).Raw);
     }
 
@@ -564,8 +534,7 @@ public sealed class PatchPipelineTests : IDisposable
         Assert.True(result.Success);
         Assert.Equal(2, result.Applied);
         Assert.Equal(1, result.Statistics.UnsafeSeStringEntries);
-        using var archive = ZipFile.OpenRead(result.OutputPath!);
-        var patched = ExdRowReader.ReadRawStrings(ReadExdEntryBytes(archive, ExdPath), 4, [0]);
+        var patched = ExdRowReader.ReadRawStrings(ReadExd(result, ExdPath), 4, [0]);
         byte[] expected = [.. "Línea"u8, 0x02, 0x10, 0x01, 0x03, .. "dos"u8];
         Assert.Equal(expected, patched.Single(row => row.RowId == 998u).Raw);
         Assert.Equal(expected, patched.Single(row => row.RowId == 999u).Raw);
@@ -603,8 +572,7 @@ public sealed class PatchPipelineTests : IDisposable
 
         Assert.True(result.Success);
         Assert.Equal(3, result.Applied);
-        using var archive = ZipFile.OpenRead(result.OutputPath!);
-        var patched = ExdRowReader.ReadRawStrings(ReadExdEntryBytes(archive, SecondPage), 4, [0]);
+        var patched = ExdRowReader.ReadRawStrings(ReadExd(result, SecondPage), 4, [0]);
         byte[] expected = [.. "Línea"u8, 0x02, 0x10, 0x01, 0x03, .. "dos"u8];
         Assert.Equal(expected, patched.Single(row => row.RowId == 1999u).Raw);
         Assert.Contains(events, e =>
@@ -644,8 +612,7 @@ public sealed class PatchPipelineTests : IDisposable
 
         Assert.True(result.Success);
         Assert.Equal(3, result.Applied);
-        using var archive = ZipFile.OpenRead(result.OutputPath!);
-        var patched = ExdRowReader.ReadRawStrings(ReadExdEntryBytes(archive, ThirdPage), 4, [0]);
+        var patched = ExdRowReader.ReadRawStrings(ReadExd(result, ThirdPage), 4, [0]);
         Assert.Equal(payloadRow, patched.Single(row => row.RowId == 2999u).Raw);
     }
 
@@ -674,8 +641,7 @@ public sealed class PatchPipelineTests : IDisposable
         Assert.Equal(1, result.Applied);
         Assert.Equal(0, result.Missed);
         Assert.Equal(1, result.Statistics.UnsafeSeStringEntries);
-        using var archive = ZipFile.OpenRead(result.OutputPath!);
-        var patched = ExdRowReader.ReadRawStrings(ReadExdEntryBytes(archive, ExdPath), 4, [0]);
+        var patched = ExdRowReader.ReadRawStrings(ReadExd(result, ExdPath), 4, [0]);
         // The reader only lists columns that hold text.
         Assert.DoesNotContain(patched, row => row.RowId == 2u);
     }
@@ -705,8 +671,7 @@ public sealed class PatchPipelineTests : IDisposable
 
         Assert.Equal(PatchOutcome.Ok, result.Outcome);
         Assert.Equal(1, result.Applied);
-        using var archive = ZipFile.OpenRead(result.OutputPath!);
-        var patched = ExdRowReader.ReadRawStrings(ReadExdEntryBytes(archive, ExdPath), 4, [0]);
+        var patched = ExdRowReader.ReadRawStrings(ReadExd(result, ExdPath), 4, [0]);
         Assert.Equal(unreadable, patched.Single(row => row.RowId == 7u).Raw);
     }
 
@@ -744,7 +709,7 @@ public sealed class PatchPipelineTests : IDisposable
         Assert.Equal(1, result.Statistics.MissingSheets);
         Assert.Equal(1, result.Statistics.MissingSheetEntries);
         Assert.Equal(4, result.Applied);
-        Assert.True(File.Exists(result.OutputPath));
+        Assert.True(Directory.Exists(result.OutputPath));
     }
 
     [Fact]
@@ -833,7 +798,7 @@ public sealed class PatchPipelineTests : IDisposable
         Assert.Equal(PatchOutcome.Contaminated, result.Outcome);
         Assert.Equal(1, result.Applied);
         Assert.Equal(60, result.Missed);
-        Assert.False(File.Exists(Path.Combine(_temp, "out.pmp")));
+        Assert.False(Directory.Exists(Request().TreeOutputPath));
     }
 
     [Fact]
@@ -852,7 +817,7 @@ public sealed class PatchPipelineTests : IDisposable
         Assert.Equal(PatchOutcome.PackagedWithMisses, result.Outcome);
         Assert.Equal(1, result.Applied);
         Assert.Equal(60, result.Missed);
-        Assert.True(File.Exists(result.OutputPath));
+        Assert.True(Directory.Exists(result.OutputPath));
     }
 
     [Fact]
@@ -869,74 +834,21 @@ public sealed class PatchPipelineTests : IDisposable
         Assert.Equal(PatchOutcome.NothingToPackage, result.Outcome);
         Assert.Equal(0, result.Applied);
         Assert.Equal(1, result.Missed);
-        Assert.False(File.Exists(Path.Combine(_temp, "out.pmp")));
+        Assert.False(Directory.Exists(Request().TreeOutputPath));
     }
 
     [Fact]
-    public void Run_WhenIntegrityFails_PreservesPreviousPackageAndCleansTemporaryFiles()
+    public void Run_WhenTheDestinationExists_KeepsItAndCleansTheStaging()
     {
-        var output = Path.Combine(_temp, "out.pmp");
-        var previous = Encoding.UTF8.GetBytes("previous verified package");
-        File.WriteAllBytes(output, previous);
-        var verifier = new FailingVerifier();
-        var pipeline = new PatchPipeline(
-            new ListTranslationSource(ApprovedManifest()),
-            new FakePatchBackendFactory(BuildSource()),
-            verifier);
+        var previous = Path.Combine(Directory.CreateDirectory(Request().TreeOutputPath).FullName, "previous");
+        File.WriteAllText(previous, "kept");
+        var pipeline = new PatchPipeline(new ListTranslationSource(ApprovedManifest()), new FakePatchBackendFactory(BuildSource()));
 
         var result = pipeline.Run(Request(), cancellationToken: TestContext.Current.CancellationToken);
 
-        Assert.Equal(PatchOutcome.ValidationFailed, result.Outcome);
-        Assert.False(result.Success);
-        Assert.True(verifier.WasCalled);
-        Assert.Equal(previous, File.ReadAllBytes(output));
-        Assert.Empty(Directory.EnumerateFiles(_temp, ".*.tmp", SearchOption.TopDirectoryOnly));
-        var staging = Path.Combine(_temp, "staging");
-        Assert.False(Directory.Exists(staging) && Directory.EnumerateFileSystemEntries(staging).Any());
-    }
-
-    [Fact]
-    public void Run_WhenIntegrityPasses_AtomicallyReplacesPreviousPackage()
-    {
-        var output = Path.Combine(_temp, "out.pmp");
-        var previous = Encoding.UTF8.GetBytes("previous verified package");
-        File.WriteAllBytes(output, previous);
-        var pipeline = new PatchPipeline(
-            new ListTranslationSource(ApprovedManifest()),
-            new FakePatchBackendFactory(BuildSource()));
-
-        var result = pipeline.Run(Request(), cancellationToken: TestContext.Current.CancellationToken);
-
-        Assert.True(result.Success);
-        Assert.NotEqual(previous, File.ReadAllBytes(output));
-        using var archive = ZipFile.OpenRead(output);
-        Assert.NotNull(archive.GetEntry("meta.json"));
-        Assert.Empty(Directory.EnumerateFiles(_temp, ".*.tmp", SearchOption.TopDirectoryOnly));
-    }
-
-    [Fact]
-    public void Run_WhenVerifierThrows_ReportsValidationFailureAndPreservesPreviousPackage()
-    {
-        var output = Path.Combine(_temp, "out.pmp");
-        var previous = Encoding.UTF8.GetBytes("previous verified package");
-        File.WriteAllBytes(output, previous);
-        var events = new List<PipelineEvent>();
-        var pipeline = new PatchPipeline(
-            new ListTranslationSource(ApprovedManifest()),
-            new FakePatchBackendFactory(BuildSource()),
-            new ThrowingVerifier());
-
-        var result = pipeline.Run(
-            Request(),
-            new SyncProgress<PipelineEvent>(events.Add),
-            TestContext.Current.CancellationToken);
-
-        Assert.Equal(PatchOutcome.ValidationFailed, result.Outcome);
-        Assert.Equal(previous, File.ReadAllBytes(output));
-        Assert.Contains(events, item =>
-            item.Component == PipelineComponent.Verifier
-            && item.Level == PipelineLevel.Error
-            && item.Message.Contains("verify", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(PatchOutcome.OutputError, result.Outcome);
+        Assert.Equal([previous], Directory.EnumerateFileSystemEntries(Request().TreeOutputPath));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(Request().StagingPath));
     }
 
     private static FakeExdSource BuildSingleRowSource()
@@ -978,162 +890,24 @@ public sealed class PatchPipelineTests : IDisposable
         return entries;
     }
 
-    private static string ReadEntryText(ZipArchive archive, string entryName)
-        => Encoding.UTF8.GetString(ReadEntryBytes(archive, entryName));
+    /// <summary>Every file of the tree, relative to it.</summary>
+    private static string[] Payload(PatchResult result)
+        => [.. Directory.EnumerateFiles(result.OutputPath!, "*", SearchOption.AllDirectories)
+            .Select(file => Path.GetRelativePath(result.OutputPath!, file).Replace('\\', '/'))];
 
-    private static byte[] ReadEntryBytes(ZipArchive archive, string entryName)
-    {
-        using var stream = archive.GetEntry(entryName)!.Open();
-        using var memory = new MemoryStream();
-        stream.CopyTo(memory);
-        return memory.ToArray();
-    }
+    private static JsonDocument ReadMetadata(PatchResult result)
+        => JsonDocument.Parse(File.ReadAllBytes(Path.Combine(result.OutputPath!, "meta.json")));
 
-    private static byte[] ReadExdEntryBytes(ZipArchive archive, string exdGamePath)
-        => ReadEntryBytes(
-            archive,
-            archive.Entries.Single(entry => entry.FullName.EndsWith('/' + exdGamePath, StringComparison.Ordinal)).FullName);
+    private static byte[] ReadExd(PatchResult result, string exdGamePath)
+        => File.ReadAllBytes(Path.Combine(
+            result.OutputPath!,
+            Payload(result).Single(name => name.EndsWith('/' + exdGamePath, StringComparison.Ordinal))));
 
     private sealed class ThrowingBackendFactory : IPatchBackendFactory
     {
         public IPatchBackend Open(PatchRequest request)
             => throw new DirectoryNotFoundException("no sqpack");
     }
-
-    private sealed class FailingVerifier : IIntegrityVerifier
-    {
-        public bool WasCalled { get; private set; }
-
-        public IReadOnlyList<string> Verify(
-            string pmpPath,
-            IReadOnlyDictionary<string, string> declaredFiles)
-        {
-            WasCalled = true;
-            return ["integrity failure injected by test"];
-        }
-    }
-
-    private sealed class ThrowingVerifier : IIntegrityVerifier
-    {
-        public IReadOnlyList<string> Verify(
-            string pmpPath,
-            IReadOnlyDictionary<string, string> declaredFiles)
-            => throw new InvalidOperationException("verifier exception injected by test");
-    }
-
-    private const string TexturePath = "ui/icon/124000/en/124308_hr1.tex";
-
-    /// <summary>A texture cache holding one translated texture made for <paramref name="vanilla"/>.</summary>
-    private string CacheWithOneTexture(byte[] translated, byte[] vanilla, byte[]? dictionary = null)
-    {
-        var directory = Path.Combine(_temp, "texture-cache");
-        var packed = TextureCodec.Compress(translated, dictionary);
-        var entry = new TextureManifestEntry(
-            TexturePath,
-            Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(packed)),
-            packed.Length,
-            Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(vanilla)),
-            "source",
-            dictionary is null ? null : "style-1");
-        var cache = new TextureCache(directory);
-        if (dictionary is not null)
-        {
-            var published = TextureCodec.Compress(dictionary, null);
-            Assert.True(cache.StoreDictionary(
-                new TextureDictionaryEntry("style-1", Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(published)), published.Length),
-                published));
-        }
-
-        Assert.True(cache.Store(entry, packed));
-        cache.Flush();
-        return directory;
-    }
-
-    [Fact]
-    public void Run_ATextureCompressedWithADictionary_IsReadBackWithIt()
-    {
-        byte[] vanilla = [1, 2, 3];
-        var dictionary = Enumerable.Range(0, 2048).Select(i => (byte)(i * 7)).ToArray();
-        var translated = dictionary[300..700];
-        var backend = new FakePatchBackendFactory(BuildSource(), new Dictionary<string, byte[]> { [TexturePath] = vanilla });
-        var pipeline = new PatchPipeline(new ListTranslationSource(ApprovedManifest()), backend);
-
-        var result = pipeline.Run(
-            Request() with { TextureCachePath = CacheWithOneTexture(translated, vanilla, dictionary) },
-            new SyncProgress<PipelineEvent>(_ => { }),
-            TestContext.Current.CancellationToken);
-
-        Assert.Equal(PatchOutcome.Ok, result.Outcome);
-        using var archive = ZipFile.OpenRead(result.OutputPath!);
-        Assert.Equal(translated, ReadEntryBytes(archive, "files/textures/" + TexturePath));
-    }
-
-    [Fact]
-    public void Run_WithATextureCache_AddsTheTextureGroup()
-    {
-        byte[] vanilla = [1, 2, 3];
-        byte[] translated = [9, 8, 7, 6];
-        var backend = new FakePatchBackendFactory(BuildSource(), new Dictionary<string, byte[]> { [TexturePath] = vanilla });
-        var pipeline = new PatchPipeline(new ListTranslationSource(ApprovedManifest()), backend);
-        var events = new List<PipelineEvent>();
-
-        var result = pipeline.Run(
-            Request() with { TextureCachePath = CacheWithOneTexture(translated, vanilla) },
-            new SyncProgress<PipelineEvent>(events.Add),
-            TestContext.Current.CancellationToken);
-
-        Assert.Equal(PatchOutcome.Ok, result.Outcome);
-        Assert.Equal(1, result.Pages);      // textures are not counted as patched pages
-        using var archive = ZipFile.OpenRead(result.OutputPath!);
-        Assert.Equal(translated, ReadEntryBytes(archive, "files/textures/" + TexturePath));
-        using var metadata = JsonDocument.Parse(ReadEntryBytes(archive, "meta.json"));
-        var groups = metadata.RootElement.GetProperty("Groups").EnumerateArray().ToArray();
-        Assert.Equal(["Translation categories", "Textures"], groups.Select(g => g.GetProperty("Name").GetString()));
-        var option = Assert.Single(groups[1].GetProperty("Options").EnumerateArray());
-        Assert.Equal("files/textures/" + TexturePath, option.GetProperty("Files").GetProperty(TexturePath).GetString());
-        Assert.Equal(1, groups[1].GetProperty("DefaultSettings").GetInt32());
-        Assert.Contains(events, e => e.Component == PipelineComponent.Packager && e.Level == PipelineLevel.Ok && e.Count == 1);
-    }
-
-    [Fact]
-    public void Run_OmitsATextureWhoseVanillaOriginalChanged()
-    {
-        byte[] vanillaAtExport = [1, 2, 3];
-        byte[] vanillaNow = [1, 2, 4];      // a game patch replaced the original
-        var backend = new FakePatchBackendFactory(BuildSource(), new Dictionary<string, byte[]> { [TexturePath] = vanillaNow });
-        var pipeline = new PatchPipeline(new ListTranslationSource(ApprovedManifest()), backend);
-        var events = new List<PipelineEvent>();
-
-        var result = pipeline.Run(
-            Request() with { TextureCachePath = CacheWithOneTexture([9, 8, 7, 6], vanillaAtExport) },
-            new SyncProgress<PipelineEvent>(events.Add),
-            TestContext.Current.CancellationToken);
-
-        Assert.True(result.Success);
-        using var archive = ZipFile.OpenRead(result.OutputPath!);
-        Assert.DoesNotContain(archive.Entries, e => e.FullName.StartsWith("files/textures/", StringComparison.Ordinal));
-        using var metadata = JsonDocument.Parse(ReadEntryBytes(archive, "meta.json"));
-        Assert.Single(metadata.RootElement.GetProperty("Groups").EnumerateArray());
-        Assert.Contains(events, e => e.Level == PipelineLevel.Warning && e.Message.Contains(TexturePath, StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public void Run_WithTreeOutputAndTextures_VerifiesAndPromotesTheTree()
-    {
-        byte[] vanilla = [1, 2, 3];
-        var backend = new FakePatchBackendFactory(BuildSource(), new Dictionary<string, byte[]> { [TexturePath] = vanilla });
-        var pipeline = new PatchPipeline(new ListTranslationSource(ApprovedManifest()), backend);
-        var tree = Path.Combine(_temp, "tree");
-
-        var result = pipeline.Run(
-            Request() with { TextureCachePath = CacheWithOneTexture([9, 8, 7, 6], vanilla), TreeOutputPath = tree },
-            cancellationToken: TestContext.Current.CancellationToken);
-
-        Assert.True(result.Success);
-        Assert.True(File.Exists(Path.Combine(tree, "files", "textures", TexturePath)));
-        Assert.Empty(new ModTreeVerifier().Verify(tree));
-    }
-
 }
 
 /// <summary>Synchronous <see cref="IProgress{T}"/> so tests observe every event inline (the BCL
