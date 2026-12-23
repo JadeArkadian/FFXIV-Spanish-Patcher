@@ -24,8 +24,8 @@ Resumen de todos los cambios relevantes del proyecto.
     exploración cósmica, entre otros.
   - Los nombres de zona y de combate que faltaban, y 9 rótulos que no tenían fila propia en el
     corpus.
-- **Los 44 rótulos de clase y job desbloqueados, rehechos sin «de»**: «Clase conjurador
-  desbloqueada», «Job monje desbloqueado».
+- **43 rótulos de clase y job desbloqueados, rehechos sin «de»**: «Clase conjurador desbloqueada»,
+  «Job monje desbloqueado».
 - El total baja de 3.145 a 2.353: se quedan en inglés las capturas de los tutoriales (631) y los
   sellos de rango, porque no son rótulos (habría que rehacer las capturas con la interfaz en
   castellano). También salen del recuento los duplicados, los marcadores de desarrollo y las
@@ -33,6 +33,23 @@ Resumen de todos los cambios relevantes del proyecto.
 
 ### Plugin
 
+- **Traduce en memoria, sin Penumbra.** Al instalarlo prepara los textos y el juego pasa al castellano
+  sin reiniciar. La casilla **Traducir el juego** lo enciende y lo apaga al instante.
+- **Si venías del mod de Penumbra**, el plugin lo borra él mismo. Conserva las categorías que tenías
+  apagadas y, si usabas las texturas, siguen activas. No toca tus otros mods.
+- **Ver el original**: mantén Ctrl derecho, o elige otra tecla (Ctrl, Mayús, Alt, F1 a F12 y otras) y si
+  se mantiene o alterna. Cambia ventanas, nombres, títulos, tooltips y texturas. Un indicador en la
+  barra de información del servidor muestra el idioma y también lo cambia al pulsarlo.
+- **Nueve categorías de textos** en lugar de diez: **Nombres y lugares** se divide en **Lugares y
+  duties** y **PNJ y enemigos**, los objetos de evento van con **Objetos**, y el registro, con
+  **Interfaz**.
+- **Texturas en cinco categorías**: rótulos de sistema, lugares y duties, títulos de jefe, vídeos y
+  versos, y otros. Se descargan en segundo plano al activarlas y ya no hay que regenerar nada.
+- **Descarga de texturas más ligera**: solo baja el tamaño que usa tu interfaz. Con todas las
+  categorías en alta resolución son unos 130 MB, frente a los casi 300 MB de la v0.7.4. Como han
+  cambiado todas, se descargan de nuevo una vez.
+- Si un parche cambia el código del juego del que depende el plugin, muestra **Esperando
+  actualización** y el juego sigue en su idioma hasta la siguiente versión.
 - La descarga de Nexus lleva el plugin y un instalador para Windows, Mac, Linux y Steam Deck.
 - Con el juego en francés, alemán o japonés también traduce, aunque sin soporte oficial: puede
   quedar algún texto en el idioma del juego. La tecla del original y el indicador (EN, FR, DE o JA)
@@ -40,9 +57,11 @@ Resumen de todos los cambios relevantes del proyecto.
 - Más de 13.600 textos que se apagaban con **Interfaz** pasan a su categoría: los diálogos de los
   FATE y las misiones de exploración cósmica van con **Misiones**, y las descripciones de los
   contenidos, con **Lugares**, entre otros.
-- El historial de sesión muestra la hora local.
-- Un archivo temporal ocupado por otro programa, como un antivirus, ya no hace fallar la preparación
-  de los textos.
+
+### Patcher
+
+- **El programa de escritorio se retira**: la v0.7.4 es su última versión. El plugin hace lo mismo sin
+  generar ni importar archivos. Si lo tienes descargado, puedes borrar su carpeta.
 
 ### Correcciones
 
@@ -61,6 +80,8 @@ Resumen de todos los cambios relevantes del proyecto.
 - El exportador de texturas ya no se salta los rótulos cuya versión de resolución estándar el juego
   redondea a bloques de 4×4 píxeles (1200×180 da 600×92, no 600×90): la mitad del original se
   centra sobre un lienzo transparente del tamaño del juego. Afectaba a 21 rótulos de eventos.
+- El exportador elige los bloques que mejor se comprimen sin que ninguno se vea peor: las texturas de
+  esta versión, en los dos tamaños, ocupan 182 MB en lugar de 337. También exporta varias a la vez.
 
 ## v0.7.4
 

@@ -1,5 +1,41 @@
 # Hitos de traducción
 
+## v0.7.5 — Traducción completa y plugin sin Penumbra
+
+**Dawntrail** se suma a las expansiones completas y, con ella, **todas las líneas traducibles del juego
+están en castellano**: misiones, cinemáticas, conversaciones, objetos e interfaz, de *A Realm Reborn* a
+*Dawntrail*. También lo están **todos los rótulos**, las imágenes con texto de zonas, combates, avisos y
+eventos: **2.353**, frente a los 341 de la v0.7.0.
+
+Cambia además la forma de traducir. El plugin trabaja **en memoria y ya no necesita Penumbra**. Si tenías
+el mod antiguo, lo quita y conserva tus categorías. Mantén **Ctrl derecho** para ver el texto original, o
+elige otra tecla en la ventana. El patcher de escritorio se retira y el plugin pasa a ser la única forma
+de usar la traducción.
+
+La traducción está completa, pero la revisión sigue: esta versión trae más de **7.500 correcciones** en
+*Dawntrail* y *Endwalker*.
+
+| Área | Estado |
+| --- | --- |
+| A Realm Reborn, Heavensward, Stormblood y Shadowbringers | Completos y revisados |
+| Endwalker | Completo, con la revisión en curso (20.507/47.184 líneas) |
+| Dawntrail | Completo y revisado (42.567/42.567 líneas) |
+| Interfaz, objetos, combate y sistemas | Completos, en revisión continua |
+| Rótulos | Completos (2.353/2.353) |
+| Plugin | Traduce en memoria, sin Penumbra |
+
+El avance global alcanza **746.461/746.461 líneas traducibles (100 %)** y **7.021/7.021 hojas
+completadas (100 %)**.
+
+> Los totales bajan respecto a la v0.7.0 porque ya no cuentan lo que no se traduce, como los nombres
+> aleatorios del creador de personajes o las capturas de los tutoriales.
+
+### Qué viene después
+
+- Terminar la revisión de *Endwalker*, la única expansión que la tiene pendiente.
+- Revisión continua de terminología y coherencia entre expansiones.
+- *Evercold*, cuando se publique.
+
 ## v0.7.0 — Empieza Dawntrail y llegan los rótulos traducidos
 
 **Endwalker** se suma a las expansiones completas y **arranca Dawntrail**: **6.080/42.757 líneas
