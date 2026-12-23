@@ -83,26 +83,20 @@ public sealed class PatchPipelineTests : IDisposable
         Approved(262u, "Healing Magic Potency", "Potencia de magia curativa"),
     ];
 
-    private PatchRequest Request(
-        bool debugLogging = false,
-        PatchCompatibilityMode compatibilityMode = PatchCompatibilityMode.Strict) => new()
-        {
-            TreeOutputPath = Path.Combine(_temp, "tree"),
-            StagingPath = Path.Combine(_temp, "staging"),
-            DebugLogging = debugLogging,
-            CompatibilityMode = compatibilityMode,
-        };
+    private PatchRequest Request() => new()
+    {
+        TreeOutputPath = Path.Combine(_temp, "tree"),
+        StagingPath = Path.Combine(_temp, "staging"),
+    };
 
     [Fact]
     public void Run_PatchesSyntheticExd_AndWritesOnlyThePatchedPages()
     {
         var pipeline = new PatchPipeline(new ListTranslationSource(ApprovedManifest()), new FakePatchBackendFactory(BuildSource()));
-        var events = new List<PipelineEvent>();
 
         var result = pipeline.Run(
             Request(),
-            new SyncProgress<PipelineEvent>(events.Add),
-            TestContext.Current.CancellationToken);
+            cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.True(result.Success);
         Assert.Equal(PatchOutcome.Ok, result.Outcome);
@@ -122,8 +116,6 @@ public sealed class PatchPipelineTests : IDisposable
         Assert.Contains("Texto generado", patched);
         Assert.Contains("Potencia de magia curativa", patched);
         Assert.DoesNotContain("Independent Arms Mender", patched);
-
-        Assert.DoesNotContain(events, e => e.Level == PipelineLevel.Debug);
     }
 
     [Fact]
@@ -187,24 +179,6 @@ public sealed class PatchPipelineTests : IDisposable
         Assert.Equal(
             "¡<If><Raw>\u0005<Run>Guerrera de la Oscuridad<RunEnd><Run#2>Guerrero de la Oscuridad<RunEnd#2><MacroEnd>!",
             SeStringTreeTokenizer.TokenizeRawText(patchedRaw));
-    }
-
-    [Fact]
-    public void Run_WithDebugLogging_EmitsBroadcastDiagnostics()
-    {
-        var pipeline = new PatchPipeline(new ListTranslationSource(ApprovedManifest()), new FakePatchBackendFactory(BuildSource()));
-        var events = new List<PipelineEvent>();
-
-        var result = pipeline.Run(
-            Request(debugLogging: true),
-            new SyncProgress<PipelineEvent>(events.Add),
-            TestContext.Current.CancellationToken);
-
-        Assert.True(result.Success);
-        Assert.Contains(events, e =>
-            e.Level == PipelineLevel.Debug
-            && e.Message.Contains("broadcast", StringComparison.OrdinalIgnoreCase)
-            && e.Message.Contains("duplicates", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
@@ -272,7 +246,7 @@ public sealed class PatchPipelineTests : IDisposable
             var events = new List<string>();
             var tree = Path.Combine(_temp, $"tree-{threads}");
             var result = new PatchPipeline(new ListTranslationSource(entries), new FakePatchBackendFactory(source)).Run(
-                Request() with { TreeOutputPath = tree, MaxDegreeOfParallelism = threads, DebugLogging = true },
+                Request() with { TreeOutputPath = tree, MaxDegreeOfParallelism = threads },
                 new SyncProgress<PipelineEvent>(item => events.Add($"{item.Component}|{item.Level}|{item.Count}|{item.Message}")),
                 TestContext.Current.CancellationToken);
 
@@ -288,7 +262,6 @@ public sealed class PatchPipelineTests : IDisposable
 
         Assert.Equal(sequential.Events, parallel.Events);
         Assert.Equal(sequential.Files, parallel.Files);
-        Assert.Contains(sequential.Events, item => item.Contains("broadcast", StringComparison.Ordinal));
         Assert.Contains(sequential.Events, item => item.Contains("skipped sheet", StringComparison.Ordinal));
         Assert.Contains(sequential.Events, item => item.Contains("miss(es)", StringComparison.Ordinal));
     }
@@ -312,7 +285,7 @@ public sealed class PatchPipelineTests : IDisposable
             new FakePatchBackendFactory(source));
 
         var result = pipeline.Run(
-            Request(compatibilityMode: PatchCompatibilityMode.BestEffortVersionMismatch),
+            Request(),
             new SyncProgress<PipelineEvent>(events.Add),
             TestContext.Current.CancellationToken);
 
@@ -321,8 +294,10 @@ public sealed class PatchPipelineTests : IDisposable
         Assert.Equal(100, result.Statistics.MissingPages);
         Assert.Equal(100, events.Count(item =>
             item.Message.StartsWith("skipped page", StringComparison.Ordinal)));
+        // The plugin logs the pipeline's own warnings, and only those.
         Assert.Contains(events, item =>
-            item.Message.Contains("100 missing pages", StringComparison.Ordinal));
+            item is { Component: PipelineComponent.Pipeline, Level: PipelineLevel.Warning }
+            && item.Message.Contains("100 missing pages", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -476,22 +451,16 @@ public sealed class PatchPipelineTests : IDisposable
             Approved("Addon", 2000u, "Text", SecondPage, "Independent Arms Mender", "Armero independiente"),
         ];
         var pipeline = new PatchPipeline(new ListTranslationSource(entries), new FakePatchBackendFactory(source));
-        var events = new List<PipelineEvent>();
 
         var result = pipeline.Run(
-            Request() with { DebugLogging = true },
-            new SyncProgress<PipelineEvent>(events.Add),
-            TestContext.Current.CancellationToken);
+            Request(),
+            cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.True(result.Success);
         Assert.Equal(3, result.Applied);
         var patched = ExdRowReader.ReadRawStrings(ReadExd(result, SecondPage), 4, [0]);
         byte[] expected = [.. "Línea"u8, 0x02, 0x10, 0x01, 0x03, .. "dos"u8];
         Assert.Equal(expected, patched.Single(row => row.RowId == 1999u).Raw);
-        Assert.Contains(events, e =>
-            e.Level == PipelineLevel.Debug
-            && e.Message.Contains(SecondPage, StringComparison.Ordinal)
-            && e.Message.Contains("1 from other pages", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -575,12 +544,10 @@ public sealed class PatchPipelineTests : IDisposable
             .AddLayout("Addon", new ExdLayout(4, [0], 1));
         List<TranslationEntry> entries = [Approved(1u, "Independent Arms Mender", "Armero independiente")];
         var pipeline = new PatchPipeline(new ListTranslationSource(entries), new FakePatchBackendFactory(source));
-        var events = new List<PipelineEvent>();
 
         var result = pipeline.Run(
-            Request() with { DebugLogging = true },
-            new SyncProgress<PipelineEvent>(events.Add),
-            TestContext.Current.CancellationToken);
+            Request(),
+            cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(PatchOutcome.Ok, result.Outcome);
         Assert.Equal(1, result.Applied);
@@ -698,39 +665,27 @@ public sealed class PatchPipelineTests : IDisposable
     }
 
     [Fact]
-    public void Run_LowMatchRate_IsFatalInStrictMode()
+    public void Run_LowMatchRate_KeepsThePagesThatMatchAndWarns()
     {
         var entries = DriftedManifest();
         var pipeline = new PatchPipeline(
             new ListTranslationSource(entries),
             new FakePatchBackendFactory(BuildSingleRowSource()));
-
-        var result = pipeline.Run(Request(), cancellationToken: TestContext.Current.CancellationToken);
-
-        Assert.False(result.Success);
-        Assert.Equal(PatchOutcome.Contaminated, result.Outcome);
-        Assert.Equal(1, result.Applied);
-        Assert.Equal(60, result.Missed);
-        Assert.False(Directory.Exists(Request().TreeOutputPath));
-    }
-
-    [Fact]
-    public void Run_LowMatchRate_ContinuesAfterExplicitVersionMismatchConfirmation()
-    {
-        var entries = DriftedManifest();
-        var pipeline = new PatchPipeline(
-            new ListTranslationSource(entries),
-            new FakePatchBackendFactory(BuildSingleRowSource()));
+        var events = new List<PipelineEvent>();
 
         var result = pipeline.Run(
-            Request(compatibilityMode: PatchCompatibilityMode.BestEffortVersionMismatch),
-            cancellationToken: TestContext.Current.CancellationToken);
+            Request(),
+            new SyncProgress<PipelineEvent>(events.Add),
+            TestContext.Current.CancellationToken);
 
         Assert.True(result.Success);
         Assert.Equal(PatchOutcome.PackagedWithMisses, result.Outcome);
         Assert.Equal(1, result.Applied);
         Assert.Equal(60, result.Missed);
         Assert.True(Directory.Exists(result.OutputPath));
+        Assert.Contains(events, item =>
+            item is { Component: PipelineComponent.Pipeline, Level: PipelineLevel.Warning }
+            && item.Message.Contains("low match", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -769,11 +724,8 @@ public sealed class PatchPipelineTests : IDisposable
             .AddPage(ExdPath, SyntheticExd.BuildExd([(1u, "Present")]))
             .AddLayout("Addon", new ExdLayout(4, [0], 1));
 
-    // Best effort is what the plugin always runs with, and its log keeps errors only.
-    [Theory]
-    [InlineData(PatchCompatibilityMode.Strict)]
-    [InlineData(PatchCompatibilityMode.BestEffortVersionMismatch)]
-    public void Run_NothingMatches_IsReportedAsContaminatedNotAsEmpty(PatchCompatibilityMode mode)
+    [Fact]
+    public void Run_NothingMatches_IsReportedAsContaminatedNotAsEmpty()
     {
         var pipeline = new PatchPipeline(
             new ListTranslationSource([.. DriftedManifest().Skip(1)]),
@@ -783,7 +735,7 @@ public sealed class PatchPipelineTests : IDisposable
         Directory.CreateDirectory(leftover);
 
         var result = pipeline.Run(
-            Request() with { CompatibilityMode = mode },
+            Request(),
             new SyncProgress<PipelineEvent>(events.Add),
             TestContext.Current.CancellationToken);
 

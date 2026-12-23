@@ -11,8 +11,6 @@ public sealed record TextureDelta(
     IReadOnlyList<string> ToDelete,
     IReadOnlyList<TextureDictionaryEntry> Dictionaries)
 {
-    public bool IsEmpty => ToDownload.Count == 0 && ToDelete.Count == 0;
-
     public long DownloadBytes => ToDownload.Sum(t => t.Size) + Dictionaries.Sum(d => d.Size);
 }
 
@@ -114,7 +112,24 @@ public sealed class TextureCache(string directory)
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
         var temporary = target + ".part";
         File.WriteAllBytes(temporary, bytes);
-        File.Move(temporary, target, overwrite: true);
+        WhenFree(() => File.Move(temporary, target, overwrite: true));
+    }
+
+    /// <summary>
+    /// Windows does not replace or delete a file while the game reads it. A read lasts milliseconds:
+    /// one more try, instead of ending the whole download.
+    /// </summary>
+    private static void WhenFree(Action change)
+    {
+        try
+        {
+            change();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Thread.Sleep(100);
+            change();
+        }
     }
 
     /// <summary>Drops textures that are no longer published.</summary>
@@ -122,7 +137,7 @@ public sealed class TextureCache(string directory)
     {
         foreach (var path in gamePaths)
         {
-            File.Delete(FilePath(path));
+            WhenFree(() => File.Delete(FilePath(path)));
             Index().Remove(path);
         }
 
@@ -140,7 +155,7 @@ public sealed class TextureCache(string directory)
         var unused = dictionaries.Keys.Where(name => !needed.Contains(name)).ToList();
         foreach (var name in unused)
         {
-            File.Delete(DictionaryPath(name));
+            WhenFree(() => File.Delete(DictionaryPath(name)));
             dictionaries.Remove(name);
         }
 

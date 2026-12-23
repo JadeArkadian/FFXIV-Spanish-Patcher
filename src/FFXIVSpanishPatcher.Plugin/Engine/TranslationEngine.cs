@@ -614,6 +614,12 @@ internal sealed class TranslationEngine : IAsyncDisposable
     {
         public void Report(PipelineEvent value)
         {
+            // The summaries of the whole run: what was left in the original and why. One line per page would flood the log.
+            if (value is { Component: PipelineComponent.Pipeline, Level: PipelineLevel.Warning })
+            {
+                engine._dalamud.Log.Warning("Preparing the texts: {Message}", value.Message);
+            }
+
             var at = value.Component switch
             {
                 PipelineComponent.Pipeline => 0.05,

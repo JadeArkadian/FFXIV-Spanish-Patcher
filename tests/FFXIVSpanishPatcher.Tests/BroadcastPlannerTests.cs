@@ -188,8 +188,7 @@ public sealed class BroadcastPlannerTests
         var decision = BroadcastPlanner.Decide(catalog, "Addon", column);
 
         Assert.NotNull(decision);
-        Assert.Equal(BroadcastKind.Plain, decision!.Kind);
-        Assert.Null(decision.ReplacementField);
+        Assert.Null(decision!.ReplacementField);
         Assert.Equal("Potencia de magia curativa", decision.Target);
     }
 
@@ -342,7 +341,6 @@ public sealed class BroadcastPlannerTests
         var decision = Assert.Single(decisions);
         Assert.Equal(3196u, decision.RowId);
         Assert.Equal(PayloadTarget, decision.Replacement.Target);
-        Assert.True(decision.FromOtherPage);
     }
 
     [Fact]
@@ -374,7 +372,6 @@ public sealed class BroadcastPlannerTests
         var decision = Assert.Single(decisions);
         Assert.Equal(196u, decision.RowId);
         Assert.Equal(PayloadTarget, decision.Replacement.Target);
-        Assert.False(decision.FromOtherPage);
     }
 
     [Fact]

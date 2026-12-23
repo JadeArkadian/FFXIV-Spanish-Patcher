@@ -3,12 +3,6 @@ using XivSpanish.Translation;
 
 namespace FFXIVSpanishPatcher.Pipeline;
 
-public enum BroadcastKind
-{
-    Plain,
-    Payload,
-}
-
 /// <summary>
 /// One non-empty string column of a base EXD page. <paramref name="Source"/> is its text as the
 /// corpus knows it (tokenized run-aware), which is what <see cref="Fingerprint"/> stands for.
@@ -25,8 +19,7 @@ public sealed record BroadcastColumn(
 
 public sealed record BroadcastDecision(
     string Target,
-    string? ReplacementField,
-    BroadcastKind Kind);
+    string? ReplacementField);
 
 public sealed class BroadcastCatalog
 {
@@ -253,9 +246,8 @@ public static class BroadcastPlanner
     /// <summary>
     /// Broadcast decision for a payload-bearing duplicate row: apply the representative row's
     /// reviewed <see cref="Replacement"/> (its source fingerprint and target) to <see cref="RowId"/>.
-    /// <see cref="FromOtherPage"/> marks a representative found on another page of the sheet.
     /// </summary>
-    public sealed record PayloadSiblingDecision(uint RowId, StringReplacement Replacement, bool FromOtherPage = false);
+    public sealed record PayloadSiblingDecision(uint RowId, StringReplacement Replacement);
 
     /// <summary>
     /// Plans payload broadcast for byte-identical duplicate rows the manifest does not list.
@@ -328,7 +320,7 @@ public static class BroadcastPlanner
                      && sheetSignatures.TryGet(key, out var shared)
                      && shared is not null)
             {
-                decisions.Add(new PayloadSiblingDecision(column.RowId, shared, FromOtherPage: true));
+                decisions.Add(new PayloadSiblingDecision(column.RowId, shared));
             }
         }
 
@@ -410,7 +402,6 @@ public static class BroadcastPlanner
 
         return new BroadcastDecision(
             resolved.Target,
-            string.IsNullOrEmpty(resolved.Field) ? null : resolved.Field,
-            BroadcastKind.Plain);
+            string.IsNullOrEmpty(resolved.Field) ? null : resolved.Field);
     }
 }

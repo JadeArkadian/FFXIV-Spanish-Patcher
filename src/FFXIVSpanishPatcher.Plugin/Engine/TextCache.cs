@@ -129,7 +129,6 @@ internal static class TextCache
             {
                 TreeOutputPath = tree,
                 StagingPath = Path.Combine(workDirectory, "staging"),
-                CompatibilityMode = PatchCompatibilityMode.BestEffortVersionMismatch,
                 MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount - 1),
             },
             progress,

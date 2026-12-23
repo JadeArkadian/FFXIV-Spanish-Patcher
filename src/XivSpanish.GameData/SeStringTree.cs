@@ -74,14 +74,6 @@ public static class SeStringTree
         return stream.ToArray();
     }
 
-    /// <summary>
-    /// Run-aware whole-string replacement for the packager. Tokenizes the row's vanilla bytes with
-    /// the run-aware tokenizer; if the result equals <paramref name="source"/>, detokenizes
-    /// <paramref name="target"/> against the same token map and serializes — recomputing every run
-    /// length, so translating text inside a run is structurally safe (no client desync) by
-    /// construction. Returns the bytes WITHOUT the trailing NUL (the blob writer adds its own).
-    /// Fails safe (false) when the tokenized source does not match or the target cannot be rebuilt.
-    /// </summary>
     /// <summary>Reason given when the string is not the one the replacement was made for.</summary>
     public const string SourceMismatchReason = "tokenized source does not match the row's run-aware tokenized string";
 
@@ -92,6 +84,14 @@ public static class SeStringTree
     public const string MacroExpressionChangedReason =
         "target changes macro expression bytes (text directly inside a macro, outside its <Run> brackets)";
 
+    /// <summary>
+    /// Run-aware whole-string replacement for the packager. Tokenizes the row's vanilla bytes with
+    /// the run-aware tokenizer; if the result equals <paramref name="source"/>, detokenizes
+    /// <paramref name="target"/> against the same token map and serializes — recomputing every run
+    /// length, so translating text inside a run is structurally safe (no client desync) by
+    /// construction. Returns the bytes WITHOUT the trailing NUL (the blob writer adds its own).
+    /// Fails safe (false) when the tokenized source does not match or the target cannot be rebuilt.
+    /// </summary>
     public static bool TryTranslate(byte[] vanilla, string source, string target, out byte[] result, out string? reason)
     {
         result = vanilla;

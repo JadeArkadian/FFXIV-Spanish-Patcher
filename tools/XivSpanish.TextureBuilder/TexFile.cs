@@ -115,7 +115,4 @@ public static class TexFile
             bgra.AsSpan((((y * 4) + row) * width + (x * 4)) * 4, 16).CopyTo(target[(row * targetStride)..]);
         }
     }
-
-    /// <summary>Zstandard without a dictionary.</summary>
-    public static byte[] Compress(byte[] tex) => FFXIVSpanishPatcher.Pipeline.TextureCodec.Compress(tex, null);
 }

@@ -25,7 +25,7 @@ public sealed class PluginPackageTests
         {
             Assert.False(string.IsNullOrWhiteSpace(entry.SourceKey?.Sheet));
             Assert.True(entry.SourceKey!.RowId.HasValue);
-            if (PackageableEntry.HasStatus(entry, PackageableEntry.DefaultStatuses))
+            if (PackageableEntry.HasStatus(entry))
             {
                 Assert.False(string.IsNullOrEmpty(entry.Target));
             }
@@ -35,7 +35,7 @@ public sealed class PluginPackageTests
                 Assert.False(string.IsNullOrWhiteSpace(entry.SourceKey.Field));
             }
         });
-        Assert.Contains(entries, entry => PackageableEntry.IsPackageable(entry, PackageableEntry.DefaultStatuses));
+        Assert.Contains(entries, entry => PackageableEntry.IsPackageable(entry));
         Assert.Contains(entries, entry => string.Equals(entry.SourceKey!.Sheet, "Item", StringComparison.OrdinalIgnoreCase));
     }
 

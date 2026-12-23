@@ -252,7 +252,7 @@ public class TextureBuilderTests
         var tex = TexFile.Build(new PsdImage(Width, Height, StraightBgra()), VanillaHeader(Width, Height), "test.tex");
 
         using var decompressor = new Decompressor();
-        Assert.Equal(tex, decompressor.Unwrap(TexFile.Compress(tex)).ToArray());
+        Assert.Equal(tex, decompressor.Unwrap(TextureCodec.Compress(tex, null)).ToArray());
     }
 
     /// <summary>A sources tree with one _hr1 .psd, an output dir, and a fake game holding both sizes.</summary>

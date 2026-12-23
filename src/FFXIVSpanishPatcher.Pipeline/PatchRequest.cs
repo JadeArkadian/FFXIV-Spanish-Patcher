@@ -1,38 +1,15 @@
 namespace FFXIVSpanishPatcher.Pipeline;
 
-/// <summary>How strictly the pipeline treats drift between translation and game data.</summary>
-public enum PatchCompatibilityMode
-{
-    /// <summary>Keep contamination protection strict. Default for matching or unknown versions.</summary>
-    Strict,
-
-    /// <summary>
-    /// Continue when the selected installation is a different version and readable pages still
-    /// contain useful matches. Missing sheets, pages and rows remain visible in the result.
-    /// </summary>
-    BestEffortVersionMismatch,
-}
-
 /// <summary>
 /// Everything <see cref="PatchPipeline.Run"/> needs to build one tree. Immutable.
 /// </summary>
 public sealed record PatchRequest
 {
-    /// <summary>Only entries with one of these statuses are packaged. Defaults to
-    /// <see cref="PackageableEntry.DefaultStatuses"/> (<c>approved</c> + <c>gold</c>).</summary>
-    public IReadOnlySet<string> Statuses { get; init; } = PackageableEntry.DefaultStatuses;
-
     /// <summary>Destination of the patched pages, each at its game path; it must not exist.</summary>
     public required string TreeOutputPath { get; init; }
 
     /// <summary>Staging directory for the tree (wiped and rebuilt each run).</summary>
     public required string StagingPath { get; init; }
-
-    /// <summary>Contamination guard threshold (0..1): abort if the content-match rate falls below it.</summary>
-    public double MinMatchRate { get; init; } = 0.5;
-
-    /// <summary>What to do when the game is not the version the translation was made for.</summary>
-    public PatchCompatibilityMode CompatibilityMode { get; init; } = PatchCompatibilityMode.Strict;
 
     /// <summary>
     /// Upper bound on the worker threads that validate and patch pages; the pipeline caps it
@@ -40,7 +17,4 @@ public sealed record PatchRequest
     /// latency-sensitive (the plugin runs inside the game) lowers it.
     /// </summary>
     public int MaxDegreeOfParallelism { get; init; } = Environment.ProcessorCount;
-
-    /// <summary>Emit verbose diagnostic events intended for troubleshooting, hidden by default.</summary>
-    public bool DebugLogging { get; init; }
 }

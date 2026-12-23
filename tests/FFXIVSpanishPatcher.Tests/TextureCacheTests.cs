@@ -124,7 +124,7 @@ public sealed class TextureCacheTests : IDisposable
 
         Assert.Equal([b], cache.Entries());
         Assert.False(File.Exists(cache.FilePath("ui/a.tex")));
-        Assert.True(cache.Diff(Manifest(b)).IsEmpty);
+        Assert.Empty(cache.Diff(Manifest(b)).ToDownload);
     }
 
     [Fact]

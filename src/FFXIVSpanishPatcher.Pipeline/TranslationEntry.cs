@@ -43,15 +43,10 @@ public sealed class TranslationEntry
 /// </summary>
 public static class PackageableEntry
 {
-    /// <summary>Statuses packaged by default: <c>approved</c> and <c>gold</c> (case-insensitive).</summary>
-    public static readonly IReadOnlySet<string> DefaultStatuses = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-    {
-        TranslationEntryStatus.Approved,
-        TranslationEntryStatus.Gold,
-    };
-
-    public static bool HasStatus(TranslationEntry entry, IReadOnlySet<string> statuses)
-        => entry.Status is { } status && statuses.Contains(status);
+    /// <summary>The statuses that ship: <c>approved</c> and <c>gold</c> (case-insensitive).</summary>
+    public static bool HasStatus(TranslationEntry entry)
+        => string.Equals(entry.Status, TranslationEntryStatus.Approved, StringComparison.OrdinalIgnoreCase)
+           || string.Equals(entry.Status, TranslationEntryStatus.Gold, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// A non-blank target and a complete source key. An empty <em>source</em> is fine: with a
@@ -63,8 +58,8 @@ public static class PackageableEntry
            && !string.IsNullOrWhiteSpace(key.Sheet)
            && key.RowId.HasValue;
 
-    public static bool IsPackageable(TranslationEntry entry, IReadOnlySet<string> statuses)
-        => HasStatus(entry, statuses) && HasContent(entry);
+    public static bool IsPackageable(TranslationEntry entry)
+        => HasStatus(entry) && HasContent(entry);
 }
 
 public static class TranslationEntryStatus
@@ -74,10 +69,4 @@ public static class TranslationEntryStatus
     /// <summary>Gold-standard tier: a manually verified, highest-confidence translation. Packaged
     /// alongside <see cref="Approved"/>.</summary>
     public const string Gold = "gold";
-
-    public const string Draft = "draft";
-    public const string NeedsReview = "needs-review";
-    public const string Rejected = "rejected";
-
-    public const string Reviewed = "reviewed";
 }

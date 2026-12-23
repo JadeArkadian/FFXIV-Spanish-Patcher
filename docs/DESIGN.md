@@ -143,20 +143,20 @@ Las texturas no pasan por el pipeline. Antes de usar una, `SpanishTextures` comp
 original del juego con el del manifiesto: si un parche de FFXIV la ha cambiado, la textura se queda en
 el idioma del juego en vez de sustituir una imagen que ya no es la misma.
 
-La baja coincidencia solo puede ignorarse con `BestEffortVersionMismatch`, el modo que usa el plugin.
-En modo estricto, el guard conserva su función de detectar una base contaminada o incompatible.
+Si coincide menos de la mitad de los textos, se conservan las páginas válidas y se avisa en el log. Si no
+coincide ninguno, la preparación falla.
 
 ### Salidas
 
 - `Ok`: páginas escritas, sin omisiones.
 - `PackagedWithMisses`: páginas escritas y utilizables, con cobertura parcial.
 - `NothingToPackage`: no hay ninguna página que escribir.
-- `Contaminated`: guard estricto.
+- `Contaminated`: ningún texto coincide con el juego.
 - `ValidationFailed`: no se pudo cargar el corpus.
 - `GameDataError`: no se pudo abrir o leer la instalación.
 - `OutputError`: fallo al escribir o promover.
 
-El resultado incluye `PatchStatistics`. Si falla, el último aviso de error del pipeline va al log y al
+El resultado incluye `PatchStatistics`. El resumen de lo omitido va al log. Si falla, el último aviso de error del pipeline va al log y al
 diagnóstico del plugin.
 
 ### Transacción de salida

@@ -17,6 +17,9 @@ public sealed class PatchPipeline
     // garbage collector's pauses cost more than the extra threads give back.
     private const int MaxUsefulWorkers = 8;
 
+    // Below this share of texts that match, the game's data is another version's or already translated.
+    private const double MinMatchRate = 0.5;
+
     private readonly ITranslationSource _translations;
     private readonly IPatchBackendFactory _backendFactory;
 
@@ -33,14 +36,6 @@ public sealed class PatchPipeline
     {
         void Report(PipelineComponent component, string message, PipelineLevel level = PipelineLevel.Info, int? count = null)
             => progress?.Report(new PipelineEvent(component, message, level, count));
-
-        void Debug(string message, int? count = null)
-        {
-            if (request.DebugLogging)
-            {
-                Report(PipelineComponent.Patcher, message, PipelineLevel.Debug, count);
-            }
-        }
 
         void Conflict(string message) => Report(PipelineComponent.Patcher, message, PipelineLevel.Warning);
 
@@ -62,9 +57,7 @@ public sealed class PatchPipeline
 
         Report(PipelineComponent.Patcher, "Translations loaded", PipelineLevel.Ok, entries.Count);
 
-        bool IsPackageableEntry(TranslationEntry e)
-            => PackageableEntry.IsPackageable(e, request.Statuses);
-        var candidateEntries = entries.Count(IsPackageableEntry);
+        var candidateEntries = entries.Count(PackageableEntry.IsPackageable);
 
         var appliedWrites = 0;
         var unsafeSeStringEntries = 0;
@@ -152,7 +145,7 @@ public sealed class PatchPipeline
             foreach (var entry in entries)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (!IsPackageableEntry(entry))
+                if (!PackageableEntry.IsPackageable(entry))
                 {
                     continue;
                 }
@@ -212,7 +205,7 @@ public sealed class PatchPipeline
             }
 
             // 4. Broadcast table: approved target per sheet+field+source (ambiguous source -> null).
-            var broadcast = BuildBroadcastCatalog(entries, request.Statuses);
+            var broadcast = BuildBroadcastCatalog(entries);
 
             // 4b. Payload twins across pages. A page only sees its own translated rows, so a
             // duplicate whose byte-identical twin is translated on another page of the sheet stayed
@@ -248,8 +241,7 @@ public sealed class PatchPipeline
                     .Select(work => PatchPage(
                         work,
                         broadcast,
-                        payloadCatalogs.GetValueOrDefault(work.Page.Sheet),
-                        request.DebugLogging));
+                        payloadCatalogs.GetValueOrDefault(work.Page.Sheet)));
 
                 foreach (var work in finishedPages)
                 {
@@ -284,8 +276,6 @@ public sealed class PatchPipeline
                         {
                             missedAbsentSource++;
                         }
-
-                        Debug($"miss {page.Sheet}/{miss.RowId}{(miss.Field is null ? string.Empty : $".{miss.Field}")}: {miss.Reason}");
                     }
 
                     if (result.Applied > 0)
@@ -316,16 +306,16 @@ public sealed class PatchPipeline
                 var guard = ContaminationGuard.Evaluate(
                     appliedWrites,
                     missedAbsentSource,
-                    request.MinMatchRate,
+                    MinMatchRate,
                     minVolume: 50);
                 if (guard.Contaminated)
                 {
                     // Best effort keeps the pages that did match. With none, there is nothing to
                     // keep, and "empty package" would hide the cause.
-                    if (request.CompatibilityMode == PatchCompatibilityMode.Strict || appliedWrites == 0)
+                    if (appliedWrites == 0)
                     {
                         Report(PipelineComponent.Pipeline,
-                            $"Base EXD contaminated or incompatible (match {guard.MatchRate:P1} < threshold {request.MinMatchRate:P1}). " +
+                            $"Base EXD contaminated or incompatible (match {guard.MatchRate:P1} < threshold {MinMatchRate:P1}). " +
                             "Use a clean game install.",
                             PipelineLevel.Error);
                         return PatchResult.Failure(PatchOutcome.Contaminated, Statistics());
@@ -513,8 +503,7 @@ public sealed class PatchPipeline
                 work.Raw!,
                 work.Layout.FixedDataSize,
                 work.Layout.StringColumnOffsets,
-                work.FieldNames!,
-                out _);
+                work.FieldNames!);
             return (columns, work.Page.ToReplacements());
         }
         catch (InvalidDataException)
@@ -533,8 +522,7 @@ public sealed class PatchPipeline
     private static PageWork PatchPage(
         PageWork work,
         BroadcastCatalog broadcast,
-        PayloadSignatureCatalog? sheetSignatures,
-        bool debugLogging)
+        PayloadSignatureCatalog? sheetSignatures)
     {
         if (work.Skip is not null || work.Failure is not null)
         {
@@ -552,14 +540,6 @@ public sealed class PatchPipeline
             void Conflict(string message)
                 => work.Events.Add(new PipelineEvent(PipelineComponent.Patcher, message, PipelineLevel.Warning));
 
-            void Debug(string message, int count)
-            {
-                if (debugLogging)
-                {
-                    work.Events.Add(new PipelineEvent(PipelineComponent.Patcher, message, PipelineLevel.Debug, count));
-                }
-            }
-
             // Broadcast approved targets to duplicate base rows the manifest does not list.
             // Payload-bearing strings require the raw signature of an explicit approved row.
             IReadOnlyList<BroadcastColumn> broadcastColumns;
@@ -569,12 +549,7 @@ public sealed class PatchPipeline
                     raw,
                     layout.FixedDataSize,
                     layout.StringColumnOffsets,
-                    fieldNames,
-                    out var unreadable);
-                if (unreadable > 0)
-                {
-                    Debug($"{exdPath}: {unreadable} columns with an unreadable payload, no gate or broadcast", unreadable);
-                }
+                    fieldNames);
             }
             catch (InvalidDataException exception)
             {
@@ -621,9 +596,6 @@ public sealed class PatchPipeline
                 }
             }
 
-            var broadcasted = 0;
-            var payloadBroadcasted = 0;
-            var otherPageBroadcasted = 0;
             foreach (var column in broadcastColumns)
             {
                 var decision = BroadcastPlanner.Decide(broadcast, page.Sheet, column);
@@ -632,13 +604,10 @@ public sealed class PatchPipeline
                     continue;
                 }
 
-                if (page.Add(
-                        column.RowId,
-                        new StringReplacement(column.Fingerprint, decision.Target, decision.ReplacementField),
-                        Conflict))
-                {
-                    broadcasted++;
-                }
+                page.Add(
+                    column.RowId,
+                    new StringReplacement(column.Fingerprint, decision.Target, decision.ReplacementField),
+                    Conflict);
             }
 
             // Payload-bearing duplicates are broadcast by raw byte identity, never through the
@@ -652,45 +621,18 @@ public sealed class PatchPipeline
                          page.ToReplacements(),
                          sheetSignatures))
             {
-                if (page.Add(sibling.RowId, sibling.Replacement, Conflict))
-                {
-                    broadcasted++;
-                    payloadBroadcasted++;
-                    if (sibling.FromOtherPage)
-                    {
-                        otherPageBroadcasted++;
-                    }
-                }
+                page.Add(sibling.RowId, sibling.Replacement, Conflict);
             }
 
-            if (broadcasted > 0)
-            {
-                var otherPages = otherPageBroadcasted > 0 ? $", {otherPageBroadcasted} from other pages" : string.Empty;
-                Debug(
-                    $"broadcast {exdPath}: +{broadcasted} duplicates ({payloadBroadcasted} payload-safe{otherPages})",
-                    broadcasted);
-            }
-
-            var fieldAliasBroadcasted = 0;
             foreach (var decision in FieldAliasPlanner.Decide(
                          page.Sheet,
                          broadcastColumns,
                          page.ToReplacements()))
             {
-                if (page.Add(
-                        decision.RowId,
-                        new StringReplacement(decision.Fingerprint, decision.Target, decision.ReplacementField),
-                        Conflict))
-                {
-                    fieldAliasBroadcasted++;
-                }
-            }
-
-            if (fieldAliasBroadcasted > 0)
-            {
-                Debug(
-                    $"field-alias {exdPath}: +{fieldAliasBroadcasted} field aliases",
-                    fieldAliasBroadcasted);
+                page.Add(
+                    decision.RowId,
+                    new StringReplacement(decision.Fingerprint, decision.Target, decision.ReplacementField),
+                    Conflict);
             }
 
             ExdPatchResult result;
@@ -730,13 +672,12 @@ public sealed class PatchPipeline
         return work;
     }
 
-    private static BroadcastCatalog BuildBroadcastCatalog(
-        IReadOnlyList<TranslationEntry> entries, IReadOnlySet<string> statuses)
+    private static BroadcastCatalog BuildBroadcastCatalog(IReadOnlyList<TranslationEntry> entries)
     {
         var broadcast = new BroadcastCatalog();
         foreach (var entry in entries)
         {
-            if (!PackageableEntry.IsPackageable(entry, statuses))
+            if (!PackageableEntry.IsPackageable(entry))
             {
                 broadcast.AddNotPackaged(entry);
                 continue;
@@ -752,10 +693,8 @@ public sealed class PatchPipeline
         byte[] raw,
         int fixedDataSize,
         IReadOnlyList<int> stringColumnOffsets,
-        IReadOnlyList<string> fieldNames,
-        out int unreadable)
+        IReadOnlyList<string> fieldNames)
     {
-        unreadable = 0;
         var columns = new List<BroadcastColumn>();
         foreach (var (rowId, ordinal, rawString) in ExdRowReader.ReadRawStrings(raw, fixedDataSize, stringColumnOffsets))
         {
@@ -768,7 +707,6 @@ public sealed class PatchPipeline
             {
                 // A payload the tree parser cannot read takes no part in the gate or the
                 // broadcast, rather than failing the whole run.
-                unreadable++;
                 continue;
             }
 
