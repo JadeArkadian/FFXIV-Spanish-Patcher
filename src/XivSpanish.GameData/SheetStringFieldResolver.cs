@@ -47,7 +47,7 @@ public static class SheetStringFieldResolver
         var stringMembers = sheetType is null
             ? null
             : GetReadableMembers(sheetType)
-                .Where(member => IsTextLike(member.Type) || StringColumnFieldNames.IsTextLikeCollection(member.Type))
+                .Where(member => StringColumnFieldNames.IsTextLike(member.Type) || StringColumnFieldNames.IsTextLikeCollection(member.Type))
                 .Select(member => new StringColumnMember(member.Name, StringColumnFieldNames.IsTextLikeCollection(member.Type)))
                 .ToArray();
 
@@ -110,7 +110,7 @@ public static class SheetStringFieldResolver
         }
 
         var stringMembers = members
-            .Where(member => IsTextLike(member.Type))
+            .Where(member => StringColumnFieldNames.IsTextLike(member.Type))
             .Select(member => member.Name)
             .ToArray();
 
@@ -374,8 +374,4 @@ public static class SheetStringFieldResolver
 
     private static bool IsInfrastructureMember(string name)
         => name is "ExcelPage" or "Module" or "Columns" or "OffsetLookupTable" or "RawSheet";
-
-    private static bool IsTextLike(Type type)
-        => type.Name.Contains("SeString", StringComparison.OrdinalIgnoreCase)
-        || type.Name.Contains("ReadOnlySeString", StringComparison.OrdinalIgnoreCase);
 }

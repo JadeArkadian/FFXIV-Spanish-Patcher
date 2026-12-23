@@ -1,11 +1,11 @@
 namespace FFXIVSpanishPatcher.Pipeline;
 
 /// <summary>A texture category: the blocks of a thousand icons it groups (121 is 121000 to 121999).</summary>
-public sealed record TextureCategoryDefinition(string Id, string DisplayName, int Order, IReadOnlyList<int> Blocks);
+public sealed record TextureCategoryDefinition(string Id, IReadOnlyList<int> Blocks);
 
 /// <summary>
-/// The five texture categories. Their ids and order are persistence contracts of the plugin's
-/// configuration: changing either requires an explicit settings migration. The game numbers its
+/// The five texture categories, in the order the window shows them. Their ids are saved in the
+/// plugin's configuration: changing one requires an explicit settings migration. The game numbers its
 /// icons by kind, so the number alone gives the category, with nothing to download.
 /// </summary>
 public static class TextureCategoryCatalog
@@ -14,11 +14,11 @@ public static class TextureCategoryCatalog
 
     public static IReadOnlyList<TextureCategoryDefinition> All { get; } =
     [
-        new("rotulos", "System signs", 0, [120, 128, 129]),
-        new("lugares", "Places and duties", 1, [122, 123, 124]),
-        new("titulos", "Boss titles", 2, [181]),
-        new("videos", "Videos and verses", 3, [125, 127]),
-        new(Fallback, "Other", 4, []),
+        new("rotulos", [120, 128, 129]), // system signs
+        new("lugares", [122, 123, 124]), // places and duties
+        new("titulos", [181]), // boss titles
+        new("videos", [125, 127]), // videos and verses
+        new(Fallback, []),
     ];
 
     /// <summary>Category of a texture by its path; one outside every block is <see cref="Fallback"/>.</summary>

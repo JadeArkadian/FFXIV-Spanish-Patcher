@@ -1,27 +1,27 @@
 namespace FFXIVSpanishPatcher.Pipeline;
 
 /// <summary>Stable metadata of a translation category, shared by the pipeline and the plugin.</summary>
-public sealed record TranslationCategoryDefinition(string Domain, string DisplayName, string Description);
+public sealed record TranslationCategoryDefinition(string Domain);
 
 /// <summary>
 /// The nine categories a player can turn off, in the order the window shows them.
 /// The domain ids are Spanish words because the translation corpus and saved settings use them as keys:
 /// changing one requires an explicit settings migration.
-/// Names and descriptions here are English defaults; each host shows its own localized text.
+/// The names and descriptions the player reads are in the plugin's Strings.resx.
 /// </summary>
 public static class TranslationCategoryCatalog
 {
     public static IReadOnlyList<TranslationCategoryDefinition> All { get; } =
     [
-        new("misiones", "Quests", "Quest text, objectives, dialogue, cutscenes and content."),
-        new("lugares", "Places and duties", "Zones, places, dungeons, fights, roulettes and weather."),
-        new("pnj", "NPCs and enemies", "Names of characters, enemies and world objects."),
-        new("clases", "Classes and jobs", "Names of classes, jobs and their categories."),
-        new("acciones", "Actions", "Actions, traits, statuses, pets and crafting actions."),
-        new("items", "Items", "Items, key items, inventory and gathering, with their descriptions."),
-        new("monturas", "Mounts and collections", "Mounts, minions, fashion accessories, orchestrion and cards."),
-        new("logros", "Achievements", "Achievements, descriptions and related categories."),
-        new("interfaz", "Interface", "Menus, commands, log, titles, emotes, help and system messages."),
+        new("misiones"), // quests
+        new("lugares"), // places and duties
+        new("pnj"), // NPCs and enemies
+        new("clases"), // classes and jobs
+        new("acciones"), // actions
+        new("items"), // items
+        new("monturas"), // mounts and collections
+        new("logros"), // achievements
+        new("interfaz"), // interface
     ];
 
     private static readonly IReadOnlyDictionary<string, TranslationCategoryDefinition> ByDomain =

@@ -333,41 +333,40 @@ internal sealed unsafe class ScreenRefresher(GameHooks hooks, INamePlateGui name
     }
 
     /// <summary>While the key is held, a window may write again a text it had cached: change it as on the press.</summary>
-    public double KeepOriginal()
+    public void KeepOriginal()
     {
-        var started = Stopwatch.GetTimestamp();
-        if (_held is { } held)
+        if (_held is not { } held)
         {
-            ForEachText((node, _, _) =>
-            {
-                var target = (AtkTextNode*)node;
-                var text = Bytes(target->NodeText.StringPtr);
-
-                // Its original may also be the Spanish of another cell: looked up again it would change twice.
-                if (text.Length == 0 || ShowsOriginal(node, text, out _))
-                {
-                    return;
-                }
-
-                var other = held.MayContain(RowStore.Hash(text)) ? held.Find(text, (nint)target->OriginalTextPointer.Value, out _) : null;
-                other ??= hooks.Paired(text, toOriginal: true);
-
-                // A wrapped text that came in while held: go by what the node was given.
-                byte[]? restore = null;
-                if (other is null && hooks.Given.For(node, text) is { } given && !given.Text.AsSpan().SequenceEqual(text)
-                    && (held.Find(given.Text, given.Pointer, out _) ?? hooks.Paired(given.Text, toOriginal: true)) is { } givenOther)
-                {
-                    (other, restore) = (givenOther, given.Text);
-                }
-
-                if (other is not null)
-                {
-                    Write(target, text.ToArray(), other, remember: true, restore);
-                }
-            });
+            return;
         }
 
-        return Ms(started, Stopwatch.GetTimestamp());
+        ForEachText((node, _, _) =>
+        {
+            var target = (AtkTextNode*)node;
+            var text = Bytes(target->NodeText.StringPtr);
+
+            // Its original may also be the Spanish of another cell: looked up again it would change twice.
+            if (text.Length == 0 || ShowsOriginal(node, text, out _))
+            {
+                return;
+            }
+
+            var other = held.MayContain(RowStore.Hash(text)) ? held.Find(text, (nint)target->OriginalTextPointer.Value, out _) : null;
+            other ??= hooks.Paired(text, toOriginal: true);
+
+            // A wrapped text that came in while held: go by what the node was given.
+            byte[]? restore = null;
+            if (other is null && hooks.Given.For(node, text) is { } given && !given.Text.AsSpan().SequenceEqual(text)
+                && (held.Find(given.Text, given.Pointer, out _) ?? hooks.Paired(given.Text, toOriginal: true)) is { } givenOther)
+            {
+                (other, restore) = (givenOther, given.Text);
+            }
+
+            if (other is not null)
+            {
+                Write(target, text.ToArray(), other, remember: true, restore);
+            }
+        });
     }
 
     /// <summary>Whether the node still shows the original this press gave it, and what it said before.</summary>

@@ -747,8 +747,8 @@ internal sealed partial class TranslationManagerWindow : IDisposable
             var category = TranslationCategoryCatalog.All[index];
             var enabled = !configuration.DisabledTextCategories.Contains(category.Domain);
             var amount = counts.TryGetValue(category.Domain, out var count) ? Loc.Format(Strings.CategoryLineCount, count) : null;
-            if (DrawCategory(index, left, category.Domain, Loc.Find($"CategoryName_{category.Domain}") ?? category.DisplayName, amount,
-                Loc.Find($"CategoryDescription_{category.Domain}") ?? category.Description, ref enabled))
+            if (DrawCategory(index, left, category.Domain, Loc.Find($"CategoryName_{category.Domain}")!, amount,
+                Loc.Find($"CategoryDescription_{category.Domain}")!, ref enabled))
             {
                 _session.SetTextCategory(category.Domain, enabled);
             }
@@ -769,7 +769,7 @@ internal sealed partial class TranslationManagerWindow : IDisposable
             var category = visible[index];
             var enabled = !configuration.DisabledTextureCategories.Contains(category.Id);
             var amount = published.TryGetValue(category.Id, out var count) ? Loc.Format(Strings.TextureCategoryCount, count) : null;
-            if (DrawCategory(index, left, category.Id, Loc.Find($"TextureCategoryName_{category.Id}") ?? category.DisplayName, amount, null, ref enabled))
+            if (DrawCategory(index, left, category.Id, Loc.Find($"TextureCategoryName_{category.Id}")!, amount, null, ref enabled))
             {
                 _session.SetTextureCategory(category.Id, enabled);
             }
