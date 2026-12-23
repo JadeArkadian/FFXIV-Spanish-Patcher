@@ -762,7 +762,19 @@ public sealed class PatchPipeline
         var columns = new List<BroadcastColumn>();
         foreach (var (rowId, ordinal, rawString) in ExdRowReader.ReadRawStrings(raw, fixedDataSize, stringColumnOffsets))
         {
-            var source = SeStringTokenizer.TokenizeRawText(rawString);
+            string source;
+            try
+            {
+                source = SeStringTreeTokenizer.TokenizeRawText(rawString);
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                // A payload the tree parser cannot read takes no part in the gate or the
+                // broadcast, rather than failing the whole run.
+                unreadable++;
+                continue;
+            }
+
             if (string.IsNullOrEmpty(source))
             {
                 continue;
@@ -771,22 +783,6 @@ public sealed class PatchPipeline
             var field = ordinal < fieldNames.Count ? fieldNames[ordinal] : string.Empty;
             // The raw signature only identifies payload-bearing duplicates; plain rows match by text.
             var hasPayload = SeStringCompatibilityValidator.HasPayloads(source);
-            if (hasPayload)
-            {
-                // The corpus fingerprints the run-aware text. Plain text reads the same either way.
-                try
-                {
-                    source = SeStringTreeTokenizer.TokenizeRawText(rawString);
-                }
-                catch (Exception exception) when (exception is not OutOfMemoryException)
-                {
-                    // A payload the tree parser cannot read takes no part in the gate or the
-                    // broadcast, rather than failing the whole run.
-                    unreadable++;
-                    continue;
-                }
-            }
-
             columns.Add(new BroadcastColumn(
                 rowId,
                 field,

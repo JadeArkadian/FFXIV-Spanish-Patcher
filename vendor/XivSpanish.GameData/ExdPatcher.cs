@@ -474,7 +474,7 @@ public static class ExdPatcher
         // when targets differ; if a previously-shared vanilla offset feeds two columns with the
         // same target, they each get an independent copy here, which is correct and harmless).
         // CRITICAL: blobs hold SeString payloads (bytes ≥0x80 that are not valid UTF-8); we go
-        // through SeStringParser so payload bytes are preserved exactly and only literals change.
+        // through SeStringTree so payload bytes are preserved exactly and only literals change.
         foreach (var (ordinal, rep) in fieldTargeted)
         {
             var columnOffset = stringColumnOffsets[ordinal];

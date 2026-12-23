@@ -55,10 +55,6 @@ parcheo binario EXD, SeString y el árbol de salida, junto al código propio de 
   y packaging.
 - `tests/FFXIVSpanishPatcher.Plugin.Tests` - carga/cancelación, ZIP Dalamud, configuración, estado
   y contratos IPC de Penumbra con fakes.
-- `tests/installer/test_installer.py` - ejecuta el instalador real del sistema contra carpetas de
-  Dalamud inventadas. Solo necesita Python.
-- `.github/workflows/installer.yml` - pasa ese test en Linux, Windows y Mac cuando cambia el
-  instalador.
 - `.github/workflows/ci.yml` - build + test en `main` y PR; ejecuta tambien los scripts de
   empaquetado del plugin y deja su ZIP como artifact.
 - `.github/workflows/release.yml` - tags `vX.Y.Z`: compila, prueba y publica el ZIP del plugin y

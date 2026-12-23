@@ -3,8 +3,7 @@ using System.Text;
 namespace XivSpanish.GameData;
 
 /// <summary>
-/// Run-aware tokenizer over <see cref="SeNode"/> trees. Unlike <see cref="SeStringTokenizer"/>
-/// (which keeps a 0xFF run opaque), this descends into run bodies so the literal text inside a run
+/// Run-aware tokenizer over <see cref="SeNode"/> trees. It descends into run bodies so the literal text inside a run
 /// becomes translatable baliza text, and reconstructs the run on detokenize so its length prefix is
 /// recomputed by <see cref="SeStringTree.Serialize"/>.
 ///

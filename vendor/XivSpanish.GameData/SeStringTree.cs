@@ -3,8 +3,7 @@ using System.Text;
 namespace XivSpanish.GameData;
 
 /// <summary>
-/// A node in a <b>run-aware</b> SeString tree. Unlike the flat <see cref="SeStringParser"/> model
-/// (which treats a length-prefixed <c>0xFF</c> run as one opaque blob), this tree recurses into run
+/// A node in a <b>run-aware</b> SeString tree: it recurses into length-prefixed <c>0xFF</c> run
 /// bodies so the literal text inside a run can be translated and the run's length prefix is
 /// recomputed on serialize. Macros (<c>0x02 … 0x03</c>) stay opaque.
 /// </summary>
@@ -326,8 +325,7 @@ public static class SeStringTree
     }
 
     // Advances pos over a maximal UTF-8 literal run in bytes[pos..end), stopping at 0x02/0xFF or an
-    // invalid UTF-8 byte; the literal is the contiguous range it stepped over. Mirrors
-    // SeStringParser's UTF-8 handling so literal segmentation is identical.
+    // invalid UTF-8 byte; the literal is the contiguous range it stepped over.
     private static void SkipLiteral(byte[] bytes, ref int pos, int end)
     {
         while (pos < end)

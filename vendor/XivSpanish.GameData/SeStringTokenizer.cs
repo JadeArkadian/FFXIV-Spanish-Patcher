@@ -1,5 +1,3 @@
-using System.Text;
-
 namespace XivSpanish.GameData;
 
 /// <summary>
@@ -22,13 +20,8 @@ public sealed record TokenizedSeString(string Text, IReadOnlyList<TokenOccurrenc
 public sealed record TokenOccurrence(string Token, byte[] Bytes);
 
 /// <summary>
-/// Converts parsed <see cref="SeStringSegment"/> lists into a reversible tokenized text form
-/// and back. Each <see cref="SeStringSegment.Payload"/> becomes a friendly token (baliza) so
-/// that manifest <c>source</c>/<c>target</c> strings can carry payloads as plain text, while
-/// the original payload bytes are preserved byte-for-byte on reinsertion.
-///
-/// The mapping is deterministic: the same payload bytes always render to the same token name,
-/// and repeated names within one string are disambiguated with a <c>#N</c> suffix in order.
+/// The token vocabulary of <see cref="SeStringTreeTokenizer"/>: the delimiters, and the friendly name
+/// each payload is shown with. The same payload bytes always give the same name.
 /// </summary>
 public static class SeStringTokenizer
 {
@@ -100,57 +93,6 @@ public static class SeStringTokenizer
         }
 
         return "Raw";
-    }
-
-    /// <summary>
-    /// Convenience: parses raw SeString bytes and returns their tokenized text. Equivalent to
-    /// <c>Tokenize(SeStringParser.Parse(raw)).Text</c>. Used by the extractor to emit a
-    /// payload-preserving source instead of the payload-stripped <c>ExtractText()</c> form.
-    /// </summary>
-    public static string TokenizeRawText(byte[] raw)
-        => Tokenize(SeStringParser.Parse(raw)).Text;
-
-    /// <summary>
-    /// Tokenizes a parsed segment list into reversible text plus an ordered token map.
-    /// Literal text is escaped so a literal '&lt;' cannot be confused with a token boundary
-    /// (a literal '&lt;' becomes "&lt;&lt;"). Tokens are emitted as <c>&lt;Name&gt;</c>.
-    /// </summary>
-    public static TokenizedSeString Tokenize(IReadOnlyList<SeStringSegment> segments)
-    {
-        // Most strings are one run of plain text: same result as the loop below, without its buffers.
-        if (segments.Count == 1 && segments[0] is SeStringSegment.Literal only)
-        {
-            return new TokenizedSeString(only.Text.Replace("<", "<<", StringComparison.Ordinal), []);
-        }
-
-        var sb = new StringBuilder();
-        var tokens = new List<TokenOccurrence>();
-        var nameCounts = new Dictionary<string, int>(StringComparer.Ordinal);
-
-        foreach (var segment in segments)
-        {
-            switch (segment)
-            {
-                case SeStringSegment.Literal lit:
-                    // Escape literal '<' so it never collides with a token delimiter. '>' needs no
-                    // escaping (it is only consumed as part of a matched token).
-                    sb.Append(lit.Text.Replace("<", "<<", StringComparison.Ordinal));
-                    break;
-
-                case SeStringSegment.Payload payload:
-                    var baseName = BaseName(payload.Bytes);
-                    var count = nameCounts.GetValueOrDefault(baseName) + 1;
-                    nameCounts[baseName] = count;
-                    var token = count == 1
-                        ? $"{TokenOpen}{baseName}{TokenClose}"
-                        : $"{TokenOpen}{baseName}#{count}{TokenClose}";
-                    sb.Append(token);
-                    tokens.Add(new TokenOccurrence(token, payload.Bytes));
-                    break;
-            }
-        }
-
-        return new TokenizedSeString(sb.ToString(), tokens);
     }
 
     // Returns the longest token in <paramref name="candidates"/> that matches at position

@@ -12,13 +12,13 @@ public sealed class SeStringPackedLengthTests
             .Concat(Enumerable.Repeat((byte)'a', 206))
             .Append((byte)0)
             .ToArray();
-        var payload = Assert.IsType<SeStringSegment.Payload>(Assert.Single(SeStringParser.Parse(inline)));
-        Assert.Equal(208, payload.Bytes.Length);
+        var run = Assert.IsType<SeNode.Run>(Assert.Single(SeStringTree.Parse(inline)));
+        Assert.Equal(new string('a', 206), Assert.IsType<SeNode.Literal>(Assert.Single(run.Children)).Text);
 
         foreach (var expressionType in new byte[] { 0xD0, 0xD7, 0xDF, 0xEF })
         {
-            var segments = SeStringParser.Parse([0xFF, expressionType, (byte)'x', 0]);
-            Assert.Equal([0xFF], Assert.IsType<SeStringSegment.Payload>(segments[0]).Bytes);
+            var nodes = SeStringTree.Parse([0xFF, expressionType, (byte)'x', 0]);
+            Assert.Equal(0xFF, Assert.IsType<SeNode.RawByte>(nodes[0]).Value);
         }
     }
 
@@ -31,8 +31,6 @@ public sealed class SeStringPackedLengthTests
 
         Assert.Equal(macro[..^1], SeStringTree.Serialize(SeStringTree.Parse(macro))[..^1]);
         Assert.Equal(run[..^1], SeStringTree.Serialize(SeStringTree.Parse(run))[..^1]);
-        Assert.NotEmpty(SeStringParser.Parse(macro));
-        Assert.NotEmpty(SeStringParser.Parse(run));
     }
 
     [Fact]
