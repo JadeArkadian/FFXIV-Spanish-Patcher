@@ -7,8 +7,9 @@ namespace FFXIVSpanishPatcher.Plugin.Migration;
 /// <summary>Penumbra's public IPC v5, by name. Every call may throw when Penumbra is not loaded.</summary>
 internal sealed class DalamudPenumbraMigrationIpc : IPenumbraMigrationIpc, IDisposable
 {
-    // The option group of the old mods: their data, in Spanish.
+    // The option groups of the old mods: their data, in Spanish. Only mods with textures have the second.
     private const string CategoryGroup = "Categorías de traducción";
+    private const string TextureGroup = "Texturas";
 
     // ApiCollectionType.Default: the Base collection.
     private const byte BaseCollection = 0xE0;
@@ -58,7 +59,7 @@ internal sealed class DalamudPenumbraMigrationIpc : IPenumbraMigrationIpc, IDisp
 
     public CategoryOptions? Categories(string modDirectory)
     {
-        if (_availableSettings.InvokeFunc(modDirectory, string.Empty)?.GetValueOrDefault(CategoryGroup) is not { } group
+        if (_availableSettings.InvokeFunc(modDirectory, string.Empty) is not { } available
             || _collection.InvokeFunc(BaseCollection) is not { } collection)
         {
             return null;
@@ -71,8 +72,16 @@ internal sealed class DalamudPenumbraMigrationIpc : IPenumbraMigrationIpc, IDisp
             return null;
         }
 
-        return new CategoryOptions(group.Options, current.Options.GetValueOrDefault(CategoryGroup) ?? []);
+        return OptionsOf(available, current.Options);
     }
+
+    internal static CategoryOptions? OptionsOf(
+        IReadOnlyDictionary<string, (string[] Options, int Type)> available, IReadOnlyDictionary<string, List<string>> enabled)
+        => available.TryGetValue(CategoryGroup, out var categories)
+            ? new CategoryOptions(
+                [.. categories.Options, .. available.GetValueOrDefault(TextureGroup).Options ?? []],
+                [.. enabled.GetValueOrDefault(CategoryGroup) ?? [], .. enabled.GetValueOrDefault(TextureGroup) ?? []])
+            : null;
 
     // 0 is Success.
     public bool DeleteMod(string modDirectory, string modName) => _deleteMod.InvokeFunc(modDirectory, modName) == 0;

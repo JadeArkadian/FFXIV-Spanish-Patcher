@@ -253,6 +253,11 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
             Configuration.DisabledTextCategories.UnionWith(disabled);
             Configuration.CategoriesMigrated = true;
             _engine.SetInactiveTextCategories(new HashSet<string>(Configuration.DisabledTextCategories));
+            if (result.TexturesOff)
+            {
+                Configuration.DisabledTextureCategories = PluginConfiguration.AllTextureCategories();
+                _engine.SetInactiveTextureCategories(PluginConfiguration.AllTextureCategories());
+            }
         }
 
         if (result.Deleted > 0)

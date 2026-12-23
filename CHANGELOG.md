@@ -4,11 +4,9 @@ Resumen de todos los cambios relevantes del proyecto.
 
 ## v0.7.5
 
-- El plugin ya no necesita Penumbra. Quita el mod antiguo y conserva tus categorías. Reinicia el juego una vez.
-- Mantén Ctrl derecho para ver el texto original. La tecla se puede cambiar.
-- Las categorías se aplican al instante, sin reiniciar.
-- Las texturas se eligen por categorías y se descargan solas.
-- Más de 7.500 correcciones en Dawntrail y Endwalker.
+¡Feliz Navidad! La versión 0.7.5 trae un sinfin de cambios técnicos en el plugin y supone un 
+antes y un después en el proyecto.
+
 
 ### Texturas traducidas
 
@@ -54,9 +52,6 @@ Resumen de todos los cambios relevantes del proyecto.
 - Con el juego en francés, alemán o japonés también traduce, aunque sin soporte oficial: puede
   quedar algún texto en el idioma del juego. La tecla del original y el indicador (EN, FR, DE o JA)
   devuelven al idioma del juego.
-- Más de 13.600 textos que se apagaban con **Interfaz** pasan a su categoría: los diálogos de los
-  FATE y las misiones de exploración cósmica van con **Misiones**, y las descripciones de los
-  contenidos, con **Lugares**, entre otros.
 
 ### Patcher
 
@@ -65,8 +60,7 @@ Resumen de todos los cambios relevantes del proyecto.
 
 ### Licencia
 
-- El código fuente pasa de la licencia MIT a la **AGPL-3.0**, la misma que usa Dalamud. Lo publicado
-  hasta la v0.7.4 sigue siendo MIT.
+- El código fuente pasa de la licencia MIT a la **AGPL-3.0**.
 
 ### Correcciones
 

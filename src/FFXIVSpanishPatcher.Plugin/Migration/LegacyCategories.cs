@@ -3,6 +3,9 @@ namespace FFXIVSpanishPatcher.Plugin.Migration;
 /// <summary>The category options of the old Penumbra mod, mapped to the plugin's text categories.</summary>
 internal static class LegacyCategories
 {
+    /// <summary>The single option all the textures of the old mod hung from.</summary>
+    public const string Textures = "Texturas traducidas";
+
     // Keys are the option names old mods carry (Spanish data); values are category domain ids.
     private static readonly Dictionary<string, string[]> NewCategories = new(StringComparer.Ordinal)
     {

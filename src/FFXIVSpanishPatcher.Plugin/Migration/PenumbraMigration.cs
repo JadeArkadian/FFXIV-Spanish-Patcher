@@ -13,7 +13,7 @@ internal interface IPenumbraMigrationIpc
     /// <summary>Mod folder to mod name.</summary>
     IReadOnlyDictionary<string, string> Mods();
 
-    /// <summary>The old mod's category options and those on in Base; null when they cannot be read.</summary>
+    /// <summary>The old mod's options, categories and textures, and those on in Base; null when they cannot be read.</summary>
     CategoryOptions? Categories(string modDirectory);
 
     /// <summary>True when Penumbra deleted the mod.</summary>
@@ -23,7 +23,9 @@ internal interface IPenumbraMigrationIpc
 internal sealed record CategoryOptions(IReadOnlyList<string> Available, IReadOnlyList<string> Enabled);
 
 /// <param name="DisabledTextCategories">The new categories to turn off; null when none could be read.</param>
-internal sealed record PenumbraMigrationResult(IReadOnlySet<string>? DisabledTextCategories, int Deleted, int Failed);
+/// <param name="TexturesOff">The old mod carried textures and the user had turned them off.</param>
+internal sealed record PenumbraMigrationResult(
+    IReadOnlySet<string>? DisabledTextCategories, int Deleted, int Failed, bool TexturesOff = false);
 
 /// <summary>
 /// Moves a user off the Penumbra mod of earlier versions: keeps the categories they turned off and
@@ -54,9 +56,12 @@ internal sealed class PenumbraMigration(IPenumbraMigrationIpc ipc, Func<string, 
 
         // Read before deleting: afterwards the settings are gone.
         IReadOnlySet<string>? disabled = null;
+        var texturesOff = false;
         if (ipc.Categories(marked[0].Key) is { } options)
         {
-            disabled = LegacyCategories.DisabledFrom(options.Available.Except(options.Enabled, StringComparer.Ordinal));
+            var off = options.Available.Except(options.Enabled, StringComparer.Ordinal).ToList();
+            disabled = LegacyCategories.DisabledFrom(off);
+            texturesOff = off.Contains(LegacyCategories.Textures);
         }
 
         int deleted = 0, failed = 0;
@@ -66,6 +71,6 @@ internal sealed class PenumbraMigration(IPenumbraMigrationIpc ipc, Func<string, 
             _ = ipc.DeleteMod(directory, name) ? deleted++ : failed++;
         }
 
-        return new PenumbraMigrationResult(disabled, deleted, failed);
+        return new PenumbraMigrationResult(disabled, deleted, failed, texturesOff);
     }
 }

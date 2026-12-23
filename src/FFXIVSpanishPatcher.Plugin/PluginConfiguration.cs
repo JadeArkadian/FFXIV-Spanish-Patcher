@@ -71,7 +71,7 @@ public sealed class PluginConfiguration : IPluginConfiguration
         return saved;
     }
 
-    private static HashSet<string> AllTextureCategories() => [.. TextureCategoryCatalog.All.Select(category => category.Id)];
+    internal static HashSet<string> AllTextureCategories() => [.. TextureCategoryCatalog.All.Select(category => category.Id)];
 }
 
 internal sealed class DalamudPluginConfigurationStore(IDalamudPluginInterface pluginInterface)

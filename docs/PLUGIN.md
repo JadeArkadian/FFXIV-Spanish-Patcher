@@ -39,8 +39,9 @@ A mano, dentro del juego:
 
 No tienes que hacer nada. Al cargar, el plugin borra de Penumbra el mod **FFXIV en Español** que
 generaban las versiones anteriores (el plugin o el patcher) y conserva las categorías que tenías
-apagadas. Solo toca los mods que llevan su marca, así que tus otros mods no cambian. Si Penumbra arranca
-después que el plugin, lo hace en cuanto Penumbra esté listo.
+apagadas. Si usabas las texturas en el plugin, quedan activas sus cinco categorías, salvo que tuvieras
+apagada la casilla **Texturas**. Solo toca los mods que llevan su marca, así que tus otros mods no
+cambian. Si Penumbra arranca después que el plugin, lo hace en cuanto Penumbra esté listo.
 
 Después aparece **Reinicia el juego una vez**: el mod antiguo sigue en memoria hasta entonces, y la
 tecla no muestra el original en todo. Tras reiniciar ya no hace falta Penumbra para la traducción.

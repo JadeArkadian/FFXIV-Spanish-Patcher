@@ -89,6 +89,38 @@ public sealed class PenumbraMigrationTests
         Assert.Equal(["acciones"], result!.DisabledTextCategories!);
     }
 
+    [Theory]
+    [InlineData(true, false, true)]
+    [InlineData(true, true, false)]
+    [InlineData(false, false, false)] // a mod without textures says nothing about them
+    public void Textures_turned_off_in_the_old_mod_stay_off(bool carried, bool enabled, bool off)
+    {
+        const string categories = "Categorías de traducción", textures = "Texturas", texturesOption = "Texturas traducidas";
+        var available = new Dictionary<string, (string[] Options, int Type)> { [categories] = (["Misiones", "Logros"], 1) };
+        var current = new Dictionary<string, List<string>> { [categories] = ["Misiones"] };
+        if (carried)
+        {
+            available[textures] = ([texturesOption], 1);
+            current[textures] = enabled ? [texturesOption] : [];
+        }
+
+        var ipc = new FakeIpc
+        {
+            ModList = { ["FFXIVSpanish"] = "FFXIV en Español" },
+            Options = { ["FFXIVSpanish"] = DalamudPenumbraMigrationIpc.OptionsOf(available, current) },
+        };
+
+        var result = Migration(ipc, "FFXIVSpanish").Run()!;
+
+        Assert.Equal(off, result.TexturesOff);
+        Assert.Equal(["logros"], result.DisabledTextCategories!);
+    }
+
+    [Fact]
+    public void A_mod_without_categories_has_no_options()
+        => Assert.Null(DalamudPenumbraMigrationIpc.OptionsOf(
+            new Dictionary<string, (string[] Options, int Type)>(), new Dictionary<string, List<string>>()));
+
     [Fact]
     public void No_marked_mods_means_done_with_no_categories()
     {
