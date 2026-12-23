@@ -1,7 +1,6 @@
 using System.Reflection;
 using System.Runtime.ExceptionServices;
 using System.Text;
-using XivSpanish.Translation;
 using ZstdSharp;
 
 namespace FFXIVSpanishPatcher.Pipeline;

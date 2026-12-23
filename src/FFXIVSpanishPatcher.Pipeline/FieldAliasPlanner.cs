@@ -1,6 +1,6 @@
 using XivSpanish.GameData;
 
-namespace XivSpanish.Packager;
+namespace FFXIVSpanishPatcher.Pipeline;
 
 public sealed record FieldAliasDecision(uint RowId, ulong Fingerprint, string Target, string ReplacementField);
 

@@ -4,7 +4,6 @@ using Dalamud.Plugin.Services;
 using FFXIVSpanishPatcher.Pipeline;
 using Lumina;
 using XivSpanish.GameData;
-using XivSpanish.Packager;
 
 namespace FFXIVSpanishPatcher.Plugin.Engine;
 

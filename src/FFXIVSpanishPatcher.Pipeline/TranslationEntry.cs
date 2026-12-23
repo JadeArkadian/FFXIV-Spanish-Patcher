@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
+using XivSpanish.Translation;
 
-namespace XivSpanish.Translation;
+namespace FFXIVSpanishPatcher.Pipeline;
 
 /// <summary>
 /// A translation row as the patcher consumes it. Only the fields the pipeline reads are modelled —

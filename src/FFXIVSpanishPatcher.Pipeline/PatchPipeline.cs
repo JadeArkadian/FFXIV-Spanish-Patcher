@@ -2,8 +2,6 @@ using System.Collections.Concurrent;
 using System.Runtime.ExceptionServices;
 using System.Security.Cryptography;
 using XivSpanish.GameData;
-using XivSpanish.Packager;
-using XivSpanish.Translation;
 
 namespace FFXIVSpanishPatcher.Pipeline;
 
@@ -11,8 +9,7 @@ namespace FFXIVSpanishPatcher.Pipeline;
 /// Orchestrates a full run: load translations -> resolve/group pages -> patch each page (SeString
 /// gate, duplicate-row broadcast, safe field aliases and structural check) -> contamination guard
 /// -> atomic promotion of the written pages. Progress is reported as <see cref="PipelineEvent"/>s.
-/// This is the orchestration ported from the upstream Packager's Program.cs Main; the game-data and
-/// packaging primitives it calls stay vendored.
+/// The code that reads and writes game data is in XivSpanish.GameData.
 /// </summary>
 public sealed class PatchPipeline
 {

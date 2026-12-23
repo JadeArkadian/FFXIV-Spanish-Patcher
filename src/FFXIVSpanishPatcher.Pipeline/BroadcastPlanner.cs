@@ -1,7 +1,7 @@
 using XivSpanish.GameData;
 using XivSpanish.Translation;
 
-namespace XivSpanish.Packager;
+namespace FFXIVSpanishPatcher.Pipeline;
 
 public enum BroadcastKind
 {

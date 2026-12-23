@@ -4,7 +4,6 @@ using System.Text.Json;
 using FFXIVSpanishPatcher.Pipeline;
 using FFXIVSpanishPatcher.Plugin;
 using FFXIVSpanishPatcher.Plugin.Engine;
-using XivSpanish.Translation;
 using Xunit;
 
 namespace FFXIVSpanishPatcher.Plugin.Tests;

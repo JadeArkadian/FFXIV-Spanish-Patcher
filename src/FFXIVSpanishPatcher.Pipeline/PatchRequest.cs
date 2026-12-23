@@ -1,5 +1,3 @@
-using XivSpanish.Translation;
-
 namespace FFXIVSpanishPatcher.Pipeline;
 
 /// <summary>How strictly the pipeline treats drift between translation and game data.</summary>

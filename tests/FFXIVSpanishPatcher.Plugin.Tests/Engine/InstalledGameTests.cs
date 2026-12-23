@@ -1,6 +1,6 @@
+using FFXIVSpanishPatcher.Pipeline;
 using FFXIVSpanishPatcher.Plugin.Engine;
 using XivSpanish.GameData;
-using XivSpanish.Packager;
 using Xunit;
 
 namespace FFXIVSpanishPatcher.Plugin.Tests.Engine;

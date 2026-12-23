@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace XivSpanish.Translation;
+namespace FFXIVSpanishPatcher.Pipeline;
 
 public sealed class TranslationSourceKey
 {

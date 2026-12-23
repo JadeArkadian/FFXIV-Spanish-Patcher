@@ -1,8 +1,8 @@
 using System.Text;
+using FFXIVSpanishPatcher.Pipeline;
 using FFXIVSpanishPatcher.Plugin.Engine;
 using FFXIVSpanishPatcher.Tests;
 using XivSpanish.GameData;
-using XivSpanish.Packager;
 using Xunit;
 
 namespace FFXIVSpanishPatcher.Plugin.Tests.Engine;

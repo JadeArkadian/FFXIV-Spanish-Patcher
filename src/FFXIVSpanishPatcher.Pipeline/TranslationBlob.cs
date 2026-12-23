@@ -1,7 +1,8 @@
 using System.Buffers.Binary;
 using System.Text;
+using XivSpanish.Translation;
 
-namespace XivSpanish.Translation;
+namespace FFXIVSpanishPatcher.Pipeline;
 
 /// <summary>
 /// The layout of <c>translations.dat</c> before compression: a magic, the row count, one

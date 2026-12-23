@@ -1,4 +1,4 @@
-namespace XivSpanish.Packager;
+namespace FFXIVSpanishPatcher.Pipeline;
 
 /// <summary>Outcome of the contamination guard check.</summary>
 /// <param name="Contaminated">True if the base EXD looks contaminated/already translated.</param>

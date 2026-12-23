@@ -4,7 +4,6 @@ using System.Text;
 using System.Text.RegularExpressions;
 using FFXIVSpanishPatcher.Pipeline;
 using XivSpanish.GameData;
-using XivSpanish.Packager;
 
 namespace FFXIVSpanishPatcher.Plugin.Engine;
 

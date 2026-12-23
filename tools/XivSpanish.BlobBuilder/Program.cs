@@ -1,6 +1,6 @@
 using System.Text;
 using System.Text.Json;
-using XivSpanish.Translation;
+using FFXIVSpanishPatcher.Pipeline;
 using ZstdSharp;
 
 namespace XivSpanish.BlobBuilder;

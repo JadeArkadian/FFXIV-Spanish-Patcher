@@ -1,7 +1,5 @@
 using FFXIVSpanishPatcher.Pipeline;
 using XivSpanish.GameData;
-using XivSpanish.Packager;
-using XivSpanish.Translation;
 
 namespace FFXIVSpanishPatcher.Tests;
 

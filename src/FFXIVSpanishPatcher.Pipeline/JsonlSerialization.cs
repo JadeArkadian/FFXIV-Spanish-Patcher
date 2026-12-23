@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace XivSpanish.Translation;
+namespace FFXIVSpanishPatcher.Pipeline;
 
 /// <summary>
 /// Single serializer for the JSON lines of the translation blob (one

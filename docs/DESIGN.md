@@ -9,10 +9,10 @@ Plugin de Dalamud que lee las páginas EXD necesarias de la instalación local d
 aplica las traducciones al castellano y las muestra en memoria mientras se juega. No modifica la
 instalación ni distribuye datos del juego.
 
-El procesamiento vive en el pipeline y en las bibliotecas propias bajo `vendor/`. El pipeline nació
-para generar paquetes de Penumbra. Ahora solo escribe las páginas EXD parcheadas: el plugin guarda las
-celdas que cambian y descarta el resto. Hasta la v0.7.4 había también un programa de escritorio (el
-patcher) que publicaba el `.pmp`.
+El procesamiento vive en el pipeline y en `XivSpanish.GameData`. El pipeline nació para generar
+paquetes de Penumbra. Ahora solo escribe las páginas EXD parcheadas: el plugin guarda las celdas que
+cambian y descarta el resto. Hasta la v0.7.4 había también un programa de escritorio (el patcher)
+que publicaba el `.pmp`.
 
 ## Decisiones cerradas
 
@@ -38,10 +38,7 @@ patcher) que publicaba el `.pmp`.
 src/
   FFXIVSpanishPatcher.Pipeline/     load → resolve → patch → verify → write; caché y descarga de texturas
   FFXIVSpanishPatcher.Plugin/       plugin de Dalamud: motor, sesión, ventana ImGui y migración
-vendor/
-  XivSpanish.Core/                  modelos y manifest
-  XivSpanish.GameData/              Lumina, EXH/EXD, SeString y patcher binario
-  XivSpanish.Packaging/             broadcast, alias, guards y gates
+  XivSpanish.GameData/              Lumina, EXH/EXD, SeString y patcher binario (compartido)
 data/
   translations.dat                 corpus runtime versionado
   recommended-game-version.txt     referencia exacta de FFXIV
@@ -56,8 +53,8 @@ dalamud/
   pluginmaster.json                repositorio de Dalamud; lo escribe la release
 ```
 
-`vendor/` se sembró desde `FFXIV-Spanish`, pero ahora es código propio de este repositorio. No debe
-sobrescribirse mediante una resincronización masiva; las mejoras se portan manualmente y se prueban.
+`XivSpanish.GameData` se comparte con `FFXIV-Spanish`, que extrae el corpus con él: los dos deben leer
+los textos igual. Se sincroniza a mano, según `src/XivSpanish.GameData/SHARED.md`.
 
 ## Pipeline
 

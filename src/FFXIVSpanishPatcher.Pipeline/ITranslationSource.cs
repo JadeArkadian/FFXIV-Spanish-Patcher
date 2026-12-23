@@ -1,5 +1,3 @@
-using XivSpanish.Translation;
-
 namespace FFXIVSpanishPatcher.Pipeline;
 
 /// <summary>

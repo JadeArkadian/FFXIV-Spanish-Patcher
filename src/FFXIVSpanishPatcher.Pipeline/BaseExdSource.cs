@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
 using XivSpanish.GameData;
 
-namespace XivSpanish.Packager;
+namespace FFXIVSpanishPatcher.Pipeline;
 
 /// <summary>
 /// Source of the BASE (pre-patch) EXD bytes and the per-sheet string layout the packager

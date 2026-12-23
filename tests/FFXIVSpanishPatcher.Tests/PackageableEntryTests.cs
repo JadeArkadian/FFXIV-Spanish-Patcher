@@ -1,4 +1,4 @@
-using XivSpanish.Translation;
+using FFXIVSpanishPatcher.Pipeline;
 using Xunit;
 
 namespace FFXIVSpanishPatcher.Tests;

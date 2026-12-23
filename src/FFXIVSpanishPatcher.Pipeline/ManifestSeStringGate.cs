@@ -1,6 +1,6 @@
 using XivSpanish.GameData;
 
-namespace XivSpanish.Packager;
+namespace FFXIVSpanishPatcher.Pipeline;
 
 /// <summary>
 /// The SeString gate (T-19-03): a target is only written over a source whose payload machinery it

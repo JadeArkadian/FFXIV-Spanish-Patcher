@@ -14,6 +14,6 @@
 
   <ItemGroup>
     <PackageReference Include="ZstdSharp.Port" Version="0.9.1" />
-    <ProjectReference Include="..\..\vendor\XivSpanish.Core\XivSpanish.Core.csproj" />
+    <ProjectReference Include="..\..\src\FFXIVSpanishPatcher.Pipeline\FFXIVSpanishPatcher.Pipeline.csproj" />
   </ItemGroup>
 </Project>

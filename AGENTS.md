@@ -21,27 +21,26 @@ El plugin:
 No modifica DATs ni otros archivos originales del juego. No versionar ni redistribuir bytes de
 Square Enix (`.exd`, `.exh`, `.pmp`, dumps, snapshots reales).
 
-El plugin es un shell fino sobre `src/FFXIVSpanishPatcher.Pipeline`, donde viven la extracción, el
-parcheo binario EXD, SeString y el árbol de salida, junto al código propio de `vendor/`.
+El plugin es un shell fino sobre `src/FFXIVSpanishPatcher.Pipeline`, que orquesta la
+extracción, el parcheo y el árbol de salida, y sobre `src/XivSpanish.GameData`, que lee y escribe los
+EXD y las SeString.
 
 ## Estructura actual
 
 - `src/FFXIVSpanishPatcher.Pipeline` - orquestacion `load -> extract -> SeString gate -> patch ->
   verify -> write`, lector de la version del juego, categorias, integridad y eventos
   `IProgress<PipelineEvent>`. Tambien el manifiesto, la cache y la descarga de texturas
-  (`TextureManifest`, `TextureCache`, `TextureDownloader`).
+  (`TextureManifest`, `TextureCache`, `TextureDownloader`), el modelo de traduccion y el formato del
+  blob (`TranslationEntry`, `TranslationBlob`), y el broadcast, los alias de campos, el contamination
+  guard y el gate SeString.
 - `src/FFXIVSpanishPatcher.Plugin` - plugin Dalamud; desde v0.7.5 traduce en memoria, sin Penumbra
   (`Engine/`: enganches de filas, caché `texts-*.bin`, tecla del original y refresco de pantalla).
   `Migration/` quita una vez el mod antiguo de Penumbra por IPC v5 y conserva sus categorías.
   `Plugin.cs` es solo el punto de entrada: la orquestación vive en `TranslationManagerSession`, la
   ventana ImGui en `TranslationManagerWindow` (la bienvenida, en su `.Welcome.cs`) y las
   notificaciones en `TranslationManagerNotifications`.
-- `vendor/XivSpanish.Core` - modelos de traduccion, huella de la fuente (`SourceFingerprint`),
-  formato del blob (`TranslationBlob`), claves de origen.
-- `vendor/XivSpanish.GameData` - Lumina, EXH/EXD, `ExdPatcher`, lectura de filas, parser/tokenizer
-  SeString, `GameLocator`.
-- `vendor/XivSpanish.Packaging` - primitivas de empaquetado: broadcast, alias de campos,
-  contamination guard y gate SeString de manifest.
+- `src/XivSpanish.GameData` - Lumina, EXH/EXD, `ExdPatcher`, lectura de filas, tokenizer SeString,
+  huella de la fuente (`SourceFingerprint`), `GameLocator`. Compartido con `FFXIV-Spanish`.
 - `tools/XivSpanish.BlobBuilder` - tool C# `sync`/`build` para regenerar traducciones embebidas y
   `data/recommended-game-version.txt`.
 - `tools/XivSpanish.TextureBuilder` - tool C# `export` del mantenedor: convierte los `.psd` de
@@ -69,16 +68,15 @@ parcheo binario EXD, SeString y el árbol de salida, junto al código propio de 
   juego, desinstalar). El README solo lo enlaza.
 - `README.md`, `CONTRIBUTING.md`, `AI_USAGE.md`, `NOTICE.md` - docs publicas/legal/uso.
 
-## `vendor/`: codigo propio
+## `XivSpanish.GameData`: compartido con FFXIV-Spanish
 
-`vendor/` se sembro copiando partes de upstream **FFXIV-Spanish**, pero ahora es codigo mantenido en
-este repo. Se puede editar. No hay resync automatico seguro.
+`FFXIV-Spanish` extrae y valida el corpus con este mismo codigo. Si los dos repos leen un texto de
+forma distinta, la huella no coincide y la traduccion deja de aplicarse sin dar error. Todo cambio en
+estos archivos se copia a mano al otro repo en el mismo trabajo. Que archivos son y cuales difieren a
+proposito: `src/XivSpanish.GameData/SHARED.md`.
 
-No recrear `sync-vendor.ps1` ni sobrescribir `vendor/` desde upstream: destruiria divergencias ya
-intencionales (modelo recortado, `gold`, SeString gate, packaging, codigo muerto eliminado, etc.).
-Si hace falta una mejora upstream, portarla a mano y probarla aqui.
-
-La procedencia historica vive en `vendor/VENDORED.md`.
+El resto del codigo es solo de este repo. No sobrescribirlo desde `FFXIV-Spanish`: el modelo de
+traduccion y el empaquetado son distintos a proposito.
 
 ## Decisiones cerradas
 
@@ -131,8 +129,8 @@ versionan `packages.lock.json`; CI y releases usan restore normal.
 6 bytes por fila y despues una linea JSON por fila, en el mismo orden. El builder:
 
 - filtra a filas empaquetables (`approved` + `gold`, target con texto visible, sourceKey con sheet/row).
-  La regla vive una sola vez en `PackageableEntry` (`vendor/XivSpanish.Core`) y la usan el builder
-  y el pipeline;
+  La regla vive una sola vez en `PackageableEntry` (`src/FFXIVSpanishPatcher.Pipeline`) y la usan el
+  builder y el pipeline;
 - proyecta al modelo runtime (huella de `source`, `target`, `status`, `sourceKey`);
 - comprime con Zstandard mediante `ZstdSharp.Port`;
 - escribe `data/recommended-game-version.txt` cuando tiene fuente de version.
@@ -219,7 +217,7 @@ Los tags validos son `vX.Y.Z` con cada numero `0..999`. El workflow:
 - No modificar archivos originales de FFXIV ni reinyectar DATs.
 - No versionar `.exd`, `.exh`, `.pmp`, dumps ni snapshots reales del juego.
 - No anadir traduccion automatica sin decision humana explicita; el corpus debe estar curado/revisado.
-- No convertir `vendor/` en submodule ni resync masivo.
+- No convertir `src/XivSpanish.GameData` en submodule ni resincronizarlo en bloque.
 - No cambiar el modelo de distribucion del corpus: Zstandard embebido.
 - No embeber texturas en la DLL, ni versionar `.tex` o `.psd` en este repo.
 - No escribir castellano en código, comentarios, logs, excepciones, tests, scripts ni nombres de
