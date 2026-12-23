@@ -29,6 +29,12 @@ internal sealed unsafe partial class SpanishTextFile : IDisposable
     private readonly Dictionary<string, Sheet> _sheets = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<uint> _usuallyUnchanged = [];
 
+    // A read takes microseconds; this only bounds how long a stuck one can hold back the unload.
+    private const int ReadersWaitMs = 1000;
+
+    // One for the file itself, until it is disposed, and one for each read in progress.
+    private readonly CountdownEvent _readers = new(1);
+
     /// <summary>Rows are sorted by id and followed by a sentinel, so a row's cells end where the next one's start.</summary>
     internal sealed class Sheet(nint rows, int rowCount, nint cells, nint texts, string domain)
     {
@@ -152,6 +158,14 @@ internal sealed unsafe partial class SpanishTextFile : IDisposable
     /// already the original.
     /// </summary>
     public bool UsuallyUnchanged(ReadOnlySpan<byte> text) => _usuallyUnchanged.Contains(RowStore.Hash(text));
+
+    /// <summary>
+    /// Asked by the hooks before reading: the game may call them on any thread while the file is being
+    /// disposed. When true, the file stays mapped until <see cref="EndRead"/>.
+    /// </summary>
+    public bool TryRead() => _readers.TryAddCount();
+
+    public void EndRead() => _readers.Signal();
 
     public Sheet? Find(string sheet) => _sheets.GetValueOrDefault(sheet);
 
@@ -338,8 +352,16 @@ internal sealed unsafe partial class SpanishTextFile : IDisposable
     [GeneratedRegex(@"/(?<game>exd/(?<sheet>.+)_(?<start>\d+)(?:_en)?\.exd)$", RegexOptions.IgnoreCase)]
     private static partial Regex PagePattern();
 
+    /// <summary>Waits for the reads in progress: unmapping the file under one of them kills the game.</summary>
     public void Dispose()
     {
+        _readers.Signal();
+        if (!_readers.Wait(ReadersWaitMs))
+        {
+            // Left mapped, the file only takes up address space until the game closes.
+            return;
+        }
+
         if (_base != null)
         {
             _view.SafeMemoryMappedViewHandle.ReleasePointer();

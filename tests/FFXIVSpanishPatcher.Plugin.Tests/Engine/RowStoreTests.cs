@@ -40,6 +40,24 @@ public sealed class RowStoreTests : IDisposable
         => sheet.TryGet(id, out var cells) && rows.Adopt(row, Layout.FixedDataSize, [0, 4], sheet, cells, releaseOld: true, preferred);
 
 
+    /// <summary>The game may still be storing a row on another thread when the translation is turned off.</summary>
+    [Fact]
+    public async Task The_file_stays_mapped_until_a_read_in_progress_ends()
+    {
+        var texts = Build([(1, ["Sword", "Keep"])], [(1, ["Espada", "Keep"])], out _);
+        var sheet = texts.Find("hoja")!;
+        Assert.True(texts.TryRead());
+
+        var disposing = Task.Run(texts.Dispose, TestContext.Current.CancellationToken);
+        Assert.NotSame(disposing, await Task.WhenAny(disposing, Task.Delay(200, TestContext.Current.CancellationToken)));
+        Assert.True(sheet.TryGet(1, out var cells));
+        Assert.Equal("Espada"u8, sheet.Text(cells[0]));
+
+        texts.EndRead();
+        await disposing;
+        Assert.False(texts.TryRead());
+    }
+
     [Fact]
     public void Switching_changes_only_translated_cells_and_never_dangles()
     {

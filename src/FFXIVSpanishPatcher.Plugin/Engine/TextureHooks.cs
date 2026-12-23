@@ -225,7 +225,7 @@ internal sealed unsafe class TextureHooks : IDisposable
 
         try
         {
-            var result = _loadHook.Original(handle, contents, lastResult);
+            var result = _loadHook.OriginalDisposeSafe(handle, contents, lastResult);
             SettleLoaded(handle);
             return result;
         }
@@ -279,7 +279,7 @@ internal sealed unsafe class TextureHooks : IDisposable
 
         try
         {
-            return _readHook.Original(handle, file, failed);
+            return _readHook.OriginalDisposeSafe(handle, file, failed);
         }
         finally
         {
@@ -310,14 +310,14 @@ internal sealed unsafe class TextureHooks : IDisposable
             format = SpanishTextures.Format(spanish);
         }
 
-        return _createHook.Original(device, size, mips, format, flags, unknown);
+        return _createHook.OriginalDisposeSafe(device, size, mips, format, flags, unknown);
     }
 
     private byte Initialize(Texture* texture, byte* contents)
     {
         if (_pending is not { } spanish)
         {
-            return _initializeHook.Original(texture, contents);
+            return _initializeHook.OriginalDisposeSafe(texture, contents);
         }
 
         // The header the game read from its own file, and the texture it made from it: the Spanish
@@ -330,14 +330,14 @@ internal sealed unsafe class TextureHooks : IDisposable
             || texture->ActualHeight != BinaryPrimitives.ReadUInt16LittleEndian(spanish.AsSpan(10)))
         {
             Interlocked.Increment(ref _skipped);
-            return _initializeHook.Original(texture, contents);
+            return _initializeHook.OriginalDisposeSafe(texture, contents);
         }
 
         byte result;
         fixed (byte* pixels = spanish)
         {
             Interlocked.Increment(ref _replaced);
-            result = _initializeHook.Original(texture, pixels + SpanishTextures.DataOffset(spanish));
+            result = _initializeHook.OriginalDisposeSafe(texture, pixels + SpanishTextures.DataOffset(spanish));
         }
 
         try
@@ -363,13 +363,13 @@ internal sealed unsafe class TextureHooks : IDisposable
     private void MakeOriginal(TextureResourceHandle* handle, Texture* spanish, Made made, byte* contents)
     {
         var size = stackalloc int[] { (int)spanish->ActualWidth, (int)spanish->ActualHeight };
-        var original = _createHook.Original(Device.Instance(), size, spanish->MipLevel, made.Format, made.Flags, made.Unknown);
+        var original = _createHook.OriginalDisposeSafe(Device.Instance(), size, spanish->MipLevel, made.Format, made.Flags, made.Unknown);
         if (original == null)
         {
             return;
         }
 
-        if (_initializeHook.Original(original, contents) == 0)
+        if (_initializeHook.OriginalDisposeSafe(original, contents) == 0)
         {
             original->DecRef();
             return;
@@ -405,6 +405,6 @@ internal sealed unsafe class TextureHooks : IDisposable
             _log.Error(exception, "Letting go of an icon failed.");
         }
 
-        return _destroyHook.Original(handle, free);
+        return _destroyHook.OriginalDisposeSafe(handle, free);
     }
 }

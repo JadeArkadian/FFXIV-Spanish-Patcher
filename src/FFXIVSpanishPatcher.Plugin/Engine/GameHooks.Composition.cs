@@ -74,14 +74,19 @@ internal sealed unsafe partial class GameHooks
     {
         if (_composing > 0 || ComposeFailure is not null || template == null || output == 0)
         {
-            return _macroHook!.Original(decoder, template, parameters, output);
+            return _macroHook!.OriginalDisposeSafe(decoder, template, parameters, output);
         }
 
         // Nested calls are not composed: the decoder's scratch state still belongs to the outer call.
         _composing++;
         try
         {
-            var result = _macroHook!.Original(decoder, template, parameters, output);
+            var result = _macroHook!.OriginalDisposeSafe(decoder, template, parameters, output);
+            if (!_texts.TryRead())
+            {
+                return result;
+            }
+
             try
             {
                 ComposeOther(decoder, template, parameters, (Utf8String*)output);
@@ -91,6 +96,10 @@ internal sealed unsafe partial class GameHooks
                 // An exception must not cross into the game. Composition goes on in one language.
                 ComposeFailure = exception.Message;
                 _log.Error(exception, "No longer composing texts in the other language.");
+            }
+            finally
+            {
+                _texts.EndRead();
             }
 
             return result;
@@ -123,7 +132,7 @@ internal sealed unsafe partial class GameHooks
         {
             fixed (byte* otherTemplate = other)
             {
-                _macroHook!.Original(decoder, otherTemplate, parameters, (nint)composed);
+                _macroHook!.OriginalDisposeSafe(decoder, otherTemplate, parameters, (nint)composed);
             }
 
             var spanishOutput = MemoryMarshal.CreateReadOnlySpanFromNullTerminated(output->StringPtr);

@@ -217,6 +217,9 @@ puntero queda colgando. El bloque sale del asignador del juego, que es quien lo 
 cargadas antes que el plugin se adoptan recorriendo las hojas en memoria, repartido en varios
 fotogramas.
 
+El juego guarda filas desde cualquier hilo. Al apagar la traducción o descargar el plugin, puede quedar
+una llamada a medias: `texts.bin` sigue abierto hasta que acaba la última lectura en curso.
+
 ### Pantalla
 
 Cambiar las filas no cambia lo ya dibujado. Al pulsar y al soltar, `ScreenRefresher` recorre los

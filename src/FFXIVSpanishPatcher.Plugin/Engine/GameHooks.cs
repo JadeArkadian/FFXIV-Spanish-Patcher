@@ -173,21 +173,23 @@ internal sealed unsafe partial class GameHooks : IGameHeap, IDisposable
     private const int CheckedCalls = 256;
     private int _checkedCalls;
 
+    // The game stores and frees rows on any thread: a call may still be in here when Dispose removes the
+    // hooks. OriginalDisposeSafe still reaches the game's function then, where Original would throw into it.
     private byte StoreTable(nint resolver, uint* descriptor, nint row)
     {
         Prepare(descriptor, row);
-        return _storeTableHook.Original(resolver, descriptor, row);
+        return _storeTableHook.OriginalDisposeSafe(resolver, descriptor, row);
     }
 
     private byte StoreRing(nint resolver, uint* descriptor, nint row)
     {
         Prepare(descriptor, row);
-        return _storeRingHook.Original(resolver, descriptor, row);
+        return _storeRingHook.OriginalDisposeSafe(resolver, descriptor, row);
     }
 
     private void Prepare(uint* descriptor, nint row)
     {
-        if (Failure is not null || row == 0)
+        if (Failure is not null || row == 0 || !_texts.TryRead())
         {
             return;
         }
@@ -214,6 +216,10 @@ internal sealed unsafe partial class GameHooks : IGameHeap, IDisposable
             // An exception must not cross into the game. The row keeps the text it came with.
             Failure = exception.Message;
             _log.Error(exception, "No longer translating new rows.");
+        }
+        finally
+        {
+            _texts.EndRead();
         }
 
         Interlocked.Add(ref _storeTicks, Stopwatch.GetTimestamp() - started);
@@ -307,7 +313,7 @@ internal sealed unsafe partial class GameHooks : IGameHeap, IDisposable
             _log.Error(exception, "No longer translating rows.");
         }
 
-        _clearHook.Original(row);
+        _clearHook.OriginalDisposeSafe(row);
     }
 
     /// <summary>
