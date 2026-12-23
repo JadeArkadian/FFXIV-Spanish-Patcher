@@ -90,8 +90,8 @@ La procedencia historica vive en `vendor/VENDORED.md`.
 5. Corpus empaquetable = `status in {approved, gold}` + `target` no vacio + `sourceKey` util.
 6. SeString = validar compatibilidad. Las filas incompatibles se omiten con warning y el resto se
    empaqueta; no existe opcion para forzarlas.
-7. Categorias avanzadas = hibridas: catalogo/labels/tooltips curados, contadores y enablement
-   derivados del manifest embebido.
+7. Categorias avanzadas = catalogo/labels/tooltips curados y fijos. Los contadores salen de los textos
+   ya preparados (`texts-*.bin`), no del manifest embebido.
 8. Tests de integracion = EXD sintetico generado en codigo. Nunca depender del juego instalado en CI.
 9. Texturas = opcionales, apagadas por defecto y nunca embebidas. Se descargan por raw desde la
    rama `main` de `FFXIV-Spanish-Textures` a una cache local; solo lo que falta o ha cambiado.
@@ -138,18 +138,11 @@ versionan `packages.lock.json`; CI y releases usan restore normal.
 - escribe `data/recommended-game-version.txt` cuando tiene fuente de version.
 
 El blob **no lleva el texto ingles** (`source`): lleva su huella, `SourceFingerprint` (primeros 48
-bits del SHA-256 del texto tokenizado run-aware). El patcher saca el texto de la columna del juego
+bits del SHA-256 del texto tokenizado run-aware). El pipeline saca el texto de la columna del juego
 y solo escribe la traduccion si la huella de esa columna entera coincide. El corpus crudo de
 upstream sigue trayendo `source`; `TranslationEntry.Source` solo se puede asignar y se queda en
 huella. No acortar la huella: con 32 bits el broadcast daria una traduccion equivocada cada pocos
 builds. Cambiar el formato exige regenerar el blob: un blob de otro formato se rechaza al cargar.
-
-Estado observado el 2026-12-04:
-
-- `data/translations.dat`: ~19,5 MiB (`20418145` bytes); con `source` en texto eran ~29,9 MiB.
-- `data/recommended-game-version.txt`: `2026.11.25.0000.0000`.
-- remote GitHub configurado: `JadeArkadian/FFXIV-Spanish-Patcher`.
-- tags publicados/locales hasta `v0.5.2`.
 
 CI no reconstruye el corpus: usa el blob versionado.
 
@@ -239,7 +232,7 @@ Los tags validos son `vX.Y.Z` con cada numero `0..999`. El workflow:
 
 ## Estado actual
 
-El plan inicial F0-F7 esta completado y el proyecto ya esta en fase de mantenimiento/release.
+El proyecto esta en fase de mantenimiento/release.
 Pendiente normal de cada release: regenerar blob cuando cambie upstream, publicar tag y validar
 manualmente contra una instalacion real de FFXIV en Windows y Linux. Usar
 `docs/RELEASE_CHECKLIST.md`.
@@ -262,7 +255,8 @@ Reglas que no cambian:
   versiones despues: no ampliarla.
 - Las texturas se descargan en segundo plano y solo las de categorias activas. La carga del plugin
   nunca espera a la red.
-- Cada etapa requiere tests, smoke humano y nueva aprobacion antes de su commit.
+- Todo cambio del plugin que se note en el juego lo prueba el autor antes del commit, y el commit lo
+  pide el autor.
 - `docs/PLUGIN.md` describe el comportamiento visible: actualizarlo cuando cambie.
 - Código del plugin legible sin saber español: nombres, comentarios, logs, excepciones y diagnóstico
   en inglés. Todo texto que ve el usuario va en `Resources/Strings.resx` (castellano neutro, claves
