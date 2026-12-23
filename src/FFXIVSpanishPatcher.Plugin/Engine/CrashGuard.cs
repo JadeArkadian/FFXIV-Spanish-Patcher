@@ -24,15 +24,7 @@ internal sealed class CrashGuard(string directory, Func<long> nowMs)
         }
 
         File.Delete(_marker);
-        try
-        {
-            File.Delete(Path.Combine(directory, TextCache.FileName));
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            // Another game client has it open: it is not damaged.
-        }
-
+        TextCache.DeleteFiles(directory);
         return true;
     }
 

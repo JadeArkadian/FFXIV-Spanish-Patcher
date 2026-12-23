@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text;
 using Dalamud.Plugin.Services;
 using FFXIVSpanishPatcher.Pipeline;
 using Lumina;
@@ -8,13 +10,11 @@ using XivSpanish.Packager;
 namespace FFXIVSpanishPatcher.Plugin.Engine;
 
 /// <summary>
-/// The Spanish texts file (texts.bin): built once per plugin, game and corpus version by running the
-/// same pipeline as the mod and keeping only the cells it changed.
+/// The Spanish texts file: built once per plugin, game and corpus version by running the pipeline and
+/// keeping only the cells it changed.
 /// </summary>
 internal static class TextCache
 {
-    public const string FileName = "texts.bin";
-
     public const int FormatVersion = 2;
 
     /// <summary>Building usually takes less than a minute.</summary>
@@ -23,6 +23,29 @@ internal static class TextCache
     /// <summary>The plugin version is part of it: a Pipeline change with the same corpus changes the output.</summary>
     public static string Stamp(string pluginVersion, string? gameVersion, string corpusSha256)
         => $"{FormatVersion}|{pluginVersion}|{gameVersion}|{corpusSha256}";
+
+    /// <summary>
+    /// Named after the stamp: Windows does not replace a file that is in use, and another game client
+    /// may still have the texts of the previous plugin version open.
+    /// </summary>
+    public static string PathOf(string directory, string stamp)
+        => Path.Combine(directory, $"texts-{Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(stamp)))[..16]}.bin");
+
+    /// <summary>Deletes every texts file but <paramref name="keep"/>, half-written ones included.</summary>
+    public static void DeleteFiles(string directory, string? keep = null)
+    {
+        foreach (var path in Directory.EnumerateFiles(directory, "texts*.bin*").Where(path => path != keep))
+        {
+            try
+            {
+                File.Delete(path);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                // Another game client has it open: a later build deletes it.
+            }
+        }
+    }
 
     /// <summary>The file if it exists, is whole and carries this stamp; otherwise null. Never throws.</summary>
     public static SpanishTextFile? TryOpen(string path, string stamp)
@@ -56,20 +79,22 @@ internal static class TextCache
         }
     }
 
-    public static void Build(IDataManager data, string workDirectory, string stamp, string outputPath, CancellationToken cancellation,
+    public static void Build(IDataManager data, string workDirectory, string stamp, CancellationToken cancellation,
         IProgress<PipelineEvent>? progress = null)
-        => Build(data.GameData, workDirectory, stamp, outputPath, cancellation, progress);
+        => Build(data.GameData, workDirectory, stamp, cancellation, progress);
 
     /// <summary>
-    /// Writes <paramref name="outputPath"/> through a temporary file; the pipeline's work folders never stay.
+    /// Writes the texts through a temporary file; the pipeline's work folders never stay.
     /// Another game client may be building in the same folder: this one waits and uses its texts.
     /// </summary>
-    internal static void Build(GameData game, string workDirectory, string stamp, string outputPath, CancellationToken cancellation,
+    internal static void Build(GameData game, string workDirectory, string stamp, CancellationToken cancellation,
         IProgress<PipelineEvent>? progress = null)
     {
+        var outputPath = PathOf(workDirectory, stamp);
         var tree = Path.Combine(workDirectory, "tree");
         var staging = Path.Combine(workDirectory, "staging");
         using var building = Lock(workDirectory, cancellation);
+        DeleteFiles(workDirectory, keep: outputPath);
         using (var ready = TryOpen(outputPath, stamp))
         {
             if (ready is not null)

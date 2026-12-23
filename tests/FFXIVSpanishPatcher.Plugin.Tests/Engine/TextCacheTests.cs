@@ -13,7 +13,7 @@ public sealed class TextCacheTests : IDisposable
     private readonly string _dir = Directory.CreateTempSubdirectory("textcache-").FullName;
     private readonly string _path;
 
-    public TextCacheTests() => _path = Path.Combine(_dir, "texts.bin");
+    public TextCacheTests() => _path = TextCache.PathOf(_dir, "a");
 
     private sealed class OnePage(byte[] page, ExdLayout layout) : IBaseExdSource
     {
@@ -121,6 +121,26 @@ public sealed class TextCacheTests : IDisposable
     public void Stamp_carries_format_plugin_game_and_corpus()
         => Assert.Equal("2|0.7.5|2026.11.25.0000.0000|ABC", TextCache.Stamp("0.7.5", "2026.11.25.0000.0000", "ABC"));
 
+    /// <summary>
+    /// Windows does not let an updated client replace the texts another one has open, so each stamp has
+    /// its own file. What no client uses any more, half-written files included, goes with the next build.
+    /// </summary>
+    [Fact]
+    public void Each_stamp_has_its_own_file_and_a_build_clears_the_others()
+    {
+        BuildSynthetic(_path, "a");
+        string[] others = [TextCache.PathOf(_dir, "b"), TextCache.PathOf(_dir, "b") + ".tmp", Path.Combine(_dir, "texts.bin")];
+        foreach (var other in others)
+        {
+            File.WriteAllText(other, "old");
+        }
+
+        TextCache.Build((Lumina.GameData)null!, _dir, "a", CancellationToken.None);
+
+        Assert.All(others, other => Assert.False(File.Exists(other)));
+        Assert.True(File.Exists(_path));
+    }
+
     /// <summary>With no game to read, building again would throw: the texts of the other client have to be used.</summary>
     [Fact]
     public async Task A_second_client_waits_for_the_first_and_uses_its_texts()
@@ -128,7 +148,7 @@ public sealed class TextCacheTests : IDisposable
         Task second;
         using (new FileStream(Path.Combine(_dir, "texts.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
         {
-            second = Task.Run(() => TextCache.Build((Lumina.GameData)null!, _dir, "a", _path, CancellationToken.None), TestContext.Current.CancellationToken);
+            second = Task.Run(() => TextCache.Build((Lumina.GameData)null!, _dir, "a", CancellationToken.None), TestContext.Current.CancellationToken);
             await Task.Delay(500, TestContext.Current.CancellationToken);
             Assert.False(second.IsCompleted);
             BuildSynthetic(_path, "a");
@@ -144,7 +164,7 @@ public sealed class TextCacheTests : IDisposable
         using var other = new FileStream(Path.Combine(_dir, "texts.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
         using var unloading = new CancellationTokenSource(300);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Task.Run(
-            () => TextCache.Build((Lumina.GameData)null!, _dir, "a", _path, unloading.Token), TestContext.Current.CancellationToken)
+            () => TextCache.Build((Lumina.GameData)null!, _dir, "a", unloading.Token), TestContext.Current.CancellationToken)
             .WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
     }
 
@@ -157,10 +177,11 @@ public sealed class TextCacheTests : IDisposable
 
         // Two clients of the game that start together share the folder.
         await Task.WhenAll(Enumerable.Range(0, 2).Select(_ => Task.Run(
-            () => TextCache.Build(GameLocator.Open(gamePath), _dir, "real", _path, CancellationToken.None))));
+            () => TextCache.Build(GameLocator.Open(gamePath), _dir, "real", CancellationToken.None))));
 
-        Assert.Equal([_path, Path.Combine(_dir, "texts.lock")], Directory.EnumerateFileSystemEntries(_dir).Order());
-        using var texts = TextCache.TryOpen(_path, "real")!;
+        var path = TextCache.PathOf(_dir, "real");
+        Assert.Equal(new[] { path, Path.Combine(_dir, "texts.lock") }.Order(), Directory.EnumerateFileSystemEntries(_dir).Order());
+        using var texts = TextCache.TryOpen(path, "real")!;
         Assert.True(texts.CellCount > 500_000);
         Assert.Equal(texts.CellCount, texts.CountByDomain().Values.Sum());
         Assert.Subset(TranslationCategoryCatalog.All.Select(category => category.Domain).ToHashSet(), texts.CountByDomain().Keys.ToHashSet());

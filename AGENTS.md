@@ -16,7 +16,7 @@ El plugin:
 1. Lee la versión instalada del juego.
 2. Extrae solo las páginas `.exd` necesarias vía Lumina; no dumpea el juego entero.
 3. Aplica las traducciones embebidas en su DLL y omite las filas SeString inseguras.
-4. Guarda los textos en `texts.bin` y los cambia en memoria mientras se juega.
+4. Guarda los textos en `texts-*.bin` y los cambia en memoria mientras se juega.
 
 No modifica DATs ni otros archivos originales del juego. No versionar ni redistribuir bytes de
 Square Enix (`.exd`, `.exh`, `.pmp`, dumps, snapshots reales).
@@ -31,7 +31,7 @@ parcheo binario EXD, SeString y el árbol de salida, junto al código propio de 
   `IProgress<PipelineEvent>`. Tambien el manifiesto, la cache y la descarga de texturas
   (`TextureManifest`, `TextureCache`, `TextureDownloader`).
 - `src/FFXIVSpanishPatcher.Plugin` - plugin Dalamud; desde v0.7.5 traduce en memoria, sin Penumbra
-  (`Engine/`: enganches de filas, caché `texts.bin`, tecla del original y refresco de pantalla).
+  (`Engine/`: enganches de filas, caché `texts-*.bin`, tecla del original y refresco de pantalla).
   `Migration/` quita una vez el mod antiguo de Penumbra por IPC v5 y conserva sus categorías.
   `Plugin.cs` es solo el punto de entrada: la orquestación vive en `TranslationManagerSession`, la
   ventana ImGui en `TranslationManagerWindow` (la bienvenida, en su `.Welcome.cs`) y las

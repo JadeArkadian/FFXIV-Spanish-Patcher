@@ -79,7 +79,7 @@ internal sealed class TranslationEngine : IAsyncDisposable
         _dalamud.PluginInterface.UiBuilder.Draw += ReadKeyboardOwner;
     }
 
-    private string CachePath => Path.Combine(_directory, TextCache.FileName);
+    private string CachePath => TextCache.PathOf(_directory, _stamp!);
 
     public OriginalSwitch Switch { get; } = new();
 
@@ -436,7 +436,7 @@ internal sealed class TranslationEngine : IAsyncDisposable
         {
             try
             {
-                TextCache.Build(_dalamud.DataManager, _directory, stamp, CachePath, _stopping.Token, new Phases(this));
+                TextCache.Build(_dalamud.DataManager, _directory, stamp, _stopping.Token, new Phases(this));
                 if (_stopping.IsCancellationRequested)
                 {
                     return;

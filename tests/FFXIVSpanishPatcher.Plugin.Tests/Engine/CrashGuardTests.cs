@@ -74,7 +74,7 @@ public sealed class CrashGuardTests : IDisposable
     [Fact]
     public void Two_crashes_discard_the_texts_and_one_keeps_them()
     {
-        var texts = Path.Combine(_dir, TextCache.FileName);
+        var texts = TextCache.PathOf(_dir, "any stamp");
         File.WriteAllText(texts, "possibly damaged");
         Crash();
         Assert.False(Guard().PreviousStartsCrashed());

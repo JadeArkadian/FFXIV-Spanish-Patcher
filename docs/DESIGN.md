@@ -189,7 +189,7 @@ PluginTextureService            manifiesto, caché y descarga de texturas
 PluginUpdateCheck               compara la versión instalada con la publicada
 Migration/                      retira una vez el mod antiguo de Penumbra
 Engine/TranslationEngine        ciclo de vida del motor y estado que muestra la ventana
-Engine/TextCache                ejecuta el pipeline y escribe `texts.bin`
+Engine/TextCache                ejecuta el pipeline y escribe `texts-*.bin`
 Engine/GameCode                 firmas, desplazamientos y comprobaciones de forma
 Engine/GameHooks                enganches: filas, textos compuestos y escritura en pantalla
 Engine/RowStore                 filas cargadas con sus dos textos
@@ -200,9 +200,15 @@ Engine/CrashGuard               no traduce tras dos cierres seguidos al arrancar
 
 ### Textos
 
-`texts.bin` se prepara fuera del hilo del juego y lleva una marca con la versión del plugin, la del
-juego y el SHA-256 del corpus. Mientras coincida, se abre sin rehacer nada. Con dos clientes del juego
-abiertos, solo uno prepara los textos: `texts.lock` hace esperar al otro, que después usa los mismos.
+Los textos se preparan fuera del hilo del juego y llevan una marca con la versión del plugin, la del
+juego y el SHA-256 del corpus. Mientras coincida, se abren sin rehacer nada.
+
+Dos clientes del juego abiertos comparten carpeta:
+
+- Solo uno prepara los textos: `texts.lock` hace esperar al otro, que después usa los mismos.
+- El nombre del archivo, `texts-<hash de la marca>.bin`, cambia con cada versión. Windows no deja
+  reemplazar un archivo abierto, y un cliente puede actualizar el plugin mientras el otro sigue con la
+  versión anterior. La siguiente preparación borra los que ya nadie usa.
 
 Cuando el juego guarda una fila, el plugin cambia su bloque por otro más grande con los dos textos.
 Cada celda apunta a uno u otro, así que cambiar de idioma es reescribir un número por celda y ningún
@@ -211,7 +217,7 @@ cargadas antes que el plugin se adoptan recorriendo las hojas en memoria, repart
 fotogramas.
 
 El juego guarda filas desde cualquier hilo. Al apagar la traducción o descargar el plugin, puede quedar
-una llamada a medias: `texts.bin` sigue abierto hasta que acaba la última lectura en curso.
+una llamada a medias: el archivo de textos sigue abierto hasta que acaba la última lectura en curso.
 
 ### Pantalla
 
@@ -220,7 +226,7 @@ textos visibles y busca la pareja de cada uno: su celda, el mismo texto compuest
 o la celda de la que salió un texto partido, recortado o con otras mayúsculas.
 
 Un texto como «No» es igual en los dos idiomas en cientos de celdas y traduce «Cancel» en unas pocas.
-Al generar `texts.bin` se anotan los que coinciden más veces de las que traducen, y en pantalla se
+Al preparar los textos se anotan los que coinciden más veces de las que traducen, y en pantalla se
 dejan como están salvo que se sepa de qué celda salen. Con la tecla mantenida, un texto que ya enseña
 su original no se vuelve a buscar.
 

@@ -33,7 +33,7 @@ del texto original, y solo se traduce si coincide con la del juego.
 Un resultado parcial traduce menos, pero es válido. Uno fatal muestra **No se pudieron preparar los
 textos** con el motivo, y el juego sigue en su idioma.
 
-Los textos preparados se guardan en `texts.bin`, con una marca que une la versión del plugin, la del
+Los textos preparados se guardan en `texts-*.bin`, con una marca que une la versión del plugin, la del
 juego y el corpus. Si cambia cualquiera de las tres, se preparan de nuevo.
 
 ## Código del juego: qué se comprueba
