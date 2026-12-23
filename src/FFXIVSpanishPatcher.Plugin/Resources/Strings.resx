@@ -36,9 +36,19 @@
   <data name="LanguageIndicatorCheckbox" xml:space="preserve"><value>Indicador ES/EN en la barra del juego</value></data>
   <data name="FutureConfiguration" xml:space="preserve"><value>Configuración v{0}: se usarán los ajustes conocidos, pero los ajustes del plugin no se guardarán. Actualízalo para volver a editarlos.</value></data>
   <data name="KeyRightCtrl" xml:space="preserve"><value>Ctrl derecho</value></data>
+  <data name="KeyLeftCtrl" xml:space="preserve"><value>Ctrl izquierdo</value></data>
+  <data name="KeyRightShift" xml:space="preserve"><value>Mayús derecha</value></data>
+  <data name="KeyLeftShift" xml:space="preserve"><value>Mayús izquierda</value></data>
+  <data name="KeyRightAlt" xml:space="preserve"><value>Alt derecho</value></data>
+  <data name="KeyLeftAlt" xml:space="preserve"><value>Alt izquierdo</value></data>
+  <data name="KeyInsert" xml:space="preserve"><value>Insert</value></data>
+  <data name="KeyDelete" xml:space="preserve"><value>Supr</value></data>
+  <data name="KeyHome" xml:space="preserve"><value>Inicio</value></data>
+  <data name="KeyEnd" xml:space="preserve"><value>Fin</value></data>
+  <data name="KeyPageUp" xml:space="preserve"><value>Re Pág</value></data>
+  <data name="KeyPageDown" xml:space="preserve"><value>Av Pág</value></data>
   <data name="KeyScrollLock" xml:space="preserve"><value>Bloq Despl</value></data>
   <data name="KeyPause" xml:space="preserve"><value>Pausa</value></data>
-  <data name="KeyF12" xml:space="preserve"><value>F12</value></data>
   <data name="ProductName" xml:space="preserve"><value>FFXIV en Español</value></data>
   <data name="IndicatorSpanish" xml:space="preserve"><value>ES</value></data>
   <data name="IndicatorShowOriginalTooltip" xml:space="preserve"><value>Clic para ver el original</value></data>

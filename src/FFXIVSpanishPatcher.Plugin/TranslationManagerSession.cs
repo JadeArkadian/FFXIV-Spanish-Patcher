@@ -15,7 +15,15 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
 {
     /// <summary>Keys offered to show the original, with their virtual key codes.</summary>
     public static readonly (string Name, int Key)[] Keys =
-        [(Strings.KeyRightCtrl, 0xA3), (Strings.KeyScrollLock, 0x91), (Strings.KeyPause, 0x13), (Strings.KeyF12, 0x7B)];
+    [
+        (Strings.KeyRightCtrl, 0xA3), (Strings.KeyLeftCtrl, 0xA2),
+        (Strings.KeyRightShift, 0xA1), (Strings.KeyLeftShift, 0xA0),
+        (Strings.KeyRightAlt, 0xA5), (Strings.KeyLeftAlt, 0xA4),
+        (Strings.KeyInsert, 0x2D), (Strings.KeyDelete, 0x2E), (Strings.KeyHome, 0x24), (Strings.KeyEnd, 0x23),
+        (Strings.KeyPageUp, 0x21), (Strings.KeyPageDown, 0x22),
+        (Strings.KeyScrollLock, 0x91), (Strings.KeyPause, 0x13),
+        .. Enumerable.Range(1, 12).Select(number => ($"F{number}", 0x6F + number)),
+    ];
 
     private readonly DalamudServices _dalamud;
     private readonly TranslationManagerNotifications _notifications;

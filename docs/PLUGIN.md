@@ -75,7 +75,9 @@ La casilla **Traducir el juego** enciende o apaga la traducción al instante, si
 
 ### Ver el original
 
-- La tecla: **Ctrl derecho**, **Bloq Despl**, **Pausa** o **F12**.
+- La tecla: **Ctrl derecho** por defecto. También **Ctrl**, **Mayús** y **Alt** de los dos lados,
+  **Insert**, **Supr**, **Inicio**, **Fin**, **Re Pág**, **Av Pág**, **Bloq Despl**, **Pausa** y de
+  **F1** a **F12**. El juego también recibe la pulsación: elige una que no uses para otra cosa.
 - **Mantener pulsada**: el original se ve mientras la mantienes.
 - **Pulsar para alternar**: cada pulsación cambia de idioma.
 - **Indicador ES/EN en la barra del juego**: muestra el idioma (EN, FR, DE o JA según el juego) en la barra de información del
