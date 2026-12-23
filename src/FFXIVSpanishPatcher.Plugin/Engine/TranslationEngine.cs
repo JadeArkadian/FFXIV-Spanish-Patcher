@@ -16,7 +16,6 @@ public enum EngineState
     RestartAfterMigration,
     OtherTranslationLoaded,
     WaitingForUpdate,
-    DisabledByGuard,
     BuildFailed,
 }
 
@@ -35,7 +34,6 @@ internal sealed class TranslationEngine : IAsyncDisposable
     private readonly DalamudServices _dalamud;
     private readonly string _directory;
     private readonly string _pluginVersion;
-    private readonly CrashGuard _guard;
     private readonly TextureTranslation _textures;
     private readonly CancellationTokenSource _stopping = new();
     private readonly Lock _gate = new();
@@ -73,7 +71,6 @@ internal sealed class TranslationEngine : IAsyncDisposable
         _dalamud = dalamud;
         _directory = directory;
         _pluginVersion = pluginVersion;
-        _guard = new CrashGuard(directory, () => Environment.TickCount64);
         _textures = new TextureTranslation(dalamud, directory);
         _dalamud.PluginInterface.UiBuilder.Draw += ReadKeyboardOwner;
     }
@@ -106,7 +103,7 @@ internal sealed class TranslationEngine : IAsyncDisposable
         }
     }
 
-    /// <summary>Checks the guard, then opens or builds the texts and starts translating.</summary>
+    /// <summary>Opens or builds the texts and starts translating.</summary>
     public async Task LoadAsync(CancellationToken cancellation)
     {
 #if DEBUG
@@ -121,13 +118,6 @@ internal sealed class TranslationEngine : IAsyncDisposable
             .GetBuildInputAsync(cancellation).ConfigureAwait(false);
         _stamp = TextCache.Stamp(_pluginVersion, input.InstalledGameVersion, input.CorpusSha256);
         _loaded = true;
-        if (_guard.PreviousStartsCrashed())
-        {
-            // The session continues without translating; the configuration is not touched.
-            SetState(EngineState.DisabledByGuard);
-            _dalamud.Log.Warning("The last two sessions closed shortly after starting: not translating in this one.");
-            return;
-        }
 
         // Never queued on the framework thread: a load before the game starts holds that thread
         // until this returns. Start leaves _screen for last, so Update ignores it until it is whole.
@@ -139,7 +129,6 @@ internal sealed class TranslationEngine : IAsyncDisposable
     {
         // Memory known readable last frame may be freed by now.
         SafeMemory.Forget();
-        _guard.Tick();
         if (_hooks is null || _screen is null)
         {
             return;
@@ -225,7 +214,7 @@ internal sealed class TranslationEngine : IAsyncDisposable
         }
 
         _enabled = enabled;
-        if (!_loaded || State is EngineState.DisabledByGuard)
+        if (!_loaded)
         {
             return;
         }
@@ -279,24 +268,6 @@ internal sealed class TranslationEngine : IAsyncDisposable
         if (State == EngineState.BuildFailed && _enabled)
         {
             Build();
-        }
-    }
-
-    /// <summary>Framework thread: «Activar de nuevo» after the guard stopped this session.</summary>
-    public void EnableAfterGuard()
-    {
-        if (State != EngineState.DisabledByGuard)
-        {
-            return;
-        }
-
-        if (_enabled)
-        {
-            OpenOrBuild();
-        }
-        else
-        {
-            SetState(EngineState.DisabledByUser);
         }
     }
 
@@ -486,7 +457,6 @@ internal sealed class TranslationEngine : IAsyncDisposable
             _texts = texts;
             _hooks = new GameHooks(_dalamud.SigScanner, _dalamud.Interop, _dalamud.Log, texts, new GameTexts(texts, _dalamud.DataManager.GameData, GameLanguage.Of(_dalamud.DataManager.Language)));
             _hooks.Rows.SetInactiveSheets(InactiveSheets(texts));
-            _guard.Arm();
             _hooks.Enable();
             _screen = new ScreenRefresher(_hooks, _dalamud.NamePlates, _dalamud.Objects);
             _textures.Start();
@@ -502,7 +472,6 @@ internal sealed class TranslationEngine : IAsyncDisposable
             _hooks?.Dispose();
             texts.Dispose();
             (_hooks, _texts, _screen) = (null, null, null);
-            _guard.Disarm();
             SetState(EngineState.WaitingForUpdate, exception.Message);
             _dalamud.Log.Error(exception, "The plugin left the game untouched.");
         }
@@ -533,7 +502,6 @@ internal sealed class TranslationEngine : IAsyncDisposable
 
         _textures.Stop();
         _hooks.Dispose();
-        _guard.Disarm();
         var (texts, warming) = (_texts, _warming);
         (_hooks, _texts, _screen, _warming) = (null, null, null, null);
         _showing = false;
@@ -635,7 +603,6 @@ internal sealed class TranslationEngine : IAsyncDisposable
         }).ConfigureAwait(false);
         await _textures.DisposeAsync().ConfigureAwait(false);
         _texts?.Dispose();
-        _guard.Disarm();
         _stopping.Dispose();
     }
 

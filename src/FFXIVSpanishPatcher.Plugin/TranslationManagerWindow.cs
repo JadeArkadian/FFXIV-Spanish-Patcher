@@ -531,7 +531,7 @@ internal sealed partial class TranslationManagerWindow : IDisposable
         var (icon, color) = StatusVisual(ui.State);
         BeginCard(accent: color);
 
-        var hasActions = ui.State is EngineState.DisabledByGuard or EngineState.BuildFailed;
+        var hasActions = ui.State == EngineState.BuildFailed;
         var actionWidth = 210f * Scale;
         var columnGap = 18f * Scale;
         var switchWidth = ImGui.GetFrameHeight() + ImGui.GetStyle().ItemInnerSpacing.X + ImGui.CalcTextSize(Strings.TranslationEnabledCheckbox).X;
@@ -572,24 +572,9 @@ internal sealed partial class TranslationManagerWindow : IDisposable
         }
 
         ImGui.BeginGroup();
-        if (ui.State == EngineState.BuildFailed)
+        if (hasActions && IconTextButton(FontAwesomeIcon.Redo, Strings.RetryButton, actionWidth, primary: true))
         {
-            if (IconTextButton(FontAwesomeIcon.Redo, Strings.RetryButton, actionWidth, primary: true))
-            {
-                _session.RetryBuild();
-            }
-        }
-        else if (ui.State == EngineState.DisabledByGuard)
-        {
-            if (IconTextButton(FontAwesomeIcon.Play, Strings.EnableAgainButton, actionWidth, primary: true))
-            {
-                _session.EnableAfterGuard();
-            }
-
-            if (IconTextButton(FontAwesomeIcon.Bug, Strings.ReportButton, actionWidth))
-            {
-                _openReport();
-            }
+            _session.RetryBuild();
         }
 
         var enabled = ui.TranslationEnabled;

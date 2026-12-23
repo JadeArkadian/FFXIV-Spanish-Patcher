@@ -149,8 +149,6 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
 
     public void RetryBuild() => _dalamud.Framework.RunOnFrameworkThread(_engine.RetryBuild);
 
-    public void EnableAfterGuard() => _dalamud.Framework.RunOnFrameworkThread(_engine.EnableAfterGuard);
-
     public async ValueTask DisposeAsync()
     {
         _dalamud.Framework.Update -= OnFrameworkUpdate;

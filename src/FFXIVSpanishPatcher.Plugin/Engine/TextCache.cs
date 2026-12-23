@@ -30,7 +30,7 @@ internal static class TextCache
         => Path.Combine(directory, $"texts-{Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(stamp)))[..16]}.bin");
 
     /// <summary>Deletes every texts file but <paramref name="keep"/>, half-written ones included.</summary>
-    public static void DeleteFiles(string directory, string? keep = null)
+    private static void DeleteFiles(string directory, string keep)
     {
         foreach (var path in Directory.EnumerateFiles(directory, "texts*.bin*").Where(path => path != keep))
         {

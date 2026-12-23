@@ -46,8 +46,6 @@ Antes del tag, con el ZIP de Release:
     nada (**Esperando actualización**).
   - `TableLayout`, `SheetListLayout`: se traduce lo que se carga después.
   - `macro formatting`, `object name`, `titles`, `tooltips`: solo falla la tecla en esa parte.
-- [ ] Guardián: cerrar el juego a la fuerza dos veces seguidas en los primeros 15 segundos. La
-  siguiente sesión arranca con **Desactivada por precaución**, y **Activar de nuevo** funciona.
 - [ ] Primera instalación: bienvenida, **Preparando textos** y castellano sin reiniciar.
 - [ ] Tecla: diálogos con nombres insertados, placas, títulos de jugador, tooltips de objetos y de
   acciones, texturas. Mantener y alternar.

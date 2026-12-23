@@ -148,8 +148,9 @@ mucho.
 3. Avísanos desde el [formulario](https://tally.so/r/1ARKzp) con el texto de **Copiar diagnóstico**,
    cuándo ocurre y qué estabas haciendo.
 
-Si el juego se cierra dos veces seguidas nada más arrancar, el plugin no traduce la siguiente vez y
-muestra **Desactivada por precaución**. Puedes volver a activarlo desde su ventana.
+Si se cierra nada más arrancar y no llegas a abrir la ventana del plugin, elige **Restart without custom
+repository plugins** en la ventana de error de Dalamud. El juego arranca sin los plugins de repositorios
+externos, y puedes desactivar este en `/xlplugins`.
 
 ### ¿Por qué mis macros han dejado de funcionar?
 

@@ -35,7 +35,6 @@ public static class TranslationManagerUiModel
             EngineState.RestartAfterMigration => (Strings.StatusRestartAfterMigrationTitle, Strings.StatusRestartAfterMigrationMessage, StatusTone.Warning),
             EngineState.OtherTranslationLoaded => (Strings.StatusOtherTranslationTitle, Strings.StatusOtherTranslationMessage, StatusTone.Warning),
             EngineState.WaitingForUpdate => (Strings.StatusWaitingForUpdateTitle, Strings.StatusWaitingForUpdateMessage, StatusTone.Warning),
-            EngineState.DisabledByGuard => (Strings.StatusGuardTitle, Strings.StatusGuardMessage, StatusTone.Error),
             EngineState.BuildFailed => (Strings.StatusBuildFailedTitle, Strings.StatusBuildFailedMessage, StatusTone.Error),
             _ => (engine.State.ToString(), string.Empty, StatusTone.Neutral),
         };

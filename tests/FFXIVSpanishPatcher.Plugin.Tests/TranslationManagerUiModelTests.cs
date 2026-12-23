@@ -82,16 +82,6 @@ public sealed class TranslationManagerUiModelTests
     }
 
     [Fact]
-    public void Disabled_by_guard_is_an_error()
-    {
-        var ui = Ui(EngineState.DisabledByGuard);
-
-        Assert.Equal("Desactivada por precaución", ui.Title);
-        Assert.Equal("El juego se ha cerrado dos veces seguidas al poco de arrancar. No sabemos la causa, así que esta vez no traduce para descartar que sea el plugin.", ui.Message);
-        Assert.Equal(StatusTone.Error, ui.Tone);
-    }
-
-    [Fact]
     public void Build_failed_says_what_to_do_and_leaves_the_detail_to_the_diagnostic()
     {
         var ui = Ui(EngineState.BuildFailed, detail: "The disk is full");

@@ -53,9 +53,6 @@ esperada.
 
 El diagnóstico (**Copiar diagnóstico**) dice qué parte ha fallado.
 
-Además, si el juego se cierra dos veces seguidas en los primeros 15 segundos, la siguiente sesión
-arranca sin traducir (**Desactivada por precaución**).
-
 ## Texturas
 
 Cada textura publicada lleva la huella de la imagen original. Si un parche cambia la original, esa

@@ -186,7 +186,6 @@ Engine/GameHooks                enganches: filas, textos compuestos y escritura 
 Engine/RowStore                 filas cargadas con sus dos textos
 Engine/ScreenRefresher          cambia lo que ya está dibujado
 Engine/TextureTranslation       texturas dobles, traducida y original
-Engine/CrashGuard               no traduce tras dos cierres seguidos al arrancar
 ```
 
 ### Textos
@@ -330,7 +329,7 @@ descarga de la distribución oficial y nunca se redistribuyen.
 - lector de la versión del juego;
 - Markdown válido e inseguro;
 - plugin: filas y texturas sobre memoria falsa que detecta liberaciones erróneas, búsqueda de textos
-  de pantalla, guardián, migración con fakes, modelo de la ventana y contenido del ZIP;
+  de pantalla, migración con fakes, modelo de la ventana y contenido del ZIP;
 - plugin, con `FFXIV_GAME_DIR`: firmas en el ejecutable instalado y todas las páginas del corpus
   cargadas, alternadas y liberadas;
 - texturas: `.psd` y `.tex` sintéticos generados en código, manifiesto, caché y descarga contra un

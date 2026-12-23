@@ -17,14 +17,10 @@
   <data name="StatusOtherTranslationMessage" xml:space="preserve"><value>Hay un mod de traducción en Penumbra que no es de este plugin. La traducción funciona, pero la tecla no mostrará el original hasta que lo quites.</value></data>
   <data name="StatusWaitingForUpdateTitle" xml:space="preserve"><value>Esperando actualización</value></data>
   <data name="StatusWaitingForUpdateMessage" xml:space="preserve"><value>El juego se ha actualizado. Sigue sin traducir, sin riesgo. Actualiza el plugin desde /xlplugins cuando haya versión nueva.</value></data>
-  <data name="StatusGuardTitle" xml:space="preserve"><value>Desactivada por precaución</value></data>
-  <data name="StatusGuardMessage" xml:space="preserve"><value>El juego se ha cerrado dos veces seguidas al poco de arrancar. No sabemos la causa, así que esta vez no traduce para descartar que sea el plugin.</value></data>
   <data name="StatusBuildFailedTitle" xml:space="preserve"><value>No se pudieron preparar los textos</value></data>
   <data name="StatusBuildFailedMessage" xml:space="preserve"><value>El juego sigue sin traducir. Comprueba que queda espacio en el disco y pulsa «Reintentar». Si vuelve a fallar, envíanos el diagnóstico.</value></data>
   <data name="TranslationEnabledCheckbox" xml:space="preserve"><value>Traducir el juego</value></data>
   <data name="RetryButton" xml:space="preserve"><value>Reintentar</value></data>
-  <data name="EnableAgainButton" xml:space="preserve"><value>Activar de nuevo</value></data>
-  <data name="ReportButton" xml:space="preserve"><value>Reportar</value></data>
   <data name="UpdateAvailableTitle" xml:space="preserve"><value>Nueva versión disponible: {0}</value></data>
   <data name="UpdateAvailableBody" xml:space="preserve"><value>Tienes instalada la {0}. Las traducciones y correcciones nuevas llegan con la actualización del plugin.</value></data>
   <data name="UpdatePluginButton" xml:space="preserve"><value>Actualizar plugin</value></data>
