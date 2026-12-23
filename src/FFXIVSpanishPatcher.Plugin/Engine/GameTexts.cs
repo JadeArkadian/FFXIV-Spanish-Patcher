@@ -125,12 +125,13 @@ internal sealed class GameTexts(SpanishTextFile texts, Lumina.GameData game, Lan
 
     /// <summary>
     /// The original of the cells with this Spanish text, NUL-terminated, or null when there is none or
-    /// they disagree (unless only one is a window text). Unless <paramref name="withMacros"/>, also
+    /// they disagree (unless only one is a window text), or when the text is more often its own original
+    /// (<see cref="SpanishTextFile.UsuallyUnchanged"/>). Unless <paramref name="withMacros"/>, also
     /// null when it holds macros only the game can evaluate.
     /// </summary>
     public byte[]? Original(ReadOnlySpan<byte> spanish, bool withMacros = false)
     {
-        var found = Find(spanish);
+        var found = texts.UsuallyUnchanged(spanish) ? [] : Find(spanish);
         if (found.Length == 0 || _index is not { } index)
         {
             return null;

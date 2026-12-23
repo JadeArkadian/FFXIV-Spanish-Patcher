@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -38,7 +39,7 @@ internal sealed unsafe class ScreenRefresher(GameHooks hooks, INamePlateGui name
         public byte[]? FindInCapitals(byte[] text) => query.FindInCapitals(text);
     }
 
-    // What each changed node said before, to put back exactly that on release.
+    // What each node whose original is known said before, to put back exactly that on release.
     private readonly Dictionary<nint, (uint Shown, byte[] Before)> _changed = [];
     // Nodes written in this pass: of the name plates, only these need measuring and baking again.
     private readonly HashSet<nint> _written = [];
@@ -88,7 +89,7 @@ internal sealed unsafe class ScreenRefresher(GameHooks hooks, INamePlateGui name
             var plan = Lookups.For(shown, pointer, source, sourcePointer, toOriginal);
             foreach (var (asked, at) in Lookups.Asked(plan))
             {
-                query.Ask(asked, at);
+                query.Ask(asked, at, keep: toOriginal && hooks.UsuallyUnchanged(asked));
             }
 
             nodes.Add(new Node(node, addon, shown, pointer, visible, label, plan));
@@ -132,9 +133,9 @@ internal sealed unsafe class ScreenRefresher(GameHooks hooks, INamePlateGui name
             var isComposed = false;
             byte[]? other = null;
             byte[]? restore = null;
-            if (!toOriginal && _changed.TryGetValue(node.Address, out var saved) && saved.Shown == RowStore.Hash(node.Text))
+            if (!toOriginal && ShowsOriginal(node.Address, node.Text, out var before))
             {
-                other = saved.Before;
+                other = before;
             }
             else if (node.Label)
             {
@@ -341,7 +342,9 @@ internal sealed unsafe class ScreenRefresher(GameHooks hooks, INamePlateGui name
             {
                 var target = (AtkTextNode*)node;
                 var text = Bytes(target->NodeText.StringPtr);
-                if (text.Length == 0)
+
+                // Its original may also be the Spanish of another cell: looked up again it would change twice.
+                if (text.Length == 0 || ShowsOriginal(node, text, out _))
                 {
                     return;
                 }
@@ -367,6 +370,13 @@ internal sealed unsafe class ScreenRefresher(GameHooks hooks, INamePlateGui name
         return Ms(started, Stopwatch.GetTimestamp());
     }
 
+    /// <summary>Whether the node still shows the original this press gave it, and what it said before.</summary>
+    private bool ShowsOriginal(nint node, ReadOnlySpan<byte> text, [NotNullWhen(true)] out byte[]? before)
+    {
+        before = _changed.TryGetValue(node, out var saved) && saved.Shown == RowStore.Hash(text) ? saved.Before : null;
+        return before is not null;
+    }
+
     private void Write(AtkTextNode* node, byte[] before, byte[] text, bool remember, byte[]? restore = null)
     {
         if (node->TextFlags.HasFlag(TextFlags.WordWrap))
@@ -374,23 +384,23 @@ internal sealed unsafe class ScreenRefresher(GameHooks hooks, INamePlateGui name
             text = Wrapping.WithoutSoftBreaks(text);
         }
 
-        if (before.AsSpan().SequenceEqual(text.AsSpan(0, text.Length - 1)))
+        if (!before.AsSpan().SequenceEqual(text.AsSpan(0, text.Length - 1)))
         {
-            return;
+            // This overload leaves the node pointing at its own copy, so nothing dangles if the row goes away.
+            GameHooks.OwnWrite = true;
+            try
+            {
+                node->SetText((ReadOnlySpan<byte>)text);
+            }
+            finally
+            {
+                GameHooks.OwnWrite = false;
+            }
+
+            _written.Add((nint)node);
         }
 
-        // This overload leaves the node pointing at its own copy, so nothing dangles if the row goes away.
-        GameHooks.OwnWrite = true;
-        try
-        {
-            node->SetText((ReadOnlySpan<byte>)text);
-        }
-        finally
-        {
-            GameHooks.OwnWrite = false;
-        }
-
-        _written.Add((nint)node);
+        // Also when it already showed it, such as the label «Error»: nothing is left to look up.
         if (remember)
         {
             _changed[(nint)node] = (RowStore.Hash(Bytes(node->NodeText.StringPtr)), [.. restore ?? before, 0]);

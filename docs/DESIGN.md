@@ -223,6 +223,11 @@ Cambiar las filas no cambia lo ya dibujado. Al pulsar y al soltar, `ScreenRefres
 textos visibles y busca la pareja de cada uno: su celda, el mismo texto compuesto en el otro idioma,
 o la celda de la que salió un texto partido, recortado o con otras mayúsculas.
 
+Un texto como «No» es igual en los dos idiomas en cientos de celdas y traduce «Cancel» en unas pocas.
+Al generar `texts.bin` se anotan los que coinciden más veces de las que traducen, y en pantalla se
+dejan como están salvo que se sepa de qué celda salen. Con la tecla mantenida, un texto que ya enseña
+su original no se vuelve a buscar.
+
 - **Textos compuestos**: cuando el juego evalúa una plantilla, el plugin la evalúa otra vez en el
   otro idioma con los mismos parámetros y guarda la pareja.
 - **Nombres**: se piden de nuevo al juego y solo se cambian si el actual era el que él construye. Un

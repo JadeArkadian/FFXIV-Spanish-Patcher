@@ -109,9 +109,12 @@ internal sealed unsafe partial class GameHooks : IGameHeap, IDisposable
         }
     }
 
+    /// <inheritdoc cref="SpanishTextFile.UsuallyUnchanged"/>
+    public bool UsuallyUnchanged(ReadOnlySpan<byte> text) => _texts.UsuallyUnchanged(text);
+
     /// <summary>The other language of a composed text, or of a cell whose row the game already freed.</summary>
     public byte[]? Paired(ReadOnlySpan<byte> text, bool toOriginal)
-        => Composed.Find(text, toOriginal) ?? Rows.Retired.Find(text, toOriginal) ?? (toOriginal ? Game.Original(text) : null);
+        => toOriginal && UsuallyUnchanged(text) ? null : Composed.Find(text, toOriginal) ?? Rows.Retired.Find(text, toOriginal) ?? (toOriginal ? Game.Original(text) : null);
 
     /// <summary>Every translated cell with its original from the game's data files, for rows the game is not holding.</summary>
     public GameTexts Game { get; }

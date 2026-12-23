@@ -14,7 +14,7 @@ internal static class TextCache
 {
     public const string FileName = "texts.bin";
 
-    public const int FormatVersion = 1;
+    public const int FormatVersion = 2;
 
     /// <summary>The plugin version is part of it: a Pipeline change with the same corpus changes the output.</summary>
     public static string Stamp(string pluginVersion, string? gameVersion, string corpusSha256)

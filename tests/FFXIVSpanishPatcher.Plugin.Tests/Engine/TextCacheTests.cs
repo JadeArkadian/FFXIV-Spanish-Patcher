@@ -99,9 +99,27 @@ public sealed class TextCacheTests : IDisposable
         Assert.Single(f.Sheets);
     }
 
+    /// <summary>«No» is "No" in most cells and "Cancel" in a few: on screen it is nearly always already the original.</summary>
+    [Fact]
+    public void A_text_the_same_in_both_languages_more_often_than_not_is_known()
+    {
+        var english = SyntheticExd.BuildExd([(1u, ["No", "No"]), (2u, ["Cancel", "Sword"]), (3u, ["Indoor", "x"]), (4u, ["Interior", "x"]), (5u, ["Arion", "Arions"])], 8);
+        var target = Path.Combine(_dir, "tree", "files", "exd", "item_0_en.exd");
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+        File.WriteAllBytes(target, SyntheticExd.BuildExd([(1u, ["No", "No"]), (2u, ["No", "Espada"]), (3u, ["Interior", "x"]), (4u, ["Interior", "x"]), (5u, ["Arion", "Arion"])], 8));
+        SpanishTextFile.Build(Path.Combine(_dir, "tree"), new OnePage(english, new ExdLayout(8, [0, 4])), "a", _path);
+
+        using var f = TextCache.TryOpen(_path, "a")!;
+        Assert.True(f.UsuallyUnchanged("No"u8));
+        Assert.True(f.UsuallyUnchanged("Arion"u8)); // the plural of its own row does not count against it
+        Assert.False(f.UsuallyUnchanged("Espada"u8)); // only ever a translation
+        Assert.False(f.UsuallyUnchanged("Interior"u8)); // as often one as the other
+        Assert.False(f.UsuallyUnchanged("Cancel"u8));
+    }
+
     [Fact]
     public void Stamp_carries_format_plugin_game_and_corpus()
-        => Assert.Equal("1|0.7.5|2026.11.25.0000.0000|ABC", TextCache.Stamp("0.7.5", "2026.11.25.0000.0000", "ABC"));
+        => Assert.Equal("2|0.7.5|2026.11.25.0000.0000|ABC", TextCache.Stamp("0.7.5", "2026.11.25.0000.0000", "ABC"));
 
     /// <summary>Opt-in: needs a local game (FFXIV_GAME_DIR).</summary>
     [Fact]
@@ -121,6 +139,11 @@ public sealed class TextCacheTests : IDisposable
         var game = new GameTexts(texts, GameLocator.Open(gamePath), Language.English);
         await game.Start();
         Assert.Equal("Cancel\0"u8, game.Original("Cancelar"u8)!);
+
+        // Already the original nearly everywhere: never "Cancel" nor the plural "Fenrirs".
+        Assert.Null(game.Original("No"u8));
+        Assert.Null(game.Original("Fenrir"u8));
+        Assert.Null(game.Original("Arion"u8));
         Assert.Equal("Limsa Lominsa Lower Decks\0"u8, game.Original("Muelles inferiores de Limsa Lominsa"u8)!);
         Assert.Equal("Limsa Lominsa Lower Decks\0"u8, game.OriginalStartingWith("Muelles inferiores de Li"u8)!);
         Assert.Equal("Limsa Lominsa Lower...\0"u8, Naming.Shorten(game.OriginalStartingWith("Muelles inferiores de Li"u8)!, 20));

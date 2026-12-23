@@ -420,6 +420,9 @@ internal sealed unsafe class TextQuery
         /// <summary>The same text has different counterparts; only a pointer can tell which is meant.</summary>
         public bool Ambiguous { get; set; }
 
+        /// <summary>Taken as already in the other language, unless a pointer tells its cell.</summary>
+        public bool Keep { get; init; }
+
         public Dictionary<nint, byte[]?> ByPointer { get; } = [];
 
         /// <summary>The counterpart is from the Addon sheet.</summary>
@@ -439,12 +442,13 @@ internal sealed unsafe class TextQuery
 
     public IEnumerable<Answer> Answers => _answers.Values;
 
-    public void Ask(ReadOnlySpan<byte> text, nint pointer)
+    /// <param name="keep">See <see cref="SpanishTextFile.UsuallyUnchanged"/>.</param>
+    public void Ask(ReadOnlySpan<byte> text, nint pointer, bool keep = false)
     {
         var hash = RowStore.Hash(text);
         if (!_answers.TryGetValue(hash, out var answer))
         {
-            _answers[hash] = answer = new Answer(text.ToArray());
+            _answers[hash] = answer = new Answer(text.ToArray()) { Keep = keep };
             _filter[(hash >> 6) & 1023] |= 1UL << (int)(hash & 63);
         }
 
@@ -556,6 +560,11 @@ internal sealed unsafe class TextQuery
         if (answer.ByPointer.GetValueOrDefault(pointer) is { } exact)
         {
             return exact;
+        }
+
+        if (answer.Keep)
+        {
+            return null;
         }
 
         ambiguous = answer.Ambiguous;

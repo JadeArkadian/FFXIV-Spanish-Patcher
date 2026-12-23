@@ -21,12 +21,13 @@ internal readonly record struct SpanishRow(uint RowId, uint FirstCell);
 /// </summary>
 internal sealed unsafe partial class SpanishTextFile : IDisposable
 {
-    private const uint Magic = 0x31505345; // "ESP1"
+    private const uint Magic = 0x32505345; // "ESP2"
 
     private readonly MemoryMappedFile _file;
     private readonly MemoryMappedViewAccessor _view;
     private readonly byte* _base;
     private readonly Dictionary<string, Sheet> _sheets = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<uint> _usuallyUnchanged = [];
 
     /// <summary>Rows are sorted by id and followed by a sentinel, so a row's cells end where the next one's start.</summary>
     internal sealed class Sheet(nint rows, int rowCount, nint cells, nint texts, string domain)
@@ -127,6 +128,11 @@ internal sealed unsafe partial class SpanishTextFile : IDisposable
                 _sheets.Add(name, new Sheet((nint)(rows + ((long)first * sizeof(SpanishRow))), count, (nint)cells, (nint)texts,
                     TranslationCategoryCatalog.DomainOfSheet(name)));
             }
+
+            for (var left = reader.ReadInt32(); left > 0; left--)
+            {
+                _usuallyUnchanged.Add(reader.ReadUInt32());
+            }
         }
         catch
         {
@@ -139,6 +145,13 @@ internal sealed unsafe partial class SpanishTextFile : IDisposable
     public string Stamp { get; }
 
     public int CellCount { get; }
+
+    /// <summary>
+    /// The Spanish of some cell, but more often a text both languages share: «No» is "Cancel" in a few
+    /// cells and "No" in hundreds, «Fenrir» is "Fenrirs" only in the plural. On screen it is taken as
+    /// already the original.
+    /// </summary>
+    public bool UsuallyUnchanged(ReadOnlySpan<byte> text) => _usuallyUnchanged.Contains(RowStore.Hash(text));
 
     public Sheet? Find(string sheet) => _sheets.GetValueOrDefault(sheet);
 
@@ -168,6 +181,7 @@ internal sealed unsafe partial class SpanishTextFile : IDisposable
         var sheets = new List<(string Name, int First, int Count)>();
         var rows = new List<SpanishRow>();
         var cells = new List<SpanishCell>();
+        var uses = new Dictionary<string, (int Unchanged, int Translated)>(StringComparer.Ordinal);
         var textsPath = outputPath + ".texts";
         try
         {
@@ -182,7 +196,7 @@ internal sealed unsafe partial class SpanishTextFile : IDisposable
                     {
                         var original = game.ReadBaseExd(page.Match.Groups["game"].Value)
                             ?? throw new InvalidDataException($"Page without an original: {page.Path}");
-                        AddPage(original, File.ReadAllBytes(page.Path), layout, rows, cells, texts);
+                        AddPage(original, File.ReadAllBytes(page.Path), layout, rows, cells, texts, uses);
                     }
 
                     sheets.Add((sheet.Key, first, rows.Count - first));
@@ -190,15 +204,17 @@ internal sealed unsafe partial class SpanishTextFile : IDisposable
                 }
             }
 
+            uint[] usuallyUnchanged = [.. uses.Where(use => use.Value.Translated > 0 && use.Value.Unchanged > use.Value.Translated)
+                .Select(use => RowStore.Hash(Encoding.Latin1.GetBytes(use.Key))).Order()];
             var temporary = outputPath + ".tmp";
             using (var output = File.Create(temporary))
             {
                 // The header holds three absolute offsets, so its size is measured with zeros first.
-                var header = Header(stamp, sheets, cells.Count, 0, 0, 0, 0).Length;
+                var header = Header(stamp, sheets, usuallyUnchanged, cells.Count, 0, 0, 0, 0).Length;
                 long rowsAt = (header + 15) & ~15;
                 var cellsAt = rowsAt + ((long)rows.Count * sizeof(SpanishRow));
                 var textsAt = cellsAt + ((long)cells.Count * sizeof(SpanishCell));
-                output.Write(Header(stamp, sheets, cells.Count, rowsAt, cellsAt, textsAt, textsAt + new FileInfo(textsPath).Length));
+                output.Write(Header(stamp, sheets, usuallyUnchanged, cells.Count, rowsAt, cellsAt, textsAt, textsAt + new FileInfo(textsPath).Length));
                 output.Position = rowsAt;
                 output.Write(MemoryMarshal.AsBytes(CollectionsMarshal.AsSpan(rows)));
                 output.Write(MemoryMarshal.AsBytes(CollectionsMarshal.AsSpan(cells)));
@@ -217,7 +233,7 @@ internal sealed unsafe partial class SpanishTextFile : IDisposable
         }
     }
 
-    private static byte[] Header(string stamp, List<(string Name, int First, int Count)> sheets, int cells, long rowsAt, long cellsAt, long textsAt, long length)
+    private static byte[] Header(string stamp, List<(string Name, int First, int Count)> sheets, uint[] usuallyUnchanged, int cells, long rowsAt, long cellsAt, long textsAt, long length)
     {
         using var memory = new MemoryStream();
         using var writer = new BinaryWriter(memory, Encoding.UTF8);
@@ -236,11 +252,18 @@ internal sealed unsafe partial class SpanishTextFile : IDisposable
             writer.Write(count);
         }
 
+        writer.Write(usuallyUnchanged.Length);
+        foreach (var hash in usuallyUnchanged)
+        {
+            writer.Write(hash);
+        }
+
         writer.Flush();
         return memory.ToArray();
     }
 
-    private static void AddPage(byte[] original, byte[] spanish, ExdLayout layout, List<SpanishRow> rows, List<SpanishCell> cells, Stream texts)
+    private static void AddPage(byte[] original, byte[] spanish, ExdLayout layout, List<SpanishRow> rows, List<SpanishCell> cells, Stream texts,
+        Dictionary<string, (int Unchanged, int Translated)> uses)
     {
         var translated = new Dictionary<uint, uint>();
         for (var i = ExdPage.ReadRowCount(spanish) - 1; i >= 0; i--)
@@ -264,7 +287,20 @@ internal sealed unsafe partial class SpanishTextFile : IDisposable
             foreach (var column in layout.StringColumnOffsets)
             {
                 var text = Text(spanish, to, column);
-                if (text.SequenceEqual(Text(original, from, column)))
+                var unchanged = text.SequenceEqual(Text(original, from, column));
+
+                // Names and labels only: no longer text is shared by both languages and also translates another.
+                if (text.Length is > 0 and <= 64)
+                {
+                    ref var use = ref CollectionsMarshal.GetValueRefOrAddDefault(uses, Encoding.Latin1.GetString(text), out _);
+                    use.Translated += unchanged ? 0 : 1;
+
+                    // A plural that becomes the unchanged singular of its row («Arion», "Arions") does not
+                    // count against it: the screen shows the singular.
+                    use.Unchanged += unchanged || RowKeeps(original, from, spanish, to, layout, text) ? 1 : 0;
+                }
+
+                if (unchanged)
                 {
                     continue;
                 }
@@ -278,6 +314,20 @@ internal sealed unsafe partial class SpanishTextFile : IDisposable
                 rows.Add(new SpanishRow(rowId, (uint)first));
             }
         }
+    }
+
+    /// <summary>Whether a cell of the row has this text in both languages.</summary>
+    private static bool RowKeeps(byte[] original, ExdRowInfo from, byte[] spanish, ExdRowInfo to, ExdLayout layout, ReadOnlySpan<byte> text)
+    {
+        foreach (var column in layout.StringColumnOffsets)
+        {
+            if (text.SequenceEqual(Text(original, from, column)) && text.SequenceEqual(Text(spanish, to, column)))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static ReadOnlySpan<byte> Text(byte[] page, ExdRowInfo row, int column)

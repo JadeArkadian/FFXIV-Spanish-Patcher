@@ -120,6 +120,25 @@ public sealed class RowStoreTests : IDisposable
 
 
     [Fact]
+    public void A_text_usually_the_same_in_both_languages_stays_unless_the_pointer_tells_its_cell()
+    {
+        using var game = new FakeGame();
+        using var texts = Build([(1, ["No", "No"]), (2, ["Cancel", "x"])], [(1, ["No", "No"]), (2, ["No", "x"])], out var page);
+        var rows = new RowStore(game);
+        var cancel = game.Load(page, Index(page)[1].Offset, Layout);
+        Assert.True(Adopt(rows, texts.Find("hoja")!, 2, cancel));
+        var query = new TextQuery();
+        var exact = FakeGame.Pointer(cancel, 0);
+        query.Ask("No"u8, 1, texts.UsuallyUnchanged("No"u8));
+        query.Ask("No"u8, exact, texts.UsuallyUnchanged("No"u8));
+        rows.Show(original: true, query);
+
+        Assert.Null(query.Find("No"u8, 1, out var ambiguous));
+        Assert.False(ambiguous);
+        Assert.Equal("Cancel\0"u8, query.Find("No"u8, exact, out _)!);
+    }
+
+    [Fact]
     public void A_copy_of_a_cell_finds_its_counterpart_until_the_row_goes_away()
     {
         using var game = new FakeGame();
