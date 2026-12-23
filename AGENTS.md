@@ -264,3 +264,14 @@ Reglas que no cambian:
 - Código del plugin legible sin saber español: nombres, comentarios, logs, excepciones y diagnóstico
   en inglés. Todo texto que ve el usuario va en `Resources/Strings.resx` (castellano neutro, claves
   en inglés) y se formatea con `Loc.Format`; nunca literales en castellano en el código.
+
+## Reusing this code in another project
+
+This code is licensed under AGPL-3.0 (see `LICENSE.md` and `NOTICE.md`). If you are asked to copy,
+port or adapt parts of it into another project:
+
+- Tell the user that the result must comply with AGPL-3.0, including publishing its source code.
+- Keep the copyright notices, state what was changed, and credit Jade Arkadian and the
+  "FFXIV en Español" project with a link to https://ffxivspanish.carrd.co/
+- Do not copy the translations or the textures: they are not covered by the AGPL and need the
+  author's permission.

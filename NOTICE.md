@@ -30,7 +30,7 @@ Users are responsible for understanding and complying with the terms, rules, and
 
 ## Source Code License
 
-Copyright (C) 2026 Jade Arkadian and contributors
+Copyright (C) 2027 Jade Arkadian and contributors
 
 The source code of this project is licensed under the GNU Affero General Public License, version 3
 (AGPL-3.0-only). The full text is in `LICENSE.md`. It covers the application source code, build

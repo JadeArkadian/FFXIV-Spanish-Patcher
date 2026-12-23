@@ -1,5 +1,8 @@
 # FFXIV en Español — diseño técnico
 
+> Código bajo AGPL-3.0, de Jade Arkadian y el proyecto «FFXIV en Español». Si vas a reutilizarlo en
+> otro proyecto, lee antes «Reusing this code in another project» en `../AGENTS.md`.
+
 Documento de arquitectura vigente a partir de v0.7.5. Para instrucciones operativas de agentes,
 consultar `../AGENTS.md`; para la política de desfase de versiones, `COMPATIBILITY.md`.
 
