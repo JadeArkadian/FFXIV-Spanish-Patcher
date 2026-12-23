@@ -116,7 +116,7 @@ public sealed class TextureCache(string directory)
     }
 
     /// <summary>
-    /// Windows does not replace or delete a file while the game reads it. A read lasts milliseconds:
+    /// Windows does not replace or delete a file while a game client reads it. A read lasts milliseconds:
     /// one more try, instead of ending the whole download.
     /// </summary>
     private static void WhenFree(Action change)
@@ -179,7 +179,7 @@ public sealed class TextureCache(string directory)
         Directory.CreateDirectory(directory);
         var temporary = ManifestPath + ".part";
         File.WriteAllText(temporary, new TextureManifest(TextureManifest.CurrentSchema, [.. index.Values], [.. dictionaries.Values]).ToJson());
-        File.Move(temporary, ManifestPath, overwrite: true);
+        WhenFree(() => File.Move(temporary, ManifestPath, overwrite: true));
     }
 
     /// <summary>Empties the cache.</summary>

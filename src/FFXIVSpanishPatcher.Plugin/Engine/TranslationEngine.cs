@@ -423,7 +423,7 @@ internal sealed class TranslationEngine : IAsyncDisposable
                     {
                         // Building again would loop.
                         const string Reason = "The texts were built but cannot be opened.";
-                        SetState(EngineState.BuildFailed, Reason);
+                        FailBuild(Reason);
                         _dalamud.Log.Error(Reason);
                     }
                 }).ConfigureAwait(false);
@@ -434,10 +434,23 @@ internal sealed class TranslationEngine : IAsyncDisposable
             }
             catch (Exception exception)
             {
-                SetState(EngineState.BuildFailed, exception.Message);
+                FailBuild(exception.Message);
                 _dalamud.Log.Error(exception, "Building the texts failed.");
             }
         });
+    }
+
+    /// <summary>Turned off while building: nothing to retry, turning it on again builds.</summary>
+    private void FailBuild(string reason)
+    {
+        if (_enabled)
+        {
+            SetState(EngineState.BuildFailed, reason);
+        }
+        else
+        {
+            SetState(EngineState.DisabledByUser);
+        }
     }
 
     /// <summary>Framework thread. Never leaves anything half-hooked.</summary>
