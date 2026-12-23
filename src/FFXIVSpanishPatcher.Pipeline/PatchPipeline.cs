@@ -238,7 +238,7 @@ public sealed class PatchPipeline
 
             if (pages.Count == 0)
             {
-                Report(PipelineComponent.Pipeline, "Nothing to package for the selected categories.", PipelineLevel.Warning);
+                Report(PipelineComponent.Pipeline, "No translation belongs to a page of this game version.", PipelineLevel.Error);
                 return PatchResult.Failure(PatchOutcome.NothingToPackage, Statistics());
             }
 

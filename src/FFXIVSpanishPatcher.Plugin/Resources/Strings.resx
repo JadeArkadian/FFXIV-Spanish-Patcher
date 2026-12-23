@@ -20,8 +20,7 @@
   <data name="StatusGuardTitle" xml:space="preserve"><value>Desactivada por precaución</value></data>
   <data name="StatusGuardMessage" xml:space="preserve"><value>El juego se ha cerrado dos veces seguidas al poco de arrancar. No sabemos la causa, así que esta vez no traduce para descartar que sea el plugin.</value></data>
   <data name="StatusBuildFailedTitle" xml:space="preserve"><value>No se pudieron preparar los textos</value></data>
-  <data name="StatusBuildFailedMessage" xml:space="preserve"><value>{0}.</value></data>
-  <data name="BuildFailedCannotOpen" xml:space="preserve"><value>Los textos generados no se pueden abrir</value></data>
+  <data name="StatusBuildFailedMessage" xml:space="preserve"><value>El juego sigue sin traducir. Comprueba que queda espacio en el disco y pulsa «Reintentar». Si vuelve a fallar, envíanos el diagnóstico.</value></data>
   <data name="TranslationEnabledCheckbox" xml:space="preserve"><value>Traducir el juego</value></data>
   <data name="RetryButton" xml:space="preserve"><value>Reintentar</value></data>
   <data name="EnableAgainButton" xml:space="preserve"><value>Activar de nuevo</value></data>

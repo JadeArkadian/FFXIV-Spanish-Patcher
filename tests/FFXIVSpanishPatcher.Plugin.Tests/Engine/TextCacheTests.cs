@@ -141,6 +141,23 @@ public sealed class TextCacheTests : IDisposable
         Assert.True(File.Exists(_path));
     }
 
+    private sealed class UnreadableGame : IPatchBackendFactory
+    {
+        public IPatchBackend Open(PatchRequest request) => throw new IOException("The disk is full");
+    }
+
+    /// <summary>"GameDataError" alone does not tell a full disk from a broken install.</summary>
+    [Fact]
+    public void A_failed_run_says_why()
+    {
+        var pipeline = new PatchPipeline(new ListTranslationSource([]), new UnreadableGame());
+        var request = new PatchRequest { TreeOutputPath = Path.Combine(_dir, "tree"), StagingPath = Path.Combine(_dir, "staging") };
+
+        var failure = Assert.Throws<InvalidOperationException>(() => TextCache.Run(pipeline, request, null, CancellationToken.None));
+
+        Assert.Equal("The pipeline ended with GameDataError: The disk is full", failure.Message);
+    }
+
     /// <summary>With no game to read, building again would throw: the texts of the other client have to be used.</summary>
     [Fact]
     public async Task A_second_client_waits_for_the_first_and_uses_its_texts()

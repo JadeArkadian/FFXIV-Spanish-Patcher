@@ -31,7 +31,7 @@ del texto original, y solo se traduce si coincide con la del juego.
 | Error de escritura o de integridad | Abortar | Fatal |
 
 Un resultado parcial traduce menos, pero es válido. Uno fatal muestra **No se pudieron preparar los
-textos** con el motivo, y el juego sigue en su idioma.
+textos**, y el juego sigue en su idioma. El motivo queda en el log y en **Copiar diagnóstico**.
 
 Los textos preparados se guardan en `texts-*.bin`, con una marca que une la versión del plugin, la del
 juego y el corpus. Si cambia cualquiera de las tres, se preparan de nuevo.

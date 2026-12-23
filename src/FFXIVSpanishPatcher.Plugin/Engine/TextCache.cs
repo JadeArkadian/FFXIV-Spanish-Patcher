@@ -121,9 +121,11 @@ internal static class TextCache
         Delete(tree);
         var resolver = new ExdResolver(game);
         var source = new ClientExdSource(resolver);
-        var result = new PatchPipeline(
+        var pipeline = new PatchPipeline(
             EmbeddedTranslationSource.FromAssemblyResource(typeof(TextCache).Assembly, "FFXIVSpanishTranslationManager.translations.dat"),
-            new Backends(resolver, source)).Run(
+            new Backends(resolver, source));
+        Run(
+            pipeline,
             new PatchRequest
             {
                 TreeOutputPath = tree,
@@ -133,12 +135,17 @@ internal static class TextCache
             },
             progress,
             cancellation);
+        return source;
+    }
+
+    internal static void Run(PatchPipeline pipeline, PatchRequest request, IProgress<PipelineEvent>? progress, CancellationToken cancellation)
+    {
+        var errors = new LastError(progress);
+        var result = pipeline.Run(request, errors, cancellation);
         if (!result.Success)
         {
-            throw new InvalidOperationException($"The pipeline ended with {result.Outcome}.");
+            throw new InvalidOperationException($"The pipeline ended with {result.Outcome}: {errors.Message}");
         }
-
-        return source;
     }
 
     private static void Delete(string path)
@@ -146,6 +153,22 @@ internal static class TextCache
         if (Directory.Exists(path))
         {
             Directory.Delete(path, recursive: true);
+        }
+    }
+
+    /// <summary>Passes every event on and keeps the last error, which says why a run failed.</summary>
+    private sealed class LastError(IProgress<PipelineEvent>? next) : IProgress<PipelineEvent>
+    {
+        public string? Message { get; private set; }
+
+        public void Report(PipelineEvent value)
+        {
+            if (value.Level == PipelineLevel.Error)
+            {
+                Message = value.Message;
+            }
+
+            next?.Report(value);
         }
     }
 

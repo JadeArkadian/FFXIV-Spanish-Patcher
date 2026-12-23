@@ -166,7 +166,8 @@ En modo estricto, el guard conserva su función de detectar una base contaminada
 - `GameDataError`: no se pudo abrir o leer la instalación.
 - `OutputError`: fallo al escribir o promover.
 
-El resultado incluye `PatchStatistics`; el plugin no reconstruye métricas analizando texto.
+El resultado incluye `PatchStatistics`. Si falla, el último aviso de error del pipeline va al log y al
+diagnóstico del plugin.
 
 ### Transacción de salida
 

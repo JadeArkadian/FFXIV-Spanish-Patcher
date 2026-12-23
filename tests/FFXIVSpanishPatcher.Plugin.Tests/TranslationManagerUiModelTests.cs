@@ -92,12 +92,12 @@ public sealed class TranslationManagerUiModelTests
     }
 
     [Fact]
-    public void Build_failed_shows_the_detail()
+    public void Build_failed_says_what_to_do_and_leaves_the_detail_to_the_diagnostic()
     {
-        var ui = Ui(EngineState.BuildFailed, detail: "Disco lleno");
+        var ui = Ui(EngineState.BuildFailed, detail: "The disk is full");
 
         Assert.Equal("No se pudieron preparar los textos", ui.Title);
-        Assert.Equal("Disco lleno.", ui.Message);
+        Assert.Equal("El juego sigue sin traducir. Comprueba que queda espacio en el disco y pulsa «Reintentar». Si vuelve a fallar, envíanos el diagnóstico.", ui.Message);
         Assert.Equal(StatusTone.Error, ui.Tone);
     }
 

@@ -5,7 +5,6 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using Dalamud.Bindings.ImGui;
 using FFXIVSpanishPatcher.Pipeline;
-using FFXIVSpanishPatcher.Plugin.Resources;
 
 namespace FFXIVSpanishPatcher.Plugin.Engine;
 
@@ -452,7 +451,9 @@ internal sealed class TranslationEngine : IAsyncDisposable
                     else
                     {
                         // Building again would loop.
-                        SetState(EngineState.BuildFailed, Strings.BuildFailedCannotOpen);
+                        const string Reason = "The texts were built but cannot be opened.";
+                        SetState(EngineState.BuildFailed, Reason);
+                        _dalamud.Log.Error(Reason);
                     }
                 }).ConfigureAwait(false);
             }
