@@ -1,0 +1,21 @@
+repository=https://raw.githubusercontent.com/JadeArkadian/FFXIV-Spanish-Patcher/main/dalamud/pluginmaster.json
+guide=https://ffxivspanish.carrd.co/
+launcher=https://goatcorp.github.io/
+title=Instalador del plugin para XIVLauncher
+find=Buscando XIVLauncher
+closed=Comprobando que el juego está cerrado
+prepare=Preparando el plugin
+updates=Activando las actualizaciones
+copy=Instalando el plugin
+done=¡Listo! Abre el juego con XIVLauncher y el plugin arrancará solo.
+done?=¿Quieres abrir la web del proyecto?
+running=Cierra el juego antes de seguir.
+running?=¿Ya está cerrado?
+missing=No encuentro XIVLauncher, el lanzador que permite plugins. Si ya lo usas, en LEEME.txt tienes los pasos para instalar el plugin desde el juego.
+missing?=¿Quieres abrir la página oficial de XIVLauncher?
+unused=XIVLauncher está instalado, pero falta un paso: abre el juego una vez con él, ciérralo y vuelve a abrir este instalador.
+cancelled=No se ha cambiado nada.
+failed=No se ha podido instalar y no se ha cambiado nada. En LEEME.txt tienes los pasos para hacerlo a mano.
+choice=Intro = sí, N = no
+exit=Pulsa Intro para salir
+python=Falta python3. Instálalo con el gestor de programas de tu sistema y vuelve a intentarlo.

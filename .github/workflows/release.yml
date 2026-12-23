@@ -50,6 +50,9 @@ jobs:
           "${{ needs.validate-tag.outputs.version }}"
           "${{ needs.validate-tag.outputs.tag }}"
 
+      - name: Package the Nexus Mods installer
+        run: ./.github/scripts/release/package-installer.sh "${{ needs.validate-tag.outputs.version }}"
+
       - name: Attach plugin to release
         uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
         with:
@@ -58,6 +61,7 @@ jobs:
           files: |
             FFXIVSpanishTranslationManager-${{ needs.validate-tag.outputs.version }}.zip
             FFXIVSpanishTranslationManager-${{ needs.validate-tag.outputs.version }}.zip.sha256
+            FFXIV-en-Espanol-${{ needs.validate-tag.outputs.version }}-installer.zip
 
       - name: Describe this release for the Dalamud repository
         run: >-
@@ -102,3 +106,33 @@ jobs:
           "${{ needs.validate-tag.outputs.tag }}"
           "${{ runner.temp }}/pluginmaster/pluginmaster.json"
           "${{ github.event.repository.default_branch }}"
+
+  # Apart from the rest: a failure at Nexus Mods never holds back the update for Dalamud users.
+  # NEXUS_FILE_ID is a repository variable with the id Nexus gives the file once it is created there
+  # by hand ("API Info" in the Files tab of mod 2513). Until it exists, this job is skipped.
+  nexus:
+    needs: [validate-tag, plugin]
+    if: vars.NEXUS_FILE_ID != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      VERSION: ${{ needs.validate-tag.outputs.version }}
+    steps:
+      - name: Download the installer from the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh release download "${{ needs.validate-tag.outputs.tag }}"
+          --repo "${{ github.repository }}"
+          --pattern "FFXIV-en-Espanol-$VERSION-installer.zip"
+
+      - name: Upload to Nexus Mods
+        uses: Nexus-Mods/upload-action@c96019556046053aa26044b44396cd38929daf23 # v1.0.0-beta.10
+        with:
+          api_key: ${{ secrets.NEXUSMODS_API_KEY }}
+          file_id: ${{ vars.NEXUS_FILE_ID }}
+          filename: FFXIV-en-Espanol-${{ env.VERSION }}-installer.zip
+          version: ${{ env.VERSION }}
+          display_name: FFXIV en Español ${{ env.VERSION }} (plugin + instalador)
+          description: Plugin de Dalamud con instalador para Windows, Mac, Linux y Steam Deck
+          archive_existing_version: true

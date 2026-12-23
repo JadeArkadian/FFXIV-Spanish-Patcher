@@ -33,6 +33,7 @@ Resumen de todos los cambios relevantes del proyecto.
 
 ### Plugin
 
+- La descarga de Nexus lleva el plugin y un instalador para Windows, Mac, Linux y Steam Deck.
 - Con el juego en francés, alemán o japonés también traduce, aunque sin soporte oficial: puede
   quedar algún texto en el idioma del juego. La tecla del original y el indicador (EN, FR, DE o JA)
   devuelven al idioma del juego.

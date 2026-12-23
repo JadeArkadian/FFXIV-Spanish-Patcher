@@ -20,6 +20,11 @@ modifica ningún archivo del juego.
 
 ## Instalación
 
+Con el instalador: descarga el ZIP de [Nexus](https://www.nexusmods.com/finalfantasy14/mods/2513),
+extráelo y abre el archivo de tu sistema. Dentro hay un `LEEME.txt` con los pasos.
+
+A mano, dentro del juego:
+
 1. En el juego, escribe `/xlsettings` y abre la pestaña **Experimental**.
 2. En **Custom Plugin Repositories**, pega esta dirección, pulsa **+** y guarda:
 

@@ -57,6 +57,13 @@ Antes del tag, con el ZIP de Release:
 - [ ] Todo lo anterior en **Windows nativo** y en **Linux (Wine)**.
 - [ ] Una sesión de 3 horas sin cierres, con cambios de zona.
 
+Instalador de Nexus, con el ZIP de `package-installer.sh`:
+
+- [ ] En **Windows nativo** y en **Linux**, sin el plugin instalado: doble clic, mensaje final y el
+  plugin arranca al abrir el juego.
+- [ ] Con una versión anterior instalada, la reemplaza y conserva las opciones.
+- [ ] Con el juego abierto pide cerrarlo y no cambia nada.
+
 Ensayo de actualización, el camino real de quien ya lo usa:
 
 - [ ] Instalar la versión publicada desde el repositorio real, con categorías cambiadas y texturas
@@ -73,6 +80,8 @@ Ensayo de actualización, el camino real de quien ya lo usa:
 
 Después del tag:
 
+- [ ] El instalador está en la release y en Nexus. La primera vez se crea el archivo a mano en Nexus y se
+  guarda su identificador en la variable `NEXUS_FILE_ID` del repositorio de GitHub.
 - [ ] La release incluye `FFXIVSpanishTranslationManager-X.Y.Z.zip` y su `.sha256`.
 - [ ] `dalamud/pluginmaster.json` en `main` apunta a ese ZIP y declara la versión `X.Y.Z.0`.
 - [ ] Instalar desde el repositorio personalizado en `/xlplugins` funciona en una instalación limpia.

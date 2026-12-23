@@ -19,6 +19,9 @@ Web del proyecto: <https://ffxivspanish.carrd.co/>
 Necesitas Final Fantasy XIV con [XIVLauncher](https://goatcorp.github.io/) y Dalamud. No hace falta
 Penumbra.
 
+Lo más fácil es el instalador de [Nexus](https://www.nexusmods.com/finalfantasy14/mods/2513): extrae el
+ZIP y abre el archivo de tu sistema (Windows, Mac, Linux o Steam Deck). También puedes hacerlo a mano:
+
 1. En el juego, abre `/xlsettings` → **Experimental** → **Custom Plugin Repositories**, añade esta
    dirección y guarda:
 

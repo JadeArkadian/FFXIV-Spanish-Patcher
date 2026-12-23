@@ -43,6 +43,7 @@ jobs:
         run: |
           ./.github/scripts/release/package-plugin.sh 0.0.0 dev
           ./.github/scripts/release/write-pluginmaster.sh 0.0.0 v0.0.0 "${{ github.repository }}" "$RUNNER_TEMP/pluginmaster.json"
+          ./.github/scripts/release/package-installer.sh 0.0.0
 
       - name: Upload Dalamud plugin package
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

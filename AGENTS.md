@@ -61,6 +61,9 @@ parcheo binario EXD, SeString y el árbol de salida, junto al código propio de 
 - `.github/workflows/release.yml` - tags `vX.Y.Z`: compila, prueba y publica el ZIP del plugin y
   actualiza `dalamud/pluginmaster.json`.
 - `dalamud/` - repo custom de Dalamud: `README.md` y el `pluginmaster.json` que escribe la release.
+- `dalamud/installer/` - lo que se sube a Nexus con el ZIP del plugin dentro: un instalador sin
+  conexión por sistema (`install.ps1`, `install.py`, `install.js`). Los tres hacen lo mismo: un cambio
+  va en los tres. Mensajes y direcciones en `files/messages.txt`.
 - `docs/DESIGN.md` - diseno historico/arquitectura, incluida la del plugin.
 - `docs/PLUGIN.md` - guia de usuario y soporte del plugin.
 - `docs/PLUGIN_FAQ.md` - preguntas frecuentes (tecla, actualizaciones, texturas, problemas en el
@@ -216,6 +219,8 @@ Los tags validos son `vX.Y.Z` con cada numero `0..999`. El workflow:
 
 - compila el plugin Dalamud con la misma version, pasa sus tests contra ese build y adjunta
   `FFXIVSpanishTranslationManager-X.Y.Z.zip` a la GitHub Release;
+- empaqueta el instalador (`FFXIV-en-Espanol-X.Y.Z-installer.zip`), lo adjunta y lo sube a Nexus si
+  existe la variable `NEXUS_FILE_ID` del repositorio;
 - después commitea `dalamud/pluginmaster.json` en `main` apuntando
   a ese ZIP versionado (repo custom de Dalamud). Ese archivo lo escribe solo la release: no editarlo
   a mano salvo para revertir una publicacion.
@@ -228,10 +233,11 @@ Los tags validos son `vX.Y.Z` con cada numero `0..999`. El workflow:
 - No convertir `vendor/` en submodule ni resync masivo.
 - No cambiar el modelo de distribucion del corpus: Zstandard embebido.
 - No embeber texturas en la DLL, ni versionar `.tex` o `.psd` en este repo.
-- No escribir castellano en código, comentarios, logs, excepciones, tests ni scripts de CI: todo en
-  inglés, para que el proyecto lo entienda quien no habla español. Quedan en castellano los datos
-  (corpus, ids de dominio como `misiones`, muestras de traducción en tests), el texto de usuario en
-  `Resources/Strings.resx` y la documentación `.md`.
+- No escribir castellano en código, comentarios, logs, excepciones, tests, scripts ni nombres de
+  carpetas y archivos: todo en inglés, para que el proyecto lo entienda quien no habla español. Quedan
+  en castellano los datos (corpus, ids de dominio como `misiones`, muestras de traducción en tests), el
+  texto de usuario (`Resources/Strings.resx`, y en `dalamud/installer/` los mensajes, `LEEME.txt` y los
+  archivos que abre el jugador) y la documentación `.md`.
 - No hacer cambios legales/licencia a la ligera; revisar `LICENSE.md`, `NOTICE.md`, `CONTRIBUTING.md`
   y `AI_USAGE.md`.
 
