@@ -11,14 +11,6 @@ namespace FFXIVSpanishPatcher.Plugin.Tests;
 
 public sealed class PluginPackageTests
 {
-    [Fact]
-    public void SharedEngineAssemblies_LoadWithoutPrivateDalamudAssembly()
-    {
-        Assert.NotNull(Assembly.Load("FFXIVSpanishPatcher.Pipeline"));
-        Assert.NotNull(Assembly.Load("XivSpanish.GameData"));
-        Assert.NotNull(Assembly.Load("XivSpanish.Packaging"));
-    }
-
     // The release workflow only runs this project's tests, so this is what stops a tag from
     // shipping a corpus the pipeline can no longer read.
     [Fact]

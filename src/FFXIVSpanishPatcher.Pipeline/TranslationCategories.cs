@@ -282,13 +282,6 @@ public static class TranslationCategories
 
     private static readonly DomainMap PatcherDomains = new(SheetDomains);
 
-    /// <summary>Category domain of an entry, e.g. <c>items</c> or <c>misiones</c>.</summary>
-    public static string DomainOf(TranslationEntry entry)
-    {
-        ArgumentNullException.ThrowIfNull(entry);
-        return DomainOfSheet(entry.SourceKey?.Sheet ?? string.Empty);
-    }
-
     /// <summary>Raw category domain of a sheet; a sheet no rule covers returns its own name.</summary>
     public static string DomainOfSheet(string sheet)
     {

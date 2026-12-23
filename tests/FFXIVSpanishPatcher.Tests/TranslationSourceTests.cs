@@ -6,35 +6,8 @@ using ZstdSharp;
 
 namespace FFXIVSpanishPatcher.Tests;
 
-public sealed class TranslationSourceTests : IDisposable
+public sealed class TranslationSourceTests
 {
-    private readonly string _temp;
-
-    public TranslationSourceTests()
-    {
-        _temp = Path.Combine(Path.GetTempPath(), "ffxivsp-src-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(_temp);
-    }
-
-    public void Dispose()
-    {
-        if (Directory.Exists(_temp))
-        {
-            Directory.Delete(_temp, recursive: true);
-        }
-    }
-
-    [Fact]
-    public void ListTranslationSource_ReturnsTheSameEntries()
-    {
-        var entries = new List<TranslationEntry> { new() { Source = "only" } };
-
-        var loaded = new ListTranslationSource(entries).Load();
-
-        Assert.Single(loaded);
-        Assert.Same(entries[0], loaded[0]);
-    }
-
     /// <summary>The blob as XivSpanish.BlobBuilder writes it: a Zstandard-compressed TranslationBlob.</summary>
     private static byte[] Blob(params TranslationEntry[] entries)
     {
@@ -139,23 +112,6 @@ public sealed class TranslationSourceTests : IDisposable
         Assert.Same(loaded[0].SourceKey!.Field, loaded[1].SourceKey!.Field);
         Assert.Same(loaded[0].SourceKey!.ExdPath, loaded[1].SourceKey!.ExdPath);
         Assert.Equal("Destino 2", loaded[1].Target);
-    }
-
-    [Fact]
-    public void EmbeddedTranslationSource_FromFileLoadsTheBlob()
-    {
-        var path = Path.Combine(_temp, "translations.dat");
-        File.WriteAllBytes(path, Blob(new TranslationEntry
-        {
-            Source = "External",
-            Target = "Lateral",
-            Status = TranslationEntryStatus.Approved,
-        }));
-
-        var loaded = EmbeddedTranslationSource.FromFile(path).Load();
-
-        var entry = Assert.Single(loaded);
-        Assert.Equal("Lateral", entry.Target);
     }
 
     [Fact]

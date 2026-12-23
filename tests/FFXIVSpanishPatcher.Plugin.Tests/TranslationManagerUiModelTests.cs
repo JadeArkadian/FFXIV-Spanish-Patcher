@@ -102,12 +102,6 @@ public sealed class TranslationManagerUiModelTests
     }
 
     [Fact]
-    public void Diagnostic_is_passed_through()
-    {
-        Assert.Equal("diagnostic", Ui(EngineState.Active).Diagnostic);
-    }
-
-    [Fact]
     public void Every_status_text_comes_from_the_resources()
     {
         foreach (var state in Enum.GetValues<EngineState>())

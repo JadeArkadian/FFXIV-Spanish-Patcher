@@ -9,8 +9,8 @@ namespace FFXIVSpanishPatcher.Pipeline;
 /// <summary>
 /// Loads translation entries from a Zstandard-compressed <see cref="TranslationBlob"/> — the
 /// <c>translations.dat</c> the app embeds as a resource (built by the <c>tools/XivSpanish.BlobBuilder</c>
-/// tool). The blob is opened lazily so the source can wrap an embedded resource, a file, or an
-/// in-memory buffer (tests).
+/// tool). The blob is opened lazily so the source can wrap an embedded resource or an in-memory
+/// buffer (tests).
 /// </summary>
 public sealed class EmbeddedTranslationSource(Func<Stream> openCompressedBlob) : ITranslationSource
 {
@@ -20,10 +20,6 @@ public sealed class EmbeddedTranslationSource(Func<Stream> openCompressedBlob) :
     public static EmbeddedTranslationSource FromAssemblyResource(Assembly assembly, string resourceName)
         => new(() => assembly.GetManifestResourceStream(resourceName)
             ?? throw new InvalidOperationException($"Embedded translation resource not found: {resourceName}"));
-
-    /// <summary>Wraps a blob stored beside a portable application publish.</summary>
-    public static EmbeddedTranslationSource FromFile(string path)
-        => new(() => File.OpenRead(path));
 
     public IReadOnlyList<TranslationEntry> Load()
     {

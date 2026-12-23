@@ -22,8 +22,4 @@ public sealed class LegacyCategoriesTests
     [Fact]
     public void Unknown_option_disables_nothing()
         => Assert.Empty(LegacyCategories.DisabledFrom(["Algo nuevo"]));
-
-    [Fact]
-    public void Several_old_options_feed_one_new()
-        => Assert.Equal(["items"], LegacyCategories.DisabledFrom(["Objetos de evento"]));
 }

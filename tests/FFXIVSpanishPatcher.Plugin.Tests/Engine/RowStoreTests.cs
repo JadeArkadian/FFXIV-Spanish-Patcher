@@ -42,19 +42,22 @@ public sealed class RowStoreTests : IDisposable
 
     /// <summary>The game may still be storing a row on another thread when the translation is turned off.</summary>
     [Fact]
-    public async Task The_file_stays_mapped_until_a_read_in_progress_ends()
+    public void The_file_stays_mapped_until_a_read_in_progress_ends()
     {
         var texts = Build([(1, ["Sword", "Keep"])], [(1, ["Espada", "Keep"])], out _);
         var sheet = texts.Find("hoja")!;
         Assert.True(texts.TryRead());
 
-        var disposing = Task.Run(texts.Dispose, TestContext.Current.CancellationToken);
-        Assert.NotSame(disposing, await Task.WhenAny(disposing, Task.Delay(200, TestContext.Current.CancellationToken)));
+        // Dispose gives up after a second. Its own thread, and blocking here: on a busy computer a task can
+        // resume later than that.
+        var disposing = new Thread(texts.Dispose);
+        disposing.Start();
+        Assert.False(disposing.Join(100));
         Assert.True(sheet.TryGet(1, out var cells));
         Assert.Equal("Espada"u8, sheet.Text(cells[0]));
 
         texts.EndRead();
-        await disposing;
+        disposing.Join();
         Assert.False(texts.TryRead());
     }
 
