@@ -471,7 +471,7 @@ internal sealed partial class TranslationManagerWindow : IDisposable
                 case 0: _openMilestonesRequested = true; break;
                 case 1: _openHistoryRequested = true; break;
                 case 2: _openLegalRequested = true; break;
-                case 3: ImGui.SetClipboardText(_session.UiSnapshot().Diagnostic); break;
+                case 3: ImGui.SetClipboardText(_session.Diagnostic()); break;
                 default: _openReport(); break;
             }
         }

@@ -9,7 +9,7 @@ public sealed class TranslationManagerUiModelTests
 
     private static TranslationManagerUiSnapshot Ui(EngineState state, string? detail = null, double? progress = null,
         OriginalKeyMode mode = OriginalKeyMode.Hold, bool enabled = true)
-        => TranslationManagerUiModel.Create(new EngineSnapshot(state, detail, progress, 0, 0, 0), enabled, Key, mode, "diagnostic");
+        => TranslationManagerUiModel.Create(new EngineSnapshot(state, detail, progress, 0, 0, 0), enabled, Key, mode);
 
     [Fact]
     public void Preparing_shows_progress_and_neutral_tone()

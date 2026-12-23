@@ -65,7 +65,7 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
 
     public TranslationManagerUiSnapshot UiSnapshot()
         => TranslationManagerUiModel.Create(_engine.Snapshot, Configuration.TranslationEnabled, KeyName,
-            Configuration.OriginalKeyMode, Diagnostic());
+            Configuration.OriginalKeyMode);
 
     public IReadOnlyList<PluginEvent> DrainEvents() => _events.Drain();
 
@@ -277,7 +277,8 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
         }
     }
 
-    private string Diagnostic()
+    /// <summary>Technical summary for a bug report. Walks every texture: not for every frame.</summary>
+    public string Diagnostic()
         => $"Plugin {PluginVersion?.ToString() ?? "unknown"} · FFXIV {InstalledGameVersion ?? "unknown"} · recommended {RecommendedGameVersion ?? "unknown"}\n"
             + $"Configuration v{Configuration.Version}; translation {(Configuration.TranslationEnabled ? "on" : "off")}; key 0x{Configuration.OriginalKey:X2} ({Configuration.OriginalKeyMode}); categories off: {string.Join(", ", Configuration.DisabledTextCategories.Order())}\n"
             + _engine.Report();

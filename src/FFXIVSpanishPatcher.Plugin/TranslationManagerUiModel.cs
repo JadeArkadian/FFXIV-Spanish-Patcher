@@ -13,7 +13,7 @@ public enum StatusTone
 
 /// <summary>Pure projection consumed by the ImGui layer; it owns no Dalamud or filesystem work.</summary>
 public sealed record TranslationManagerUiSnapshot(EngineState State, string Title, string Message,
-    StatusTone Tone, double? Progress, bool TranslationEnabled, string Diagnostic);
+    StatusTone Tone, double? Progress, bool TranslationEnabled);
 
 public static class TranslationManagerUiModel
 {
@@ -23,7 +23,7 @@ public static class TranslationManagerUiModel
             ? TextureCategoryCatalog.All
             : [.. TextureCategoryCatalog.All.Where(category => published.GetValueOrDefault(category.Id) > 0)];
 
-    public static TranslationManagerUiSnapshot Create(EngineSnapshot engine, bool enabled, string keyName, OriginalKeyMode mode, string diagnostic)
+    public static TranslationManagerUiSnapshot Create(EngineSnapshot engine, bool enabled, string keyName, OriginalKeyMode mode)
     {
         var (title, message, tone) = engine.State switch
         {
@@ -40,6 +40,6 @@ public static class TranslationManagerUiModel
             _ => (engine.State.ToString(), string.Empty, StatusTone.Neutral),
         };
         return new TranslationManagerUiSnapshot(engine.State, title, message, tone,
-            engine.State == EngineState.Preparing ? engine.Progress : null, enabled, diagnostic);
+            engine.State == EngineState.Preparing ? engine.Progress : null, enabled);
     }
 }

@@ -25,7 +25,6 @@ internal sealed partial class TranslationManagerWindow
 
     public void DrawWelcome()
     {
-        // Not UiSnapshot: it builds the diagnostic report, too much for every frame.
         var state = _session.State;
         if (_session.Configuration.WelcomeSeen
             || state is not (EngineState.Preparing or EngineState.Active or EngineState.RestartAfterMigration)
