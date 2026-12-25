@@ -16,9 +16,9 @@ public sealed record TextureDelta(
 
 /// <summary>
 /// Local store of downloaded textures (<c>.tex.zst</c>, verified) plus the manifest entries they
-/// were verified against. Nothing enters the cache without matching its published hash, so a file
-/// that is present is whole. Paths and dictionary names come from a downloaded manifest: one that
-/// could leave the cache directory is ignored everywhere, never joined to a path.
+/// were verified against. Nothing enters the cache without matching its published hash, and a file
+/// damaged later is deleted when it is read. Paths and dictionary names come from a downloaded
+/// manifest: one that could leave the cache directory is ignored everywhere, never joined to a path.
 /// </summary>
 public sealed class TextureCache(string directory)
 {
@@ -42,7 +42,26 @@ public sealed class TextureCache(string directory)
     /// when the texture needs none.
     /// </summary>
     public byte[]? ReadDictionary(TextureManifestEntry texture) =>
-        texture.Dictionary is null ? null : TextureCodec.Decompress(File.ReadAllBytes(DictionaryPath(texture.Dictionary)), null);
+        texture.Dictionary is null ? null : Unpack(DictionaryPath(texture.Dictionary), null);
+
+    /// <summary>A cached texture, decompressed with <see cref="ReadDictionary"/>'s result.</summary>
+    public byte[] Read(TextureManifestEntry texture, byte[]? dictionary) => Unpack(FilePath(texture.Path), dictionary);
+
+    /// <summary>A file a power cut left empty or full of zeros is deleted: the next update downloads it again.</summary>
+    private static byte[] Unpack(string path, byte[]? dictionary)
+    {
+        try
+        {
+            // An empty file decompresses to nothing, without an error.
+            var bytes = TextureCodec.Decompress(File.ReadAllBytes(path), dictionary);
+            return bytes.Length > 0 ? bytes : throw new InvalidDataException("Empty: " + path);
+        }
+        catch (Exception exception) when (exception is ZstdSharp.ZstdException or InvalidDataException)
+        {
+            File.Delete(path);
+            throw;
+        }
+    }
 
     private bool HasDictionary(string name) => dictionaries.ContainsKey(name) && File.Exists(DictionaryPath(name));
 

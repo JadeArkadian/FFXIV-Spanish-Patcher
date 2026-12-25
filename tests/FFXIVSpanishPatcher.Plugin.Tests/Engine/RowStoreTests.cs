@@ -11,15 +11,6 @@ public sealed class RowStoreTests : IDisposable
 {
     private readonly string _directory = Directory.CreateTempSubdirectory("directo-").FullName;
 
-    private sealed class OnePage(byte[] page, ExdLayout layout) : IBaseExdSource
-    {
-        public byte[]? ReadBaseExd(string exdPath) => exdPath == "exd/hoja_0_en.exd" ? page : null;
-
-        public ExdLayout? ReadStringLayout(string sheet) => sheet == "hoja" ? layout : null;
-
-        public IReadOnlyList<string> ResolveFieldNames(string sheet, int stringColumnCount) => [];
-    }
-
     private static readonly ExdLayout Layout = new(8, [0, 4]);
 
     private SpanishTextFile Build((uint, string[])[] english, (uint, string[])[] spanish, out byte[] page)
@@ -29,7 +20,8 @@ public sealed class RowStoreTests : IDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
         File.WriteAllBytes(target, SyntheticExd.BuildExd(spanish, 8));
         var cache = Path.Combine(_directory, "texts.bin");
-        SpanishTextFile.Build(Path.Combine(_directory, "tree"), new OnePage(page, Layout), "v1", cache);
+        var game = new FakeExdSource().AddPage("exd/hoja_0_en.exd", page).AddLayout("hoja", Layout);
+        SpanishTextFile.Build(Path.Combine(_directory, "tree"), game, "v1", cache);
         return new SpanishTextFile(cache);
     }
 
@@ -275,17 +267,11 @@ public sealed class RowStoreTests : IDisposable
         }
 
         var cache = Path.Combine(_directory, "dos.bin");
-        SpanishTextFile.Build(Path.Combine(_directory, "tree"), new Pages(page, Layout), "v1", cache);
+        var game = new FakeExdSource()
+            .AddPage("exd/item_0_en.exd", page).AddLayout("item", Layout)
+            .AddPage("exd/addon_0_en.exd", page).AddLayout("addon", Layout);
+        SpanishTextFile.Build(Path.Combine(_directory, "tree"), game, "v1", cache);
         return (new SpanishTextFile(cache), page);
-    }
-
-    private sealed class Pages(byte[] page, ExdLayout layout) : IBaseExdSource
-    {
-        public byte[]? ReadBaseExd(string exdPath) => exdPath is "exd/item_0_en.exd" or "exd/addon_0_en.exd" ? page : null;
-
-        public ExdLayout? ReadStringLayout(string sheet) => sheet is "item" or "addon" ? layout : null;
-
-        public IReadOnlyList<string> ResolveFieldNames(string sheet, int stringColumnCount) => [];
     }
 
     [Fact]

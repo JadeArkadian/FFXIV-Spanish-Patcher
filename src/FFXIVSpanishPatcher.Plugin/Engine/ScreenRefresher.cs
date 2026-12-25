@@ -13,11 +13,7 @@ namespace FFXIVSpanishPatcher.Plugin.Engine;
 
 /// <summary>What one press or release cost and how much of the screen it changed.</summary>
 internal sealed record ToggleReport(
-    bool ToOriginal, double ReadMs, double SwitchMs, double WriteMs,
-    int Labels, int Exact, int Composed, int Ambiguous, int Unknown, int Names)
-{
-    public double TotalMs => ReadMs + SwitchMs + WriteMs;
-}
+    bool ToOriginal, double TotalMs, int Labels, int Exact, int Composed, int Ambiguous, int Unknown, int Names);
 
 /// <summary>Changes the language of the texts already drawn. It only works on a press, a release and while held.</summary>
 internal sealed unsafe class ScreenRefresher(GameHooks hooks, INamePlateGui namePlates, IObjectTable objects)
@@ -95,10 +91,7 @@ internal sealed unsafe class ScreenRefresher(GameHooks hooks, INamePlateGui name
             nodes.Add(new Node(node, addon, shown, pointer, visible, label, plan));
         });
         var named = NamesFromRows();
-        var read = Stopwatch.GetTimestamp();
-
         hooks.Rows.Show(toOriginal, query);
-        var switched = Stopwatch.GetTimestamp();
 
         // Which sheets each window shows cells of, from its texts that only one sheet has: a node the
         // plugin wrote to points at its own copy, not at the cell. Labels do not count: every window
@@ -191,8 +184,7 @@ internal sealed unsafe class ScreenRefresher(GameHooks hooks, INamePlateGui name
         _written.Clear();
         namePlates.RequestRedraw();
         return new ToggleReport(
-            toOriginal, Ms(started, read), Ms(read, switched), Ms(switched, Stopwatch.GetTimestamp()),
-            labels, exact, composed, ambiguous, unknown, names);
+            toOriginal, Stopwatch.GetElapsedTime(started).TotalMilliseconds, labels, exact, composed, ambiguous, unknown, names);
     }
 
     /// <summary>
@@ -545,6 +537,4 @@ internal sealed unsafe class ScreenRefresher(GameHooks hooks, INamePlateGui name
         // Payload bytes decode to replacement characters, which are no letters.
         return other && Encoding.UTF8.GetString(text).Any(char.IsLetter);
     }
-
-    private static double Ms(long from, long to) => Stopwatch.GetElapsedTime(from, to).TotalMilliseconds;
 }

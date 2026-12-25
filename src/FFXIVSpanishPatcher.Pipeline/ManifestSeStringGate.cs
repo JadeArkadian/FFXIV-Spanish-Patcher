@@ -3,11 +3,11 @@ using XivSpanish.GameData;
 namespace FFXIVSpanishPatcher.Pipeline;
 
 /// <summary>
-/// The SeString gate (T-19-03): a target is only written over a source whose payload machinery it
+/// The SeString gate: a target is only written over a source whose payload machinery it
 /// preserves. A row is checked when its source carries payloads or its target carries an
 /// allow-listed standard macro; plain-text rows without a reserved target macro pass trivially.
 /// The source is the game's own column text, so the gate runs while a page is patched, on every
-/// row whose text was found. Mirrors the XivSpanish.Jsonl T-19-02 gate.
+/// row whose text was found. FFXIV-Spanish applies the same rule when it edits the corpus.
 /// </summary>
 public static class ManifestSeStringGate
 {

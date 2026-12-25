@@ -85,7 +85,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
             GameVersionReader.TryRead(DataManager.GameData.DataPath.FullName),
             ClientState.TerritoryType));
 
-    /// <summary>Checks that Dalamud-owned game data is readable without taking ownership of it.</summary>
+    /// <inheritdoc />
     public Task LoadAsync(CancellationToken cancellationToken) => _session.LoadAsync(cancellationToken);
 
     /// <inheritdoc />

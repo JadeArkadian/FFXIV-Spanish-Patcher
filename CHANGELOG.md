@@ -46,6 +46,8 @@ antes y un después en el proyecto.
 - **Descarga de texturas más ligera**: solo baja el tamaño que usa tu interfaz. Con todas las
   categorías en alta resolución son unos 130 MB, frente a los casi 300 MB de la v0.7.4. Como han
   cambiado todas, se descargan de nuevo una vez.
+- Si una textura descargada se daña, por ejemplo tras un apagón, se descarga de nuevo en el siguiente
+  arranque.
 - Si un parche cambia el código del juego del que depende el plugin, muestra **Esperando
   actualización** y el juego sigue en su idioma hasta la siguiente versión.
 - La descarga de Nexus lleva el plugin y un instalador para Windows, Mac, Linux y Steam Deck.

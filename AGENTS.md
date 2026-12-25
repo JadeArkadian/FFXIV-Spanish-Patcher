@@ -176,12 +176,11 @@ codifica, la segunda crea los diccionarios y recomprime contra ellos).
 `PatchPipeline.Run`:
 
 1. carga traducciones;
-2. abre el backend del juego instalado;
-3. agrupa por pagina EXD;
-4. por pagina: corre `ManifestSeStringGate` contra el texto real de cada fila, calcula broadcast
+2. agrupa por pagina EXD del juego instalado;
+3. por pagina: corre `ManifestSeStringGate` contra el texto real de cada fila, calcula broadcast
    para duplicados, parchea, verifica siempre la integridad y la escribe en staging;
-5. aplica contamination guard/min match rate;
-6. mueve las paginas a su destino de forma atomica.
+4. aplica contamination guard/min match rate;
+5. mueve las paginas a su destino de forma atomica.
 
 Resultados esperados:
 

@@ -7,7 +7,7 @@ namespace FFXIVSpanishPatcher.Pipeline;
 
 /// <summary>
 /// Loads translation entries from a Zstandard-compressed <see cref="TranslationBlob"/> — the
-/// <c>translations.dat</c> the app embeds as a resource (built by the <c>tools/XivSpanish.BlobBuilder</c>
+/// <c>translations.dat</c> the plugin embeds as a resource (built by the <c>tools/XivSpanish.BlobBuilder</c>
 /// tool). The blob is opened lazily so the source can wrap an embedded resource or an in-memory
 /// buffer (tests).
 /// </summary>

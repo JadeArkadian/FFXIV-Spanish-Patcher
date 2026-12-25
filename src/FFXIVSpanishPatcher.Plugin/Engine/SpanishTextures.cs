@@ -78,7 +78,7 @@ internal sealed class SpanishTextures
                 dictionary = _dictionaries.GetOrAdd(name, _ => new Lazy<byte[]?>(() => _cache.ReadDictionary(entry))).Value;
             }
 
-            var tex = TextureCodec.Decompress(File.ReadAllBytes(_cache.FilePath(gamePath)), dictionary);
+            var tex = _cache.Read(entry, dictionary);
             return HasAllPixels(tex) ? tex : null;
         }
         catch (Exception)

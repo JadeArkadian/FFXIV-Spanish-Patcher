@@ -48,6 +48,20 @@ public sealed class OriginalSwitchTests
         Assert.False(s.Update(true, true));
     }
 
+    /// <summary>Left pinned, the key would work the other way round: held, it would show the translation.</summary>
+    [Fact]
+    public void Changing_the_mode_lets_go_of_a_pinned_original()
+    {
+        var s = new OriginalSwitch { Mode = OriginalKeyMode.Toggle };
+        s.Update(true, true);
+        s.Mode = OriginalKeyMode.Toggle; // another key in the same mode: still pinned
+        Assert.True(s.Update(false, true));
+
+        s.Mode = OriginalKeyMode.Hold;
+
+        Assert.False(s.Update(false, true));
+    }
+
     [Fact]
     public void A_click_while_holding_never_leaves_the_original_stuck()
     {

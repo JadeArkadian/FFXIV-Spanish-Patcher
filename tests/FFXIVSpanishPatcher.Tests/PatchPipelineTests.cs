@@ -92,7 +92,7 @@ public sealed class PatchPipelineTests : IDisposable
     [Fact]
     public void Run_PatchesSyntheticExd_AndWritesOnlyThePatchedPages()
     {
-        var pipeline = new PatchPipeline(new ListTranslationSource(ApprovedManifest()), new FakePatchBackendFactory(BuildSource()));
+        var pipeline = new PatchPipeline(new ListTranslationSource(ApprovedManifest()), BuildSource());
 
         var result = pipeline.Run(
             Request(),
@@ -122,7 +122,7 @@ public sealed class PatchPipelineTests : IDisposable
     public void Run_CreatesAMissingOutputFolder()
     {
         var output = Path.Combine(_temp, "missing", "folder", "tree");
-        var pipeline = new PatchPipeline(new ListTranslationSource(ApprovedManifest()), new FakePatchBackendFactory(BuildSource()));
+        var pipeline = new PatchPipeline(new ListTranslationSource(ApprovedManifest()), BuildSource());
 
         var result = pipeline.Run(
             Request() with { TreeOutputPath = output },
@@ -138,7 +138,7 @@ public sealed class PatchPipelineTests : IDisposable
         // A file where the folder should be: no platform can create a directory beneath it.
         var blocker = Path.Combine(_temp, "blocker");
         File.WriteAllText(blocker, string.Empty);
-        var pipeline = new PatchPipeline(new ListTranslationSource(ApprovedManifest()), new FakePatchBackendFactory(BuildSource()));
+        var pipeline = new PatchPipeline(new ListTranslationSource(ApprovedManifest()), BuildSource());
         var events = new List<PipelineEvent>();
 
         var result = pipeline.Run(
@@ -163,7 +163,7 @@ public sealed class PatchPipelineTests : IDisposable
             .AddLayout(sheet, new ExdLayout(4, [0], 1))
             .AddFieldNames(sheet, "Column1");
         var entries = new[] { Approved(sheet, 121u, "Column1", exdPath, source, target) };
-        var pipeline = new PatchPipeline(new ListTranslationSource(entries), new FakePatchBackendFactory(baseSource));
+        var pipeline = new PatchPipeline(new ListTranslationSource(entries), baseSource);
 
         var result = pipeline.Run(Request(), cancellationToken: TestContext.Current.CancellationToken);
 
@@ -200,7 +200,7 @@ public sealed class PatchPipelineTests : IDisposable
         var events = new List<PipelineEvent>();
         var pipeline = new PatchPipeline(
             new ListTranslationSource(entries),
-            new FakePatchBackendFactory(source));
+            source);
 
         var result = pipeline.Run(
             Request(),
@@ -245,7 +245,7 @@ public sealed class PatchPipelineTests : IDisposable
 
             var events = new List<string>();
             var tree = Path.Combine(_temp, $"tree-{threads}");
-            var result = new PatchPipeline(new ListTranslationSource(entries), new FakePatchBackendFactory(source)).Run(
+            var result = new PatchPipeline(new ListTranslationSource(entries), source).Run(
                 Request() with { TreeOutputPath = tree, MaxDegreeOfParallelism = threads },
                 new SyncProgress<PipelineEvent>(item => events.Add($"{item.Component}|{item.Level}|{item.Count}|{item.Message}")),
                 TestContext.Current.CancellationToken);
@@ -282,7 +282,7 @@ public sealed class PatchPipelineTests : IDisposable
         var events = new List<PipelineEvent>();
         var pipeline = new PatchPipeline(
             new ListTranslationSource(entries),
-            new FakePatchBackendFactory(source));
+            source);
 
         var result = pipeline.Run(
             Request(),
@@ -306,7 +306,7 @@ public sealed class PatchPipelineTests : IDisposable
         var entries = ApprovedManifest()
             .Append(Approved(1u, "Source not in row", "Fuente ausente"))
             .ToList();
-        var pipeline = new PatchPipeline(new ListTranslationSource(entries), new FakePatchBackendFactory(BuildSource()));
+        var pipeline = new PatchPipeline(new ListTranslationSource(entries), BuildSource());
         var events = new List<PipelineEvent>();
 
         var result = pipeline.Run(
@@ -329,7 +329,7 @@ public sealed class PatchPipelineTests : IDisposable
         {
             Approved("Item", 9553u, "Singular", ItemExdPath, "Shiva's Diamond Bow", "Arco de diamante de Shiva"),
         };
-        var pipeline = new PatchPipeline(new ListTranslationSource(entries), new FakePatchBackendFactory(BuildItemSource()));
+        var pipeline = new PatchPipeline(new ListTranslationSource(entries), BuildItemSource());
 
         var result = pipeline.Run(Request(), cancellationToken: TestContext.Current.CancellationToken);
 
@@ -368,7 +368,7 @@ public sealed class PatchPipelineTests : IDisposable
         var entries = ApprovedManifest()
             .Append(Approved(999u, "Line<NewLine>two", "Línea dos"))
             .ToList();
-        var pipeline = new PatchPipeline(new ListTranslationSource(entries), new FakePatchBackendFactory(source));
+        var pipeline = new PatchPipeline(new ListTranslationSource(entries), source);
         var events = new List<PipelineEvent>();
 
         var result = pipeline.Run(
@@ -415,7 +415,7 @@ public sealed class PatchPipelineTests : IDisposable
             Approved("Addon", 998u, "Text", ExdPath, "Line<NewLine>two", "Línea<NewLine>dos"),
             Approved("Addon", 999u, "Text", ExdPath, "Line<NewLine>two", "Línea dos"),
         ];
-        var pipeline = new PatchPipeline(new ListTranslationSource(entries), new FakePatchBackendFactory(source));
+        var pipeline = new PatchPipeline(new ListTranslationSource(entries), source);
 
         var result = pipeline.Run(Request(), cancellationToken: TestContext.Current.CancellationToken);
 
@@ -450,7 +450,7 @@ public sealed class PatchPipelineTests : IDisposable
             Approved("Addon", 998u, "Text", ExdPath, "Line<NewLine>two", "Línea<NewLine>dos"),
             Approved("Addon", 2000u, "Text", SecondPage, "Independent Arms Mender", "Armero independiente"),
         ];
-        var pipeline = new PatchPipeline(new ListTranslationSource(entries), new FakePatchBackendFactory(source));
+        var pipeline = new PatchPipeline(new ListTranslationSource(entries), source);
 
         var result = pipeline.Run(
             Request(),
@@ -488,7 +488,7 @@ public sealed class PatchPipelineTests : IDisposable
             Approved("Addon", 1998u, "Text", SecondPage, "Line<NewLine>two", "Renglón<NewLine>dos"),
             Approved("Addon", 3000u, "Text", ThirdPage, "Independent Arms Mender", "Armero independiente"),
         ];
-        var pipeline = new PatchPipeline(new ListTranslationSource(entries), new FakePatchBackendFactory(source));
+        var pipeline = new PatchPipeline(new ListTranslationSource(entries), source);
 
         var result = pipeline.Run(Request(), cancellationToken: TestContext.Current.CancellationToken);
 
@@ -515,7 +515,7 @@ public sealed class PatchPipelineTests : IDisposable
             Approved(1u, "Independent Arms Mender", "Armero independiente"),
             Approved(2u, string.Empty, "<Gender>Guerrera<GenderEnd>"),
         ];
-        var pipeline = new PatchPipeline(new ListTranslationSource(entries), new FakePatchBackendFactory(source));
+        var pipeline = new PatchPipeline(new ListTranslationSource(entries), source);
 
         var result = pipeline.Run(Request(), cancellationToken: TestContext.Current.CancellationToken);
 
@@ -543,7 +543,7 @@ public sealed class PatchPipelineTests : IDisposable
             ], fixedSize: 4))
             .AddLayout("Addon", new ExdLayout(4, [0], 1));
         List<TranslationEntry> entries = [Approved(1u, "Independent Arms Mender", "Armero independiente")];
-        var pipeline = new PatchPipeline(new ListTranslationSource(entries), new FakePatchBackendFactory(source));
+        var pipeline = new PatchPipeline(new ListTranslationSource(entries), source);
 
         var result = pipeline.Run(
             Request(),
@@ -556,9 +556,9 @@ public sealed class PatchPipelineTests : IDisposable
     }
 
     [Fact]
-    public void Run_WhenGameDataCannotBeOpened_ReturnsGameDataError()
+    public void Run_WhenNoGamePageCanBeRead_ReturnsGameDataError()
     {
-        var pipeline = new PatchPipeline(new ListTranslationSource(ApprovedManifest()), new ThrowingBackendFactory());
+        var pipeline = new PatchPipeline(new ListTranslationSource(ApprovedManifest()), new UnreadableGame());
 
         var result = pipeline.Run(Request(), cancellationToken: TestContext.Current.CancellationToken);
 
@@ -580,7 +580,7 @@ public sealed class PatchPipelineTests : IDisposable
             .ToList();
         var pipeline = new PatchPipeline(
             new ListTranslationSource(entries),
-            new FakePatchBackendFactory(BuildSource()));
+            BuildSource());
 
         var result = pipeline.Run(Request(), cancellationToken: TestContext.Current.CancellationToken);
 
@@ -603,7 +603,7 @@ public sealed class PatchPipelineTests : IDisposable
             .AddLayout("RemovedPage", new ExdLayout(4, [0], 1));
         var pipeline = new PatchPipeline(
             new ListTranslationSource(entries),
-            new FakePatchBackendFactory(source));
+            source);
 
         var result = pipeline.Run(Request(), cancellationToken: TestContext.Current.CancellationToken);
 
@@ -628,7 +628,7 @@ public sealed class PatchPipelineTests : IDisposable
             .AddLayout("Subrow", new ExdLayout(4, [0], 2));
         var pipeline = new PatchPipeline(
             new ListTranslationSource(entries),
-            new FakePatchBackendFactory(source));
+            source);
 
         var result = pipeline.Run(Request(), cancellationToken: TestContext.Current.CancellationToken);
 
@@ -654,7 +654,7 @@ public sealed class PatchPipelineTests : IDisposable
             .AddLayout("Damaged", new ExdLayout(4, [0], 1));
         var pipeline = new PatchPipeline(
             new ListTranslationSource(entries),
-            new FakePatchBackendFactory(source));
+            source);
 
         var result = pipeline.Run(Request(), cancellationToken: TestContext.Current.CancellationToken);
 
@@ -670,7 +670,7 @@ public sealed class PatchPipelineTests : IDisposable
         var entries = DriftedManifest();
         var pipeline = new PatchPipeline(
             new ListTranslationSource(entries),
-            new FakePatchBackendFactory(BuildSingleRowSource()));
+            BuildSingleRowSource());
         var events = new List<PipelineEvent>();
 
         var result = pipeline.Run(
@@ -694,7 +694,7 @@ public sealed class PatchPipelineTests : IDisposable
         var entries = new[] { Approved(1u, "Not present", "No presente") };
         var pipeline = new PatchPipeline(
             new ListTranslationSource(entries),
-            new FakePatchBackendFactory(BuildSource()));
+            BuildSource());
 
         var result = pipeline.Run(Request(), cancellationToken: TestContext.Current.CancellationToken);
 
@@ -710,7 +710,7 @@ public sealed class PatchPipelineTests : IDisposable
     {
         var previous = Path.Combine(Directory.CreateDirectory(Request().TreeOutputPath).FullName, "previous");
         File.WriteAllText(previous, "kept");
-        var pipeline = new PatchPipeline(new ListTranslationSource(ApprovedManifest()), new FakePatchBackendFactory(BuildSource()));
+        var pipeline = new PatchPipeline(new ListTranslationSource(ApprovedManifest()), BuildSource());
 
         var result = pipeline.Run(Request(), cancellationToken: TestContext.Current.CancellationToken);
 
@@ -729,7 +729,7 @@ public sealed class PatchPipelineTests : IDisposable
     {
         var pipeline = new PatchPipeline(
             new ListTranslationSource([.. DriftedManifest().Skip(1)]),
-            new FakePatchBackendFactory(BuildSingleRowSource()));
+            BuildSingleRowSource());
         var events = new List<PipelineEvent>();
         var leftover = Path.Combine(Request().StagingPath, "killed-run");
         Directory.CreateDirectory(leftover);
@@ -763,10 +763,15 @@ public sealed class PatchPipelineTests : IDisposable
     private static byte[] ReadExd(PatchResult result, string exdGamePath)
         => File.ReadAllBytes(Path.Combine(result.OutputPath!, exdGamePath));
 
-    private sealed class ThrowingBackendFactory : IPatchBackendFactory
+    private sealed class UnreadableGame : IBaseExdSource
     {
-        public IPatchBackend Open(PatchRequest request)
-            => throw new DirectoryNotFoundException("no sqpack");
+        public ExdResolution ResolveExd(TranslationSourceKey key) => ExdResolution.Resolved(key.ExdPath!);
+
+        public byte[]? ReadBaseExd(string exdPath) => throw new IOException("no sqpack");
+
+        public ExdLayout? ReadStringLayout(string sheet) => new ExdLayout(4, [0], 1);
+
+        public IReadOnlyList<string> ResolveFieldNames(string sheet, int stringColumnCount) => [];
     }
 }
 

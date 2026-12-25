@@ -3,25 +3,25 @@ namespace FFXIVSpanishPatcher.Pipeline;
 /// <summary>Terminal outcome of a pipeline run.</summary>
 public enum PatchOutcome
 {
-    /// <summary>Package built, every replacement applied.</summary>
+    /// <summary>Pages written, every replacement applied.</summary>
     Ok,
 
-    /// <summary>Package built but some replacements were missed (still usable).</summary>
+    /// <summary>Pages written, but some replacements were missed (still usable).</summary>
     PackagedWithMisses,
 
-    /// <summary>No packageable entries exist. Nothing was written.</summary>
+    /// <summary>No translation applies to this game version. Nothing was written.</summary>
     NothingToPackage,
 
     /// <summary>Base EXD looks contaminated / already translated. Aborted before writing.</summary>
     Contaminated,
 
-    /// <summary>The generated package failed structural validation.</summary>
+    /// <summary>The translations could not be loaded.</summary>
     ValidationFailed,
 
-    /// <summary>The game data could not be opened/read (bad path, missing sqpack, ...).</summary>
+    /// <summary>No page of the game could be read.</summary>
     GameDataError,
 
-    /// <summary>The package could not be written or promoted to its final location.</summary>
+    /// <summary>The pages could not be written or moved to their destination.</summary>
     OutputError,
 }
 
@@ -67,7 +67,7 @@ public sealed record PatchResult(
     string? OutputPath,
     PatchStatistics Statistics)
 {
-    /// <summary>True when a usable package was produced.</summary>
+    /// <summary>True when the pages were written and can be used.</summary>
     public bool Success => Outcome is PatchOutcome.Ok or PatchOutcome.PackagedWithMisses;
 
     public int Pages => Statistics.PatchedPages;

@@ -118,11 +118,10 @@ internal static class TextCache
     {
         var tree = Path.Combine(workDirectory, "tree");
         Delete(tree);
-        var resolver = new ExdResolver(game);
-        var source = new ClientExdSource(resolver);
+        var source = new ClientExdSource(new ExdResolver(game));
         var pipeline = new PatchPipeline(
             EmbeddedTranslationSource.FromAssemblyResource(typeof(TextCache).Assembly, "FFXIVSpanishTranslationManager.translations.dat"),
-            new Backends(resolver, source));
+            source);
         Run(
             pipeline,
             new PatchRequest
@@ -175,11 +174,5 @@ internal static class TextCache
 
             next?.Report(value);
         }
-    }
-
-    /// <summary>Shares one resolver between the pipeline and the comparison with the game's pages.</summary>
-    private sealed class Backends(ExdResolver resolver, IBaseExdSource source) : IPatchBackendFactory
-    {
-        public IPatchBackend Open(PatchRequest request) => new DalamudPatchBackend(resolver, source);
     }
 }

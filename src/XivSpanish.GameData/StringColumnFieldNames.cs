@@ -1,6 +1,14 @@
 namespace XivSpanish.Translation;
 
 /// <summary>
+/// One string-bearing member of a generated sheet type, in declaration order. A scalar member
+/// (e.g. <c>ReadOnlySeString Singular</c>) owns exactly one string column; a collection member
+/// (e.g. <c>Collection&lt;ReadOnlySeString&gt; Talk</c>) owns a contiguous run of string columns
+/// whose cardinality is not present in the type and must be inferred from the EXH column count.
+/// </summary>
+public readonly record struct StringColumnMember(string Name, bool IsCollection);
+
+/// <summary>
 /// Names the string columns of a hash-mismatched sheet read through the RawRow fallback.
 /// <para>
 /// When a sheet's generated row type fails its column-hash check (e.g. <c>Status</c> after
@@ -12,14 +20,6 @@ namespace XivSpanish.Translation;
 /// back to a stable <c>Column{index}</c> label so output stays deterministic.
 /// </para>
 /// </summary>
-/// <summary>
-/// One string-bearing member of a generated sheet type, in declaration order. A scalar member
-/// (e.g. <c>ReadOnlySeString Singular</c>) owns exactly one string column; a collection member
-/// (e.g. <c>Collection&lt;ReadOnlySeString&gt; Talk</c>) owns a contiguous run of string columns
-/// whose cardinality is not present in the type and must be inferred from the EXH column count.
-/// </summary>
-public readonly record struct StringColumnMember(string Name, bool IsCollection);
-
 public static class StringColumnFieldNames
 {
     /// <summary>

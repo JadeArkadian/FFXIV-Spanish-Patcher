@@ -107,32 +107,12 @@ internal sealed class TranslationManagerSession : IAsyncDisposable
 
     public void SetTextCategory(string domain, bool enabled)
         => Change(
-            configuration =>
-            {
-                if (enabled)
-                {
-                    configuration.DisabledTextCategories.Remove(domain);
-                }
-                else
-                {
-                    configuration.DisabledTextCategories.Add(domain);
-                }
-            },
+            configuration => _ = enabled ? configuration.DisabledTextCategories.Remove(domain) : configuration.DisabledTextCategories.Add(domain),
             () => _engine.SetInactiveTextCategories(new HashSet<string>(Configuration.DisabledTextCategories)));
 
     public void SetTextureCategory(string id, bool enabled)
         => Change(
-            configuration =>
-            {
-                if (enabled)
-                {
-                    configuration.DisabledTextureCategories.Remove(id);
-                }
-                else
-                {
-                    configuration.DisabledTextureCategories.Add(id);
-                }
-            },
+            configuration => _ = enabled ? configuration.DisabledTextureCategories.Remove(id) : configuration.DisabledTextureCategories.Add(id),
             () => _engine.SetInactiveTextureCategories(new HashSet<string>(Configuration.DisabledTextureCategories)));
 
     public void PurgeTextures() => _dalamud.Framework.RunOnFrameworkThread(_engine.PurgeTextures);

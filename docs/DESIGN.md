@@ -65,8 +65,7 @@ los textos igual. Se sincroniza a mano, según `src/XivSpanish.GameData/SHARED.m
 
 ```text
 ITranslationSource      carga corpus embebido o fixtures
-IPatchBackend           resuelve sheets/rows y expone IBaseExdSource
-IPatchBackendFactory    abre cliente real o backend sintético
+IBaseExdSource          páginas y textos originales: juego instalado o EXD sintético
 PatchPipeline           orquesta y emite PipelineEvent
 ```
 
@@ -83,7 +82,7 @@ flowchart LR
   F --> I["Promover atómicamente"]
 ```
 
-`IPatchBackend.ResolveExd` devuelve `Resolved`, `MissingSheet` o `UnresolvedRow`. El pipeline sigue
+`IBaseExdSource.ResolveExd` devuelve `Resolved`, `MissingSheet` o `UnresolvedRow`. El pipeline sigue
 con las páginas válidas, emite sus avisos y devuelve estadísticas estructuradas.
 
 ### Salida
@@ -168,7 +167,7 @@ coincide ninguno, la preparación falla.
 - `NothingToPackage`: no hay ninguna página que escribir.
 - `Contaminated`: ningún texto coincide con el juego.
 - `ValidationFailed`: no se pudo cargar el corpus.
-- `GameDataError`: no se pudo abrir o leer la instalación.
+- `GameDataError`: no se pudo leer ninguna página del juego.
 - `OutputError`: fallo al escribir o promover.
 
 El resultado incluye `PatchStatistics`. El resumen de lo omitido va al log. Si falla, el último aviso de error del pipeline va al log y al
@@ -337,7 +336,7 @@ descarga de la distribución oficial y nunca se redistribuyen.
 
 ## Estrategia de pruebas
 
-- pipeline y outcomes con backend en memoria;
+- pipeline y outcomes con páginas del juego en memoria;
 - EXD sintético para parcheo, broadcast, aliases e integridad;
 - hojas/páginas ausentes, `misses`, mismatch y cero aplicadas;
 - promoción transaccional y preservación de salida;

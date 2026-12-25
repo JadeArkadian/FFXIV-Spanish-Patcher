@@ -86,31 +86,49 @@ public sealed class SpanishTexturesTests : IDisposable
         Assert.Null(Open().Read(Icon));
     }
 
+    /// <summary>What is published: the texture and the dictionary it needs.</summary>
+    private TextureManifest StoreWithDictionary(byte[] tex)
+    {
+        var dictionary = Tex(64, seed: 2);
+        var cache = new TextureCache(_directory);
+        var published = TextureCodec.Compress(dictionary, null);
+        var dictionaryEntry = new TextureDictionaryEntry("icons", Convert.ToHexStringLower(SHA256.HashData(published)), published.Length);
+        Assert.True(cache.StoreDictionary(dictionaryEntry, published));
+        var compressed = TextureCodec.Compress(tex, dictionary);
+        var entry = Entry(Icon, compressed, "icons");
+        Assert.True(cache.Store(entry, compressed));
+        cache.Flush();
+        return new TextureManifest(TextureManifest.CurrentSchema, [entry], [dictionaryEntry]);
+    }
+
     [Fact]
     public void Reads_with_dictionary()
     {
         var tex = Tex(64);
-        var dictionary = Tex(64, seed: 2);
-        var cache = new TextureCache(_directory);
-        var published = TextureCodec.Compress(dictionary, null);
-        Assert.True(cache.StoreDictionary(new TextureDictionaryEntry("icons", Convert.ToHexStringLower(SHA256.HashData(published)), published.Length), published));
-        var compressed = TextureCodec.Compress(tex, dictionary);
-        Assert.True(cache.Store(Entry(Icon, compressed, "icons"), compressed));
-        cache.Flush();
+        StoreWithDictionary(tex);
 
         var textures = Open();
 
         Assert.Equal(tex, textures.Read(Icon));
     }
 
-    [Fact]
-    public void Corrupt_file_reads_null()
+    /// <summary>A power cut right after the download can leave a file empty or full of zeros.</summary>
+    [Theory]
+    [InlineData(false, 0)]
+    [InlineData(false, 100)]
+    [InlineData(true, 0)]
+    [InlineData(true, 100)]
+    public void A_damaged_file_reads_null_and_is_downloaded_again(bool dictionary, int zeros)
     {
-        Store(Icon, Tex(64));
-        var textures = Open();
-        File.WriteAllBytes(new TextureCache(_directory).FilePath(Icon), [1, 2, 3, 4]);
+        var published = StoreWithDictionary(Tex(64));
+        var cache = new TextureCache(_directory);
+        File.WriteAllBytes(dictionary ? cache.DictionaryPath("icons") : cache.FilePath(Icon), new byte[zeros]);
 
-        Assert.Null(textures.Read(Icon));
+        Assert.Null(Open().Read(Icon));
+
+        var update = new TextureCache(_directory).Diff(published);
+        Assert.Equal(published.Textures, update.ToDownload);
+        Assert.Equal(dictionary ? published.Dictionaries : [], update.Dictionaries);
     }
 
     [Fact]

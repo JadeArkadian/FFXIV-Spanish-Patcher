@@ -30,31 +30,14 @@ internal sealed class FakeExdSource : IBaseExdSource
         return this;
     }
 
+    /// <summary>The fixtures name each row's page, as the corpus does.</summary>
+    public ExdResolution ResolveExd(TranslationSourceKey key)
+        => string.IsNullOrWhiteSpace(key.ExdPath) ? ExdResolution.UnresolvedRow() : ExdResolution.Resolved(key.ExdPath);
+
     public byte[]? ReadBaseExd(string exdPath) => _pages.GetValueOrDefault(exdPath);
 
     public ExdLayout? ReadStringLayout(string sheet) => _layouts.TryGetValue(sheet, out var layout) ? layout : null;
 
     public IReadOnlyList<string> ResolveFieldNames(string sheet, int stringColumnCount)
         => _fieldNames.GetValueOrDefault(sheet) ?? [];
-}
-
-/// <summary>Backend over a <see cref="FakeExdSource"/>; resolves EXD paths straight from the source
-/// key's own <c>ExdPath</c> (the fixtures set it), so no client is ever opened.</summary>
-internal sealed class FakePatchBackend(IBaseExdSource source) : IPatchBackend
-{
-    public IBaseExdSource BaseSource { get; } = source;
-
-    public ExdResolution ResolveExd(TranslationSourceKey key)
-        => string.IsNullOrWhiteSpace(key.ExdPath)
-            ? ExdResolution.UnresolvedRow()
-            : ExdResolution.Resolved(key.ExdPath);
-
-    public void Dispose()
-    {
-    }
-}
-
-internal sealed class FakePatchBackendFactory(IBaseExdSource source) : IPatchBackendFactory
-{
-    public IPatchBackend Open(PatchRequest request) => new FakePatchBackend(source);
 }

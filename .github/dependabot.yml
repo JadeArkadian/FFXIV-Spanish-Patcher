@@ -19,7 +19,6 @@ updates:
     groups:
       test-stack:
         patterns:
-          - "Microsoft.NET.Test.Sdk"
           - "xunit*"
         update-types:
           - "minor"

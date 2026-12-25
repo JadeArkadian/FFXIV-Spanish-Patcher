@@ -7,11 +7,10 @@ namespace FFXIVSpanishPatcher.Pipeline;
 public readonly record struct GuardResult(bool Contaminated, double MatchRate, int EvaluatedEntries);
 
 /// <summary>
-/// Detects a base EXD that is contaminated by an installed mod (e.g. already translated by
-/// TexTools/Penumbra). The packager matches replacements by English source content; if the base
-/// is no longer vanilla the sources stop matching and <c>applied</c> collapses while "source not
-/// present" misses spike, silently producing a near-empty <c>.pmp</c>. This guard turns that
-/// silent failure into a loud abort.
+/// Detects game pages that are no longer the original, such as ones another mod has already
+/// translated. A text is found by its English source, so on those pages <c>applied</c> collapses
+/// while "source not present" misses spike. Without this guard the result would be nearly empty and
+/// nothing would say why.
 /// </summary>
 public static class ContaminationGuard
 {

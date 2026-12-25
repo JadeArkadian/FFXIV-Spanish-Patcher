@@ -4,10 +4,7 @@ using LuminaGameData = Lumina.GameData;
 
 namespace XivSpanish.GameData;
 
-/// <summary>
-/// Concrete EXD page that backs a sheet row, including the game-relative path a
-/// Penumbra <c>default_mod.json</c> redirect must target.
-/// </summary>
+/// <summary>Concrete EXD page that backs a sheet row.</summary>
 /// <param name="GamePath">Lowercased game path, e.g. <c>exd/enpcresident_0_en.exd</c>.</param>
 /// <param name="PageStartId">First row id of the page.</param>
 /// <param name="RowCount">Row count declared by the page.</param>

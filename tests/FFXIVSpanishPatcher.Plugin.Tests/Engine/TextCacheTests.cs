@@ -14,14 +14,8 @@ public sealed class TextCacheTests : IDisposable
 
     public TextCacheTests() => _path = TextCache.PathOf(_dir, "a");
 
-    private sealed class OnePage(byte[] page, ExdLayout layout) : IBaseExdSource
-    {
-        public byte[]? ReadBaseExd(string exdPath) => exdPath == "exd/item_0_en.exd" ? page : null;
-
-        public ExdLayout? ReadStringLayout(string sheet) => sheet == "item" ? layout : null;
-
-        public IReadOnlyList<string> ResolveFieldNames(string sheet, int stringColumnCount) => [];
-    }
+    private static FakeExdSource Game(byte[] page)
+        => new FakeExdSource().AddPage("exd/item_0_en.exd", page).AddLayout("item", new ExdLayout(8, [0, 4]));
 
     /// <summary>One Item page in English and its Spanish copy, as the pipeline's tree would hold them.</summary>
     private void BuildSynthetic(string path, string stamp)
@@ -30,7 +24,7 @@ public sealed class TextCacheTests : IDisposable
         var target = Path.Combine(_dir, "tree", "files", "exd", "item_0_en.exd");
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
         File.WriteAllBytes(target, SyntheticExd.BuildExd([(1u, ["Poción", "Restaura PV."]), (2u, ["Éter", "Restores MP."])], 8));
-        SpanishTextFile.Build(Path.Combine(_dir, "tree"), new OnePage(english, new ExdLayout(8, [0, 4])), stamp, path);
+        SpanishTextFile.Build(Path.Combine(_dir, "tree"), Game(english), stamp, path);
     }
 
     private static void Truncate(string path, bool half)
@@ -106,7 +100,7 @@ public sealed class TextCacheTests : IDisposable
         var target = Path.Combine(_dir, "tree", "files", "exd", "item_0_en.exd");
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
         File.WriteAllBytes(target, SyntheticExd.BuildExd([(1u, ["No", "No"]), (2u, ["No", "Espada"]), (3u, ["Interior", "x"]), (4u, ["Interior", "x"]), (5u, ["Arion", "Arion"])], 8));
-        SpanishTextFile.Build(Path.Combine(_dir, "tree"), new OnePage(english, new ExdLayout(8, [0, 4])), "a", _path);
+        SpanishTextFile.Build(Path.Combine(_dir, "tree"), Game(english), "a", _path);
 
         using var f = TextCache.TryOpen(_path, "a")!;
         Assert.True(f.UsuallyUnchanged("No"u8));
@@ -140,21 +134,16 @@ public sealed class TextCacheTests : IDisposable
         Assert.True(File.Exists(_path));
     }
 
-    private sealed class UnreadableGame : IPatchBackendFactory
-    {
-        public IPatchBackend Open(PatchRequest request) => throw new IOException("The disk is full");
-    }
-
-    /// <summary>"GameDataError" alone does not tell a full disk from a broken install.</summary>
+    /// <summary>The outcome alone does not tell a full disk from a broken install.</summary>
     [Fact]
     public void A_failed_run_says_why()
     {
-        var pipeline = new PatchPipeline(new ListTranslationSource([]), new UnreadableGame());
+        var pipeline = new PatchPipeline(new ListTranslationSource([]), new FakeExdSource());
         var request = new PatchRequest { TreeOutputPath = Path.Combine(_dir, "tree"), StagingPath = Path.Combine(_dir, "staging") };
 
         var failure = Assert.Throws<InvalidOperationException>(() => TextCache.Run(pipeline, request, null, CancellationToken.None));
 
-        Assert.Equal("The pipeline ended with GameDataError: The disk is full", failure.Message);
+        Assert.Equal("The pipeline ended with NothingToPackage: No translation belongs to a page of this game version.", failure.Message);
     }
 
     /// <summary>With no game to read, building again would throw: the texts of the other client have to be used.</summary>

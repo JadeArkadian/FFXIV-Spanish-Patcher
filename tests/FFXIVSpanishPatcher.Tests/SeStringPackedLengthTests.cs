@@ -22,6 +22,20 @@ public sealed class SeStringPackedLengthTests
         }
     }
 
+    // Object 2015394 is packed as F6 1E C0 A2. C0 A2 has the shape of a UTF-8 character and is none:
+    // read as text, the number came back as other bytes.
+    [Theory]
+    [InlineData(new byte[] { 0xF6, 0x1E, 0xC0, 0xA2 })]
+    [InlineData(new byte[] { 0xF6, 0xE0, 0x80, 0x80 })]
+    [InlineData(new byte[] { 0xF6, 0xED, 0xA0, 0x80 })]
+    [InlineData(new byte[] { 0xFE, 0xF4, 0x90, 0x80, 0x80 })]
+    public void Parser_BytesThatOnlyLookLikeUtf8AreKept(byte[] number)
+    {
+        byte[] text = [(byte)'a', 0x02, 0x20, (byte)(number.Length + 1), .. number, 0x03, (byte)'b', 0x00];
+
+        Assert.Equal(text, SeStringTree.Serialize(SeStringTree.Parse(text)));
+    }
+
     // A top length byte of 0x80 or more reads as a negative length; it must not index the array.
     [Fact]
     public void Parsers_ALengthThatReadsNegativeIsNotALength()

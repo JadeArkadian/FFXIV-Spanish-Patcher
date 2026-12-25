@@ -21,12 +21,12 @@ public sealed class PatchPipeline
     private const double MinMatchRate = 0.5;
 
     private readonly ITranslationSource _translations;
-    private readonly IPatchBackendFactory _backendFactory;
+    private readonly IBaseExdSource _source;
 
-    public PatchPipeline(ITranslationSource translations, IPatchBackendFactory backendFactory)
+    public PatchPipeline(ITranslationSource translations, IBaseExdSource source)
     {
         _translations = translations;
-        _backendFactory = backendFactory;
+        _source = source;
     }
 
     public PatchResult Run(
@@ -117,250 +117,229 @@ public sealed class PatchPipeline
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        // 2. Open the game-data backend (live client or vanilla snapshot).
-        Report(PipelineComponent.Extractor, "Checking the game's base files...");
-        IPatchBackend backend;
+        // 2. Group candidates by EXD page path.
+        Report(PipelineComponent.Extractor, "Finding the game's pages...");
+        var pages = new Dictionary<string, PagePatch>(StringComparer.OrdinalIgnoreCase);
+        var unresolvedBySheet = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var missingBySheet = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var entry in entries)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!PackageableEntry.IsPackageable(entry))
+            {
+                continue;
+            }
+
+            var key = entry.SourceKey!;
+            var resolution = _source.ResolveExd(key);
+            if (resolution.Kind == ExdResolutionKind.MissingSheet)
+            {
+                missingSheets.Add(key.Sheet);
+                missingSheetEntries++;
+                Increment(missingBySheet, key.Sheet);
+                continue;
+            }
+
+            if (resolution.Kind != ExdResolutionKind.Resolved || resolution.Path is null)
+            {
+                unresolvedRows++;
+                Increment(unresolvedBySheet, key.Sheet);
+                continue;
+            }
+
+            var exdPath = resolution.Path;
+            if (!pages.TryGetValue(exdPath, out var page))
+            {
+                page = new PagePatch(key.Sheet);
+                pages[exdPath] = page;
+            }
+
+            page.AddManifest(
+                key.RowId!.Value,
+                new StringReplacement(entry.Fingerprint, entry.Target, string.IsNullOrWhiteSpace(key.Field) ? null : key.Field),
+                Conflict);
+        }
+
+        foreach (var (sheet, count) in missingBySheet.OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase))
+        {
+            Report(
+                PipelineComponent.Extractor,
+                $"skipped sheet {sheet}: not in this game version ({count} entries)",
+                PipelineLevel.Warning,
+                count);
+        }
+
+        foreach (var (sheet, count) in unresolvedBySheet.OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase))
+        {
+            Report(
+                PipelineComponent.Extractor,
+                $"skipped {count} rows of {sheet}: they belong to no page of this game version",
+                PipelineLevel.Warning,
+                count);
+        }
+
+        if (pages.Count == 0)
+        {
+            Report(PipelineComponent.Pipeline, "No translation belongs to a page of this game version.", PipelineLevel.Error);
+            return PatchResult.Failure(PatchOutcome.NothingToPackage, Statistics());
+        }
+
+        // 3. Broadcast table: approved target per sheet+field+source (ambiguous source -> null).
+        var broadcast = BuildBroadcastCatalog(entries);
+
+        // 3b. Payload twins across pages. A page only sees its own translated rows, so a
+        // duplicate whose byte-identical twin is translated on another page of the sheet stayed
+        // in English. Read before any page is patched, from the same gate-approved rows each
+        // page uses on its own; single-page sheets need nothing beyond what the page sees.
+        var payloadCatalogs = BuildPayloadSignatureCatalogs(_source, pages, workers, cancellationToken);
+
+        // 4. Patch each page into an isolated per-run staging tree.
+        // A run that was killed never reached its own cleanup: its tree is still in here.
+        DeleteDirectoryBestEffort(request.StagingPath);
+        var runStaging = Path.Combine(request.StagingPath, Guid.NewGuid().ToString("N"));
+        var missedAbsentSource = 0;
+        var gameReadErrors = 0;
         try
         {
-            backend = _backendFactory.Open(request);
-        }
-        catch (Exception exception) when (exception is DirectoryNotFoundException
-                                          or FileNotFoundException
-                                          or UnauthorizedAccessException
-                                          or IOException
-                                          or InvalidDataException)
-        {
-            Report(PipelineComponent.Extractor, exception.Message, PipelineLevel.Error);
-            return PatchResult.Failure(PatchOutcome.GameDataError, Statistics());
-        }
-
-        using (backend)
-        {
-            Report(PipelineComponent.Extractor, "Base files checked", PipelineLevel.Ok);
-
-            // 3. Group candidates by EXD page path.
-            var pages = new Dictionary<string, PagePatch>(StringComparer.OrdinalIgnoreCase);
-            var unresolvedBySheet = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-            var missingBySheet = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-            foreach (var entry in entries)
+            // Game reads stay serialized: the partitioner pulls one page at a time under its own
+            // lock, so the game's files are never read concurrently. Only the CPU work fans out,
+            // and results come back in page order so counters, events and files stay deterministic.
+            IEnumerable<PageWork> ReadPages()
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (!PackageableEntry.IsPackageable(entry))
+                foreach (var (exdPath, page) in pages)
                 {
-                    continue;
+                    yield return ReadPage(_source, exdPath, page);
                 }
-
-                var key = entry.SourceKey!;
-                var resolution = backend.ResolveExd(key);
-                if (resolution.Kind == ExdResolutionKind.MissingSheet)
-                {
-                    missingSheets.Add(key.Sheet);
-                    missingSheetEntries++;
-                    Increment(missingBySheet, key.Sheet);
-                    continue;
-                }
-
-                if (resolution.Kind != ExdResolutionKind.Resolved || resolution.Path is null)
-                {
-                    unresolvedRows++;
-                    Increment(unresolvedBySheet, key.Sheet);
-                    continue;
-                }
-
-                var exdPath = resolution.Path;
-                if (!pages.TryGetValue(exdPath, out var page))
-                {
-                    page = new PagePatch(key.Sheet);
-                    pages[exdPath] = page;
-                }
-
-                page.AddManifest(
-                    key.RowId!.Value,
-                    new StringReplacement(entry.Fingerprint, entry.Target, string.IsNullOrWhiteSpace(key.Field) ? null : key.Field),
-                    Conflict);
             }
 
-            foreach (var (sheet, count) in missingBySheet.OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase))
+            var finishedPages = Partitioner
+                .Create(ReadPages(), EnumerablePartitionerOptions.NoBuffering)
+                .AsParallel()
+                .AsOrdered()
+                .WithDegreeOfParallelism(workers)
+                .WithCancellation(cancellationToken)
+                .Select(work => PatchPage(
+                    work,
+                    broadcast,
+                    payloadCatalogs.GetValueOrDefault(work.Page.Sheet)));
+
+            foreach (var work in finishedPages)
             {
+                work.Failure?.Throw();
+                var exdPath = work.ExdPath;
+                var page = work.Page;
+                foreach (var pageEvent in work.Events)
+                {
+                    progress?.Report(pageEvent);
+                }
+
+                if (work.Skip is { } skip)
+                {
+                    if (work.ReadFailed)
+                    {
+                        gameReadErrors++;
+                    }
+
+                    SkipPage(skip, exdPath, page, work.SkipMessage!);
+                    continue;
+                }
+
+                // SeString gate: rows left out because their target does not fit the game's text.
+                unsafeSeStringEntries += work.UnsafeEntries;
+
+                var result = work.Result!;
+                appliedWrites += result.Applied;
+                rowMisses += result.Missed.Count;
+                foreach (var miss in result.Missed)
+                {
+                    if (miss.Reason == ContaminationGuard.AbsentSourceReason)
+                    {
+                        missedAbsentSource++;
+                    }
+                }
+
+                if (result.Applied > 0)
+                {
+                    WritePage(runStaging, exdPath, result.Bytes);
+                    patchedPages++;
+                }
+                else
+                {
+                    skippedPages++;
+                }
+
                 Report(
-                    PipelineComponent.Extractor,
-                    $"skipped sheet {sheet}: not in this game version ({count} entries)",
-                    PipelineLevel.Warning,
-                    count);
+                    PipelineComponent.Patcher,
+                    PageResultMessage(page.Sheet, result.Missed),
+                    result.Missed.Count == 0 ? PipelineLevel.Ok : PipelineLevel.Warning,
+                    result.Applied);
             }
 
-            foreach (var (sheet, count) in unresolvedBySheet.OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase))
+            if (unsafeSeStringEntries > 0)
             {
-                Report(
-                    PipelineComponent.Extractor,
-                    $"skipped {count} rows of {sheet}: they belong to no page of this game version",
-                    PipelineLevel.Warning,
-                    count);
+                Report(PipelineComponent.Pipeline,
+                    $"SeString gate: skipped {unsafeSeStringEntries} rows with an incompatible SeString; continuing with the rest.", PipelineLevel.Warning);
             }
 
-            if (pages.Count == 0)
+            // 5. Guard over readable rows only. Missing sheets/pages never lower this rate. Before the
+            // empty-package check: a fully contaminated base applies nothing, and must say why.
+            var guard = ContaminationGuard.Evaluate(
+                appliedWrites,
+                missedAbsentSource,
+                MinMatchRate,
+                minVolume: 50);
+            if (guard.Contaminated)
             {
-                Report(PipelineComponent.Pipeline, "No translation belongs to a page of this game version.", PipelineLevel.Error);
+                // Best effort keeps the pages that did match. With none, there is nothing to
+                // keep, and "empty package" would hide the cause.
+                if (appliedWrites == 0)
+                {
+                    Report(PipelineComponent.Pipeline,
+                        $"Base EXD contaminated or incompatible (match {guard.MatchRate:P1} < threshold {MinMatchRate:P1}). " +
+                        "Use a clean game install.",
+                        PipelineLevel.Error);
+                    return PatchResult.Failure(PatchOutcome.Contaminated, Statistics());
+                }
+
+                Report(PipelineComponent.Pipeline,
+                    $"Best-effort compatibility: low match ({guard.MatchRate:P1}); the valid pages are kept.",
+                    PipelineLevel.Warning);
+            }
+
+            if (appliedWrites == 0)
+            {
+                if (gameReadErrors > 0 && gameReadErrors == pages.Count)
+                {
+                    Report(PipelineComponent.Extractor,
+                        "Could not read any game page; check the install and its permissions.",
+                        PipelineLevel.Error);
+                    return PatchResult.Failure(PatchOutcome.GameDataError, Statistics());
+                }
+
+                Report(PipelineComponent.Pipeline,
+                    "No translation was applied.",
+                    PipelineLevel.Error);
                 return PatchResult.Failure(PatchOutcome.NothingToPackage, Statistics());
             }
 
-            // 4. Broadcast table: approved target per sheet+field+source (ambiguous source -> null).
-            var broadcast = BuildBroadcastCatalog(entries);
-
-            // 4b. Payload twins across pages. A page only sees its own translated rows, so a
-            // duplicate whose byte-identical twin is translated on another page of the sheet stayed
-            // in English. Read before any page is patched, from the same gate-approved rows each
-            // page uses on its own; single-page sheets need nothing beyond what the page sees.
-            var payloadCatalogs = BuildPayloadSignatureCatalogs(backend.BaseSource, pages, workers, cancellationToken);
-
-            // 5. Patch each page into an isolated per-run staging tree.
-            // A run that was killed never reached its own cleanup: its tree is still in here.
-            DeleteDirectoryBestEffort(request.StagingPath);
-            var runStaging = Path.Combine(request.StagingPath, Guid.NewGuid().ToString("N"));
-            var missedAbsentSource = 0;
-            var gameReadErrors = 0;
-            try
-            {
-                // Game reads stay serialized: the partitioner pulls one page at a time under its own
-                // lock, so the backend never sees concurrent access. Only the CPU work fans out,
-                // and results come back in page order so counters, events and files stay deterministic.
-                IEnumerable<PageWork> ReadPages()
-                {
-                    foreach (var (exdPath, page) in pages)
-                    {
-                        yield return ReadPage(backend.BaseSource, exdPath, page);
-                    }
-                }
-
-                var finishedPages = Partitioner
-                    .Create(ReadPages(), EnumerablePartitionerOptions.NoBuffering)
-                    .AsParallel()
-                    .AsOrdered()
-                    .WithDegreeOfParallelism(workers)
-                    .WithCancellation(cancellationToken)
-                    .Select(work => PatchPage(
-                        work,
-                        broadcast,
-                        payloadCatalogs.GetValueOrDefault(work.Page.Sheet)));
-
-                foreach (var work in finishedPages)
-                {
-                    work.Failure?.Throw();
-                    var exdPath = work.ExdPath;
-                    var page = work.Page;
-                    foreach (var pageEvent in work.Events)
-                    {
-                        progress?.Report(pageEvent);
-                    }
-
-                    if (work.Skip is { } skip)
-                    {
-                        if (work.ReadFailed)
-                        {
-                            gameReadErrors++;
-                        }
-
-                        SkipPage(skip, exdPath, page, work.SkipMessage!);
-                        continue;
-                    }
-
-                    // SeString gate: rows left out because their target does not fit the game's text.
-                    unsafeSeStringEntries += work.UnsafeEntries;
-
-                    var result = work.Result!;
-                    appliedWrites += result.Applied;
-                    rowMisses += result.Missed.Count;
-                    foreach (var miss in result.Missed)
-                    {
-                        if (miss.Reason == ContaminationGuard.AbsentSourceReason)
-                        {
-                            missedAbsentSource++;
-                        }
-                    }
-
-                    if (result.Applied > 0)
-                    {
-                        WritePage(runStaging, exdPath, result.Bytes);
-                        patchedPages++;
-                    }
-                    else
-                    {
-                        skippedPages++;
-                    }
-
-                    Report(
-                        PipelineComponent.Patcher,
-                        PageResultMessage(page.Sheet, result.Missed),
-                        result.Missed.Count == 0 ? PipelineLevel.Ok : PipelineLevel.Warning,
-                        result.Applied);
-                }
-
-                if (unsafeSeStringEntries > 0)
-                {
-                    Report(PipelineComponent.Pipeline,
-                        $"SeString gate: skipped {unsafeSeStringEntries} rows with an incompatible SeString; continuing with the rest.", PipelineLevel.Warning);
-                }
-
-                // 6. Guard over readable rows only. Missing sheets/pages never lower this rate. Before the
-                // empty-package check: a fully contaminated base applies nothing, and must say why.
-                var guard = ContaminationGuard.Evaluate(
-                    appliedWrites,
-                    missedAbsentSource,
-                    MinMatchRate,
-                    minVolume: 50);
-                if (guard.Contaminated)
-                {
-                    // Best effort keeps the pages that did match. With none, there is nothing to
-                    // keep, and "empty package" would hide the cause.
-                    if (appliedWrites == 0)
-                    {
-                        Report(PipelineComponent.Pipeline,
-                            $"Base EXD contaminated or incompatible (match {guard.MatchRate:P1} < threshold {MinMatchRate:P1}). " +
-                            "Use a clean game install.",
-                            PipelineLevel.Error);
-                        return PatchResult.Failure(PatchOutcome.Contaminated, Statistics());
-                    }
-
-                    Report(PipelineComponent.Pipeline,
-                        $"Best-effort compatibility: low match ({guard.MatchRate:P1}); the valid pages are kept.",
-                        PipelineLevel.Warning);
-                }
-
-                if (appliedWrites == 0)
-                {
-                    if (gameReadErrors > 0 && gameReadErrors == pages.Count)
-                    {
-                        Report(PipelineComponent.Extractor,
-                            "Could not read any game page; check the install and its permissions.",
-                            PipelineLevel.Error);
-                        return PatchResult.Failure(PatchOutcome.GameDataError, Statistics());
-                    }
-
-                    Report(PipelineComponent.Pipeline,
-                        "No translation was applied.",
-                        PipelineLevel.Error);
-                    return PatchResult.Failure(PatchOutcome.NothingToPackage, Statistics());
-                }
-
-                // 7. Promote the pages atomically.
-                PromoteTree(runStaging, request.TreeOutputPath);
-                Report(PipelineComponent.Packager, "Pages written", PipelineLevel.Ok, patchedPages);
-                var statistics = Statistics();
-                var outcome = statistics.HasOmissions ? PatchOutcome.PackagedWithMisses : PatchOutcome.Ok;
-                Report(PipelineComponent.Pipeline, CoverageMessage(statistics),
-                    outcome == PatchOutcome.Ok ? PipelineLevel.Ok : PipelineLevel.Warning);
-                return new PatchResult(outcome, request.TreeOutputPath, statistics);
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            {
-                Report(PipelineComponent.Packager,
-                    $"Could not write the pages: {exception.Message}", PipelineLevel.Error);
-                return PatchResult.Failure(PatchOutcome.OutputError, Statistics());
-            }
-            finally
-            {
-                DeleteDirectoryBestEffort(runStaging);
-            }
+            // 6. Promote the pages atomically.
+            PromoteTree(runStaging, request.TreeOutputPath);
+            Report(PipelineComponent.Packager, "Pages written", PipelineLevel.Ok, patchedPages);
+            var statistics = Statistics();
+            var outcome = statistics.HasOmissions ? PatchOutcome.PackagedWithMisses : PatchOutcome.Ok;
+            Report(PipelineComponent.Pipeline, CoverageMessage(statistics),
+                outcome == PatchOutcome.Ok ? PipelineLevel.Ok : PipelineLevel.Warning);
+            return new PatchResult(outcome, request.TreeOutputPath, statistics);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Report(PipelineComponent.Packager,
+                $"Could not write the pages: {exception.Message}", PipelineLevel.Error);
+            return PatchResult.Failure(PatchOutcome.OutputError, Statistics());
+        }
+        finally
+        {
+            DeleteDirectoryBestEffort(runStaging);
         }
     }
 

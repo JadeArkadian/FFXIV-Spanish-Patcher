@@ -1,7 +1,6 @@
 namespace FFXIVSpanishPatcher.Pipeline;
 
-/// <summary>Which internal component a <see cref="PipelineEvent"/> originates from. Mirrors the
-/// console prefixes ([Extractor], [Patcher], [Packager], ...).</summary>
+/// <summary>The part of the pipeline a <see cref="PipelineEvent"/> comes from.</summary>
 public enum PipelineComponent
 {
     Pipeline,
@@ -10,8 +9,7 @@ public enum PipelineComponent
     Packager,
 }
 
-/// <summary>Severity / styling hint for a <see cref="PipelineEvent"/>. The GUI colors the
-/// console line accordingly.</summary>
+/// <summary>How serious a <see cref="PipelineEvent"/> is.</summary>
 public enum PipelineLevel
 {
     Info,
@@ -21,9 +19,9 @@ public enum PipelineLevel
 }
 
 /// <summary>
-/// A single progress report emitted while the pipeline runs. The GUI subscribes via
-/// <see cref="System.IProgress{T}"/> and renders one console line per event; <see cref="Count"/>
-/// feeds the "OK (255)" suffix the mockup shows next to each patched category.
+/// A single progress report emitted while the pipeline runs, through
+/// <see cref="System.IProgress{T}"/>: the plugin moves its progress bar with it and logs the
+/// warnings. <see cref="Count"/> is how many entries or pages the message is about.
 /// </summary>
 public sealed record PipelineEvent(
     PipelineComponent Component,

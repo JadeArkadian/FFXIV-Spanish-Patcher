@@ -19,8 +19,7 @@ public enum EngineState
     BuildFailed,
 }
 
-public sealed record EngineSnapshot(EngineState State, string? Detail, double? Progress,
-    int AdoptedRows, int TranslatedCells, long ExtraBytes);
+public sealed record EngineSnapshot(EngineState State, string? Detail, double? Progress);
 
 /// <summary>
 /// Translates in memory: opens or builds the Spanish texts, hooks the rows and switches the screen
@@ -57,6 +56,7 @@ internal sealed class TranslationEngine : IAsyncDisposable
     private bool _adopted;
     private int _adoptedRows;
     private bool _switchPending;
+    private bool _categoriesPending;
     private bool _showing;
     private bool _titlesWarned;
     private bool _tooltipsWarned;
@@ -91,14 +91,13 @@ internal sealed class TranslationEngine : IAsyncDisposable
         {
             lock (_gate)
             {
-                var rows = _hooks?.Rows;
                 var state = _state;
-                if (state == EngineState.Active && rows?.AlreadySpanish > OtherTranslationCells)
+                if (state == EngineState.Active && _hooks?.Rows.AlreadySpanish > OtherTranslationCells)
                 {
                     state = _migrationDeletedMods ? EngineState.RestartAfterMigration : EngineState.OtherTranslationLoaded;
                 }
 
-                return new EngineSnapshot(state, _detail, _progress, _adoptedRows, rows?.CellCount ?? 0, rows?.ExtraBytes ?? 0);
+                return new EngineSnapshot(state, _detail, _progress);
             }
         }
     }
@@ -176,9 +175,16 @@ internal sealed class TranslationEngine : IAsyncDisposable
             _screen.Toggle(false);
         }
 
-        // Never switched while typing in a window, the plugin's own included.
-        var keyDown = Environment.TickCount64 - _typedAt >= TypingMs && KeyboardState.IsDown(_key);
-        var held = Switch.Update(keyDown, KeyboardState.GameFocused());
+        if (_categoriesPending && !_showing)
+        {
+            // Changed while the original was shown: the release put back what the screen said before.
+            SetInactiveTextCategories(_inactiveDomains);
+        }
+
+        // Never switched while typing, in the game or in a plugin's window. It counts as a lost
+        // focus, so a key still down when the typing ends is no press.
+        var typing = Environment.TickCount64 - _typedAt < TypingMs || KeyboardState.TypingInGame();
+        var held = Switch.Update(KeyboardState.IsDown(_key), KeyboardState.GameFocused() && !typing);
         if (held == _showing)
         {
             if (held)
@@ -230,18 +236,19 @@ internal sealed class TranslationEngine : IAsyncDisposable
         }
     }
 
-    /// <summary>Framework thread. While the original is shown, the release applies it.</summary>
+    /// <summary>Framework thread. While the original is shown, it waits for the release.</summary>
     public void SetInactiveTextCategories(IReadOnlySet<string> domains)
     {
         _inactiveDomains = domains;
-        if (_hooks is null || _texts is null)
+        _categoriesPending = _showing;
+        if (_showing || _hooks is null || _texts is null)
         {
             return;
         }
 
         _hooks.ForgetPairs();
         _hooks.Rows.SetInactiveSheets(InactiveSheets(_texts));
-        if (!_showing && _adopted)
+        if (_adopted)
         {
             _screen?.Toggle(false);
 
@@ -466,17 +473,17 @@ internal sealed class TranslationEngine : IAsyncDisposable
         TextCountsByCategory = texts.CountByDomain();
         try
         {
-            (_adopted, _adoptedRows, _showing, _titlesWarned, _tooltipsWarned) = (false, 0, false, false, false);
+            (_adopted, _adoptedRows, _showing, _categoriesPending, _titlesWarned, _tooltipsWarned) = (false, 0, false, false, false, false);
             _texts = texts;
             _hooks = new GameHooks(_dalamud.SigScanner, _dalamud.Interop, _dalamud.Log, texts, new GameTexts(texts, _dalamud.DataManager.GameData, GameLanguage.Of(_dalamud.DataManager.Language)));
             _hooks.Rows.SetInactiveSheets(InactiveSheets(texts));
             _hooks.Enable();
-            _screen = new ScreenRefresher(_hooks, _dalamud.NamePlates, _dalamud.Objects);
             _textures.Start();
 
             // Compiles the plugin's code while the rows are adopted: the first switch of the screen
             // compiled it on the spot, about 50 ms in one frame.
             _warm ??= Task.Run(Warm);
+            _screen = new ScreenRefresher(_hooks, _dalamud.NamePlates, _dalamud.Objects);
             SetState(EngineState.Active);
         }
         catch (Exception exception)
@@ -501,18 +508,7 @@ internal sealed class TranslationEngine : IAsyncDisposable
             return;
         }
 
-        if (!_showing && _screen is not null)
-        {
-            try
-            {
-                _screen.Toggle(true);
-            }
-            catch (Exception exception)
-            {
-                _dalamud.Log.Error(exception, "Could not return the screen to the original language.");
-            }
-        }
-
+        ShowOriginal();
         _textures.Stop();
         _hooks.Dispose();
         var (texts, warming) = (_texts, _warming);
@@ -532,6 +528,24 @@ internal sealed class TranslationEngine : IAsyncDisposable
             texts?.Dispose();
             await previous.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         });
+    }
+
+    /// <summary>Framework thread, before the hooks leave: the screen as a press would leave it.</summary>
+    private void ShowOriginal()
+    {
+        if (_showing || _screen is null)
+        {
+            return;
+        }
+
+        try
+        {
+            _screen.Toggle(true);
+        }
+        catch (Exception exception)
+        {
+            _dalamud.Log.Error(exception, "Could not return the screen to the original language.");
+        }
     }
 
     /// <summary>
@@ -597,18 +611,11 @@ internal sealed class TranslationEngine : IAsyncDisposable
 
         await _dalamud.Framework.RunOnFrameworkThread(() =>
         {
-            // Unloaded with the game running: leave what is on screen in the original language, as a
-            // press would, and never release. The rows go back to it as the hooks leave.
-            if (!_showing && _screen is not null && !_dalamud.Framework.IsFrameworkUnloading)
+            // Unloaded with the game running: nothing is released afterwards, and the rows go back to
+            // the original as the hooks leave.
+            if (!_dalamud.Framework.IsFrameworkUnloading)
             {
-                try
-                {
-                    _screen.Toggle(true);
-                }
-                catch (Exception exception)
-                {
-                    _dalamud.Log.Error(exception, "Could not return the screen to the original language.");
-                }
+                ShowOriginal();
             }
 
             _textures.Stop();

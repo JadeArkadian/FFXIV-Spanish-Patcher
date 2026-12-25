@@ -28,7 +28,7 @@ internal sealed partial class TranslationManagerWindow : IDisposable
     private static readonly Vector4 SurfaceRaised = new(0.075f, 0.145f, 0.235f, 1f);
     private static readonly Vector4 Line = new(0.157f, 0.267f, 0.396f, 1f);
 
-    // The desktop patcher's surfaces, top to bottom: Panel, PanelElevated and PrimaryGradient.
+    // Gradients, top to bottom: the cards, the raised ones and the main button.
     private static readonly Vector4 PanelTop = new(0.067f, 0.114f, 0.188f, 1f);
     private static readonly Vector4 PanelBottom = new(0.043f, 0.090f, 0.157f, 1f);
     private static readonly Vector4 PanelRaisedTop = new(0.078f, 0.141f, 0.227f, 1f);
@@ -975,9 +975,25 @@ internal sealed partial class TranslationManagerWindow : IDisposable
         OpenRequestedPopup(ref _openHistoryRequested, HistoryPopup);
         OpenRequestedPopup(ref _openLegalRequested, LegalPopup);
 
-        DrawMarkdownPopup();
-        DrawHistoryPopup();
-        DrawTextPopup(LegalPopup, Strings.LegalHeading, Strings.LegalNoticeText);
+        DrawReadingPopup(MilestonesPopup, Strings.MilestonesHeading, 860f, 620f, () =>
+        {
+            if (_session.Milestones is { } document)
+            {
+                MarkdownImGuiRenderer.Draw(document);
+            }
+            else
+            {
+                ImGui.TextDisabled(Strings.MilestonesUnavailable);
+            }
+        });
+        DrawReadingPopup(HistoryPopup, Strings.HistoryHeading, 760f, 470f, () =>
+        {
+            foreach (var entry in _session.History)
+            {
+                ImGui.TextWrapped(entry);
+            }
+        });
+        DrawReadingPopup(LegalPopup, Strings.LegalHeading, 760f, 470f, () => ImGui.TextWrapped(Strings.LegalNoticeText));
     }
 
     private static void OpenRequestedPopup(ref bool requested, string name)
@@ -991,9 +1007,10 @@ internal sealed partial class TranslationManagerWindow : IDisposable
         requested = false;
     }
 
-    private static void DrawTextPopup(string id, string heading, string text)
+    /// <summary>A heading, something long to read below it and a button that closes it.</summary>
+    private static void DrawReadingPopup(string id, string heading, float width, float height, Action content)
     {
-        PlaceNextPopup(760f, 470f);
+        PlaceNextPopup(width, height);
         if (!ImGui.BeginPopup(id))
         {
             return;
@@ -1007,69 +1024,7 @@ internal sealed partial class TranslationManagerWindow : IDisposable
                 false,
                 PopupContentFlags))
         {
-            ImGui.TextWrapped(text);
-        }
-        ImGui.EndChild();
-        if (ImGui.Button(Strings.CloseButton))
-        {
-            ImGui.CloseCurrentPopup();
-        }
-        ImGui.EndPopup();
-    }
-
-    private void DrawMarkdownPopup()
-    {
-        PlaceNextPopup(860f, 620f);
-        if (!ImGui.BeginPopup(MilestonesPopup))
-        {
-            return;
-        }
-
-        ImGui.TextColored(Cyan, Strings.MilestonesHeading);
-        ImGui.Separator();
-        if (ImGui.BeginChild(
-                "milestones document",
-                new Vector2(0f, -ImGui.GetFrameHeightWithSpacing()),
-                false,
-                PopupContentFlags))
-        {
-            if (_session.Milestones is { } document)
-            {
-                MarkdownImGuiRenderer.Draw(document);
-            }
-            else
-            {
-                ImGui.TextDisabled(Strings.MilestonesUnavailable);
-            }
-        }
-        ImGui.EndChild();
-        if (ImGui.Button(Strings.CloseButton))
-        {
-            ImGui.CloseCurrentPopup();
-        }
-        ImGui.EndPopup();
-    }
-
-    private void DrawHistoryPopup()
-    {
-        PlaceNextPopup(760f, 470f);
-        if (!ImGui.BeginPopup(HistoryPopup))
-        {
-            return;
-        }
-
-        ImGui.TextColored(Cyan, Strings.HistoryHeading);
-        ImGui.Separator();
-        if (ImGui.BeginChild(
-                "events",
-                new Vector2(0f, -ImGui.GetFrameHeightWithSpacing()),
-                false,
-                PopupContentFlags))
-        {
-            foreach (var entry in _session.History)
-            {
-                ImGui.TextWrapped(entry);
-            }
+            content();
         }
         ImGui.EndChild();
         if (ImGui.Button(Strings.CloseButton))

@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Text;
 
 namespace XivSpanish.GameData;
@@ -328,53 +329,10 @@ public static class SeStringTree
     // invalid UTF-8 byte; the literal is the contiguous range it stepped over.
     private static void SkipLiteral(byte[] bytes, ref int pos, int end)
     {
-        while (pos < end)
+        while (pos < end && bytes[pos] is not (StartByte or StringRunByte)
+            && Rune.DecodeFromUtf8(bytes.AsSpan(pos, end - pos), out _, out var used) == OperationStatus.Done)
         {
-            var b = bytes[pos];
-            if (b == StartByte || b == StringRunByte)
-            {
-                break;
-            }
-
-            if (b <= 0x7F)
-            {
-                pos++;
-            }
-            else if ((b & 0xC0) == 0x80)
-            {
-                break; // stray continuation byte
-            }
-            else if ((b & 0xE0) == 0xC0)
-            {
-                if (pos + 1 < end && (bytes[pos + 1] & 0xC0) == 0x80)
-                {
-                    pos += 2;
-                }
-                else { break; }
-            }
-            else if ((b & 0xF0) == 0xE0)
-            {
-                if (pos + 2 < end && (bytes[pos + 1] & 0xC0) == 0x80 && (bytes[pos + 2] & 0xC0) == 0x80)
-                {
-                    pos += 3;
-                }
-                else { break; }
-            }
-            else if ((b & 0xF8) == 0xF0)
-            {
-                if (pos + 3 < end
-                    && (bytes[pos + 1] & 0xC0) == 0x80
-                    && (bytes[pos + 2] & 0xC0) == 0x80
-                    && (bytes[pos + 3] & 0xC0) == 0x80)
-                {
-                    pos += 4;
-                }
-                else { break; }
-            }
-            else
-            {
-                break; // invalid 0xF8-0xFE byte
-            }
+            pos += used;
         }
     }
 
