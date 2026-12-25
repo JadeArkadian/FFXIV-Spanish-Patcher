@@ -252,6 +252,9 @@ Reglas que no cambian:
   juego sigue en su idioma. Una excepcion nunca cruza al codigo del juego.
 - Tras un parche, pasar primero `GameCodeTests` con `FFXIV_GAME_DIR`.
 - El ZIP no lleva las DLLs que aporta Dalamud (`Dalamud`, `Lumina`, `Lumina.Excel`).
+- Lumina va siempre en la version que trae Dalamud, en los dos repos, y Dependabot no la toca. Cada
+  lunes `lumina-update.yml` abre un PR si Dalamud la ha cambiado; en `FFXIV-Spanish` se cambia a mano.
+  `Lumina.Excel` queda como esta mientras la de Dalamud no se publique en NuGet.
 - Penumbra solo aparece en `Migration/`, con contratos IPC v5 por nombre y sin dependencia de
   `Penumbra.Api`. Borra los mods con nuestro marcador y nunca toca otros. Esa pieza se quitara unas
   versiones despues: no ampliarla.

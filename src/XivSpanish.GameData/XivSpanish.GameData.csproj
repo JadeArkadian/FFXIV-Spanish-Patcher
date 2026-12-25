@@ -7,7 +7,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Lumina" Version="8.0.1" />
+    <!-- The version Dalamud ships, never a newer one: the plugin runs on it. -->
+    <PackageReference Include="Lumina" Version="7.7.0" />
     <PackageReference Include="Lumina.Excel" Version="7.5.0" />
   </ItemGroup>
 </Project>

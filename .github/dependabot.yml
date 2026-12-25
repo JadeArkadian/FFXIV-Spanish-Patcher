@@ -15,6 +15,10 @@ updates:
       day: "monday"
       time: "09:00"
       timezone: "Europe/Madrid"
+    # These follow Dalamud, not NuGet: lumina-update.yml opens their pull requests.
+    ignore:
+      - dependency-name: "Lumina"
+      - dependency-name: "Lumina.Excel"
     # Major updates stay apart for review; routine ones arrive together.
     groups:
       test-stack:

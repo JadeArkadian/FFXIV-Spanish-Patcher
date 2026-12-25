@@ -14,6 +14,8 @@
 ## Dependencias
 
 - [ ] Revisar paquetes directos y mantener solo versiones compatibles.
+- [ ] Usar la Lumina que trae Dalamud, aquí y en FFXIV-Spanish: no dejar abierto ningún PR del workflow
+  `Lumina update`.
 - [ ] Ejecutar `dotnet restore`.
 - [ ] Comprobar que la auditoría NuGet no informa de vulnerabilidades conocidas.
 - [ ] Mantener acciones de GitHub fijadas por SHA con versión legible en comentario.
