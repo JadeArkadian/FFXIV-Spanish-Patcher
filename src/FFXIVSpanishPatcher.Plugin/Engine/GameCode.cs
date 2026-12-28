@@ -22,20 +22,11 @@ internal static class GameCode
     public const string SheetList = "4C 8D 91 ?? ?? ?? ?? 33 C9 4D 8D 42 ??";
 
     // TextureResourceHandle's constructor storing its vtable: «call base ctor / and [rbx+0x100],... /
-    // lea rax,[vtable] / mov [rbx],rax». The vtable is not in FFXIVClientStructs.
+    // lea rax,[vtable] / mov [rbx],rax». FFXIVClientStructs has the vtable's slots, not its address.
     public const string TextureHandleTable = "48 89 44 24 20 E8 ?? ?? ?? ?? 81 A3 00 01 00 00 00 00 00 F8 48 8D 05 ?? ?? ?? ?? 48 89 03";
 
     /// <summary>Where <see cref="TextureHandleTable"/>'s «lea rax,[vtable]» keeps its displacement, and the next instruction.</summary>
     public const int TextureHandleTableDisplacement = 23;
-
-    /// <summary>The destructor in the vtable of a resource (virtual function 0).</summary>
-    public const int ResourceDestructorSlot = 0;
-
-    /// <summary>ResourceHandle.Read in the vtable (FFXIVClientStructs: virtual function 32): a texture is made here.</summary>
-    public const int ResourceReadSlot = 32;
-
-    /// <summary>ResourceHandle.Load in the vtable (FFXIVClientStructs: virtual function 33).</summary>
-    public const int ResourceLoadSlot = 33;
 
     /// <summary>Every function above, for the check against an installed game.</summary>
     public static readonly (string Name, string Signature)[] Functions =

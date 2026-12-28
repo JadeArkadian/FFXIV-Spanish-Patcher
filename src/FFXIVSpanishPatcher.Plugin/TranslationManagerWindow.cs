@@ -258,7 +258,7 @@ internal sealed partial class TranslationManagerWindow : IDisposable
     }
 
     /// <summary>
-    /// A rounded panel shaded from top to bottom, as the patcher's are. ImGui cannot round a
+    /// A rounded panel shaded from top to bottom. ImGui cannot round a
     /// gradient, so the rounded ends are two flat strips one radius tall in the end colours and
     /// only the straight middle is shaded; the seams fall where both sides share a colour.
     /// </summary>

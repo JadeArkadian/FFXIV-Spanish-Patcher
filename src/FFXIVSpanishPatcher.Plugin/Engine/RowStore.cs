@@ -20,9 +20,10 @@ internal interface IGameHeap
 /// </summary>
 internal sealed unsafe class RowStore(IGameHeap heap)
 {
-    // A string cell holds its text's offset in the low three bytes and the game's hash of it in the top
-    // one; the row's block must fit the offsets.
-    private const int TextOffsetMask = 0xFFFFFF;
+    // A string cell holds its text's offset in the low bits and the game's hash of it in the top byte;
+    // the row's block must fit the offsets. The game reads 24 bits, but the 8.0 benchmark only 23: no
+    // row comes near 8 MB, so 23 are right for both.
+    private const int TextOffsetMask = 0x7FFFFF;
 
     /// <summary>Kept at the end of the row's own block, next to the texts it points to.</summary>
     [StructLayout(LayoutKind.Sequential)]

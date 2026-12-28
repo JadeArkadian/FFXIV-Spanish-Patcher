@@ -82,10 +82,11 @@ internal sealed unsafe class TextureHooks : IDisposable
         _log = log;
         _textures = textures;
         var at = GameCode.Single(scanner, GameCode.TextureHandleTable, "TextureResourceHandle table") + GameCode.TextureHandleTableDisplacement;
-        var table = (nint*)(at + 4 + *(int*)at);
-        _loadHook = interop.HookFromAddress<LoadDelegate>(table[GameCode.ResourceLoadSlot], Load);
-        _readHook = interop.HookFromAddress<ReadDelegate>(table[GameCode.ResourceReadSlot], Read);
-        _destroyHook = interop.HookFromAddress<DestroyDelegate>(table[GameCode.ResourceDestructorSlot], Destroy);
+        var table = (TextureResourceHandle.TextureResourceHandleVirtualTable*)(at + 4 + *(int*)at);
+        _loadHook = interop.HookFromAddress<LoadDelegate>((nint)table->Load, Load);
+        _readHook = interop.HookFromAddress<ReadDelegate>((nint)table->Read, Read);
+        // The destructor is always the first virtual function.
+        _destroyHook = interop.HookFromAddress<DestroyDelegate>(*(nint*)table, Destroy);
         _initializeHook = interop.HookFromAddress<InitializeDelegate>((nint)Texture.Addresses.InitializeContents.Value, Initialize);
         _createHook = interop.HookFromAddress<CreateDelegate>((nint)Device.Addresses.CreateTexture2D.Value, Create);
     }

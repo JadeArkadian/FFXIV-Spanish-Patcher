@@ -52,7 +52,9 @@ internal sealed unsafe class ScreenRefresher(GameHooks hooks, INamePlateGui name
         // Before any write: on release, the hook must not turn the restored texts back to the original.
         hooks.Held = null;
         var started = Stopwatch.GetTimestamp();
-        var module = (nint)AtkStage.Instance()->RaptureTextModule;
+        // Null while the game starts or closes: there are no windows either.
+        var stage = AtkStage.Instance();
+        var module = stage == null ? 0 : (nint)stage->RaptureTextModule;
         var nodes = new List<Node>();
         var query = new TextQuery();
         ForEachText((node, addon, visible) =>
@@ -303,7 +305,8 @@ internal sealed unsafe class ScreenRefresher(GameHooks hooks, INamePlateGui name
         // wrote the new text into the node, so the game skips the plate and a longer name is cut to the
         // size measured for the old one. Measure and bake again as the game would, only the plates
         // written to: baking one again makes it flicker.
-        var plates = (AddonNamePlate*)RaptureAtkUnitManager.Instance()->GetAddonByName("NamePlate");
+        var manager = RaptureAtkUnitManager.Instance();
+        var plates = manager == null ? null : (AddonNamePlate*)manager->GetAddonByName("NamePlate");
         if (plates != null && plates->NamePlateObjectArray != null)
         {
             for (var i = 0; i < AddonNamePlate.NumNamePlateObjects; i++)

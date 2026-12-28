@@ -25,7 +25,7 @@ internal sealed unsafe class FakeGame : IGameHeap, IDisposable
         // Freeing twice, or something the game never allocated, is the crash this fake must catch.
         if (!_blocks.Remove(block))
         {
-            throw new InvalidOperationException("Liberación errónea.");
+            throw new InvalidOperationException("Freed twice, or never allocated.");
         }
 
         NativeMemory.Fill((void*)block, 1, 0xDD);
