@@ -1,17 +1,18 @@
 [
   {
     "Author": "Jade Arkadian y colaboradores",
-    "Name": "FFXIV Spanish Translation Manager",
+    "Name": "FFXIV en Español",
     "InternalName": "FFXIVSpanishTranslationManager",
-    "AssemblyVersion": "0.7.4.0",
-    "Description": "Genera y administra la traducción al castellano de FINAL FANTASY XIV mediante Penumbra.",
+    "AssemblyVersion": "0.7.5.0",
+    "Description": "Traduce FINAL FANTASY XIV al castellano.",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/JadeArkadian/FFXIV-Spanish-Patcher",
     "Tags": [
       "ffxiv",
       "spanish",
       "translation",
-      "penumbra"
+      "español",
+      "castellano"
     ],
     "DalamudApiLevel": 15,
     "LoadRequiredState": 2,
@@ -19,13 +20,14 @@
     "CanUnloadAsync": true,
     "LoadPriority": 0,
     "IconUrl": "https://raw.githubusercontent.com/JadeArkadian/FFXIV-Spanish-Patcher/main/src/FFXIVSpanishPatcher.Plugin/images/icon.png",
-    "Punchline": "Gestiona la traducción al castellano mediante Penumbra.",
+    "Punchline": "Traduce FINAL FANTASY XIV al castellano.",
     "AcceptsFeedback": true,
-    "DownloadLinkInstall": "https://github.com/JadeArkadian/FFXIV-Spanish-Patcher/releases/download/v0.7.4/FFXIVSpanishTranslationManager-0.7.4.zip",
-    "DownloadLinkUpdate": "https://github.com/JadeArkadian/FFXIV-Spanish-Patcher/releases/download/v0.7.4/FFXIVSpanishTranslationManager-0.7.4.zip",
-    "DownloadLinkTesting": "https://github.com/JadeArkadian/FFXIV-Spanish-Patcher/releases/download/v0.7.4/FFXIVSpanishTranslationManager-0.7.4.zip",
+    "Changelog": "¡Feliz Navidad! La versión 0.7.5 trae un sinfín de cambios técnicos en el plugin y supone un\nantes y un después en el proyecto: ya no necesita Penumbra. Si vienes de una versión anterior, el\nplugin hace limpieza él mismo de el mod antiguo.",
+    "DownloadLinkInstall": "https://github.com/JadeArkadian/FFXIV-Spanish-Patcher/releases/download/v0.7.5/FFXIVSpanishTranslationManager-0.7.5.zip",
+    "DownloadLinkUpdate": "https://github.com/JadeArkadian/FFXIV-Spanish-Patcher/releases/download/v0.7.5/FFXIVSpanishTranslationManager-0.7.5.zip",
+    "DownloadLinkTesting": "https://github.com/JadeArkadian/FFXIV-Spanish-Patcher/releases/download/v0.7.5/FFXIVSpanishTranslationManager-0.7.5.zip",
     "IsHide": false,
     "IsTestingExclusive": false,
-    "LastUpdate": 1797866075
+    "LastUpdate": 1798502343
   }
 ]
