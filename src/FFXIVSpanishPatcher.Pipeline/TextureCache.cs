@@ -42,18 +42,36 @@ public sealed class TextureCache(string directory)
     /// when the texture needs none.
     /// </summary>
     public byte[]? ReadDictionary(TextureManifestEntry texture) =>
-        texture.Dictionary is null ? null : Unpack(DictionaryPath(texture.Dictionary), null);
+        texture.Dictionary is null ? null
+            : dictionaries.TryGetValue(texture.Dictionary, out var entry)
+                ? Unpack(DictionaryPath(texture.Dictionary), null, entry.Sha256, entry.Size)
+                : throw new InvalidDataException("Missing dictionary metadata: " + texture.Dictionary);
 
     /// <summary>A cached texture, decompressed with <see cref="ReadDictionary"/>'s result.</summary>
-    public byte[] Read(TextureManifestEntry texture, byte[]? dictionary) => Unpack(FilePath(texture.Path), dictionary);
+    public byte[] Read(TextureManifestEntry texture, byte[]? dictionary) =>
+        Unpack(FilePath(texture.Path), dictionary, texture.Sha256, texture.Size);
 
-    /// <summary>A file a power cut left empty or full of zeros is deleted: the next update downloads it again.</summary>
-    private static byte[] Unpack(string path, byte[]? dictionary)
+    /// <summary>
+    /// A file a power cut left empty, damaged, or modified on disk is deleted: the next update
+    /// downloads it again.
+    /// </summary>
+    private static byte[] Unpack(string path, byte[]? dictionary, string? expectedSha256 = null, long expectedSize = -1)
     {
         try
         {
+            var compressed = File.ReadAllBytes(path);
+            if (expectedSize >= 0 && compressed.LongLength != expectedSize)
+            {
+                throw new InvalidDataException("Size mismatch: " + path);
+            }
+
+            if (expectedSha256 is not null && Convert.ToHexStringLower(SHA256.HashData(compressed)) != expectedSha256)
+            {
+                throw new InvalidDataException("Hash mismatch: " + path);
+            }
+
             // An empty file decompresses to nothing, without an error.
-            var bytes = TextureCodec.Decompress(File.ReadAllBytes(path), dictionary);
+            var bytes = TextureCodec.Decompress(compressed, dictionary);
             return bytes.Length > 0 ? bytes : throw new InvalidDataException("Empty: " + path);
         }
         catch (Exception exception) when (exception is ZstdSharp.ZstdException or InvalidDataException)

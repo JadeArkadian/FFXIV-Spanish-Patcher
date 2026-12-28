@@ -79,10 +79,17 @@ internal sealed class SpanishTextures
             }
 
             var tex = _cache.Read(entry, dictionary);
-            return HasAllPixels(tex) ? tex : null;
+            if (HasAllPixels(tex))
+            {
+                return tex;
+            }
+
+            _entries.TryRemove(gamePath, out _);
+            return null;
         }
         catch (Exception)
         {
+            _entries.TryRemove(gamePath, out _);
             return null;
         }
     }
@@ -145,7 +152,7 @@ internal sealed class SpanishTextures
         _ => 0,
     };
 
-    /// <summary>True when a .tex holds every pixel its header promises: the game reads that many without looking.</summary>
+    /// <summary>True when a .tex header uses a known FFXIV format and holds every pixel its header promises.</summary>
     internal static bool HasAllPixels(ReadOnlySpan<byte> tex)
     {
         if (tex.Length < HeaderSize)
@@ -154,14 +161,33 @@ internal sealed class SpanishTextures
         }
 
         var format = Format(tex);
+        var block = BlockBytes(format);
+        var uncompressedBpp = block > 0 ? 0 : format switch
+        {
+            0x1130 or 0x1131 => 8,  // L8, A8
+            0x1440 or 0x1441 => 16, // B4G4R4A4, B5G5R5A1
+            0x1450 or 0x1451 => 32, // B8G8R8A8, B8G8R8X8
+            _ => 0,
+        };
+        if (block == 0 && uncompressedBpp == 0)
+        {
+            return false;
+        }
+
         long width = BinaryPrimitives.ReadUInt16LittleEndian(tex[8..]);
         long height = BinaryPrimitives.ReadUInt16LittleEndian(tex[10..]);
-        long pixels = 0;
-        for (var mip = 0; mip < Math.Max((int)tex[14], 1); mip++)
+        var mipCount = (int)tex[14];
+        if (width is <= 0 or > 16384 || height is <= 0 or > 16384 || mipCount > 14)
         {
-            pixels += BlockBytes(format) is > 0 and var block
+            return false;
+        }
+
+        long pixels = 0;
+        for (var mip = 0; mip < Math.Max(mipCount, 1); mip++)
+        {
+            pixels += block > 0
                 ? (width + 3) / 4 * ((height + 3) / 4) * block
-                : width * height * (1 << (int)((format >> 4) & 0xF)) / 8; // Bits per pixel, as a power of two.
+                : width * height * uncompressedBpp / 8;
             (width, height) = (Math.Max(width / 2, 1), Math.Max(height / 2, 1));
         }
 
