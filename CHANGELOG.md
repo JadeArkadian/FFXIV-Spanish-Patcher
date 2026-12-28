@@ -4,9 +4,9 @@ Resumen de todos los cambios relevantes del proyecto.
 
 ## v0.7.5
 
-¡Feliz Navidad! La versión 0.7.5 trae un sinfin de cambios técnicos en el plugin y supone un 
-antes y un después en el proyecto.
-
+¡Feliz Navidad! La versión 0.7.5 trae un sinfín de cambios técnicos en el plugin y supone un
+antes y un después en el proyecto: ya no necesita Penumbra. Si vienes de una versión anterior, el
+plugin hace limpieza él mismo de el mod antiguo.
 
 ### Texturas traducidas
 
