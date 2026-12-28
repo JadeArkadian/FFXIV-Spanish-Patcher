@@ -1,0 +1,14 @@
+<!-- Every .cs file here is also in FFXIV-Spanish: see SHARED.md before changing one. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>XivSpanish.GameData</RootNamespace>
+    <AssemblyName>XivSpanish.GameData</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The version Dalamud ships, never a newer one: the plugin runs on it. -->
+    <PackageReference Include="Lumina" Version="7.7.0" />
+    <PackageReference Include="Lumina.Excel" Version="7.5.0" />
+  </ItemGroup>
+</Project>

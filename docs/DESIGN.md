@@ -1,63 +1,54 @@
-# FFXIVSpanish Patcher — diseño técnico
+# FFXIV en Español — diseño técnico
 
-Documento de arquitectura vigente a partir de v0.6.0. Para instrucciones operativas de agentes,
+> Código bajo AGPL-3.0, de Jade Arkadian y el proyecto «FFXIV en Español». Si vas a reutilizarlo en
+> otro proyecto, lee antes «Reusing this code in another project» en `../AGENTS.md`.
+
+Documento de arquitectura vigente a partir de v0.7.5. Para instrucciones operativas de agentes,
 consultar `../AGENTS.md`; para la política de desfase de versiones, `COMPATIBILITY.md`.
 
 ## Propósito
 
-Aplicación de escritorio self-contained que lee únicamente las páginas EXD necesarias de una
-instalación local de Final Fantasy XIV, aplica traducciones al castellano y genera un `.pmp`
-instalable con Penumbra.
+Plugin de Dalamud que lee las páginas EXD necesarias de la instalación local de Final Fantasy XIV,
+aplica las traducciones al castellano y las muestra en memoria mientras se juega. No modifica la
+instalación ni distribuye datos del juego.
 
-La aplicación no modifica la instalación ni distribuye datos del juego. La GUI es un shell fino:
-todo el procesamiento vive en el pipeline y en las bibliotecas propias bajo `vendor/`.
-
-Desde v0.6.0 el mismo pipeline tiene un segundo anfitrión: un plugin de Dalamud que genera el mismo
-mod dentro del juego y lo instala directamente en Penumbra, sin pasar por un `.pmp`. Se describe en
-[Plugin de Dalamud](#plugin-de-dalamud).
+El procesamiento vive en el pipeline y en `XivSpanish.GameData`. El pipeline nació para generar
+paquetes de Penumbra. Ahora solo escribe las páginas EXD parcheadas: el plugin guarda las celdas que
+cambian y descarta el resto. Hasta la v0.7.4 había también un programa de escritorio (el patcher)
+que publicaba el `.pmp`.
 
 ## Decisiones cerradas
 
 | Área | Decisión |
 | --- | --- |
-| GUI | .NET 10, Avalonia UI y MVVM |
-| Paridad | Una sola vista XAML y el mismo diseño en Windows, Linux y macOS |
-| Distribución | Self-contained y single-file por RID; Nexus reutiliza el mismo ZIP de GitHub para Linux y macOS (Windows solo en GitHub) |
-| Traducciones | Blob Zstandard (huellas de la fuente + JSONL) embebido en el ejecutable single-file |
+| Distribución | Plugin de Dalamud desde un repositorio propio; un mismo ZIP para todos los sistemas |
+| Traducciones | Blob Zstandard (huellas de la fuente + JSONL) embebido en la DLL del plugin |
 | Datos FFXIV | Extracción lean desde la instalación del usuario |
 | Integridad | Obligatoria; no existe opción para desactivarla |
-| Version mismatch | Confirmación explícita y *best effort* auditable |
+| Version mismatch | *Best effort* sin confirmación, con las dos versiones a la vista |
 | Categorías | Metadatos curados, contadores/enablement derivados del corpus |
 | Tests EXD | Fixtures sintéticos generados en código |
-| Markdown | Markdig validado y controles Avalonia nativos; sin WebView |
+| Markdown | Markdig validado y dibujado con ImGui; sin WebView |
 | Plugin | Dalamud API 15; reutiliza el pipeline, no duplica parcheo ni verificación |
-| Penumbra desde el plugin | Contratos IPC v5 por nombre; sin dependencia binaria de `Penumbra.Api` |
-| Alcance del plugin | Solo la colección Base/Default; nunca borra el mod |
-| Versionado | Patcher, plugin y corpus comparten versión: un tag, una release |
+| Traducción en el plugin | En memoria, sin mods. Lo que no tenga la forma esperada se deja en el idioma del juego |
+| Penumbra desde el plugin | Solo para retirar el mod antiguo, por contratos IPC v5 y sin `Penumbra.Api` |
+| Versionado | Plugin y corpus comparten versión: un tag, una release |
 | Texturas | Opcionales y apagadas por defecto; no van embebidas: se descargan a una caché local desde un repositorio de datos propio |
 
 ## Layout
 
 ```text
 src/
-  FFXIVSpanishPatcher.App/
-    Services/                       shell, actualizaciones, Dalamud, Markdown
-    ViewModels/                     estado MVVM, consola y etapas
-    Views/                          MainWindow, renderer Markdown, consola seleccionable
-  FFXIVSpanishPatcher.Pipeline/     load → resolve → patch → package → verify; caché y descarga de texturas
-  FFXIVSpanishPatcher.Plugin/       plugin de Dalamud: sesión, ventana ImGui, IPC e instalador
-vendor/
-  XivSpanish.Core/                  modelos y manifest
-  XivSpanish.GameData/              Lumina, EXH/EXD, SeString y patcher binario
-  XivSpanish.Packaging/             broadcast, alias, guards y gates
+  FFXIVSpanishPatcher.Pipeline/     load → resolve → patch → verify → write; caché y descarga de texturas
+  FFXIVSpanishPatcher.Plugin/       plugin de Dalamud: motor, sesión, ventana ImGui y migración
+  XivSpanish.GameData/              Lumina, EXH/EXD, SeString y patcher binario (compartido)
 data/
   translations.dat                 corpus runtime versionado
   recommended-game-version.txt     referencia exacta de FFXIV
-  translation-milestones.md        historial mostrado por la GUI
+  translation-milestones.md        historial mostrado por el plugin
 tests/
   FFXIVSpanishPatcher.Tests/        unitarias e integración EXD sintética
-  FFXIVSpanishPatcher.App.Tests/    ViewModel, servicios y Avalonia headless
-  FFXIVSpanishPatcher.Plugin.Tests/ estado, IPC con fakes, instalador y paquete del plugin
+  FFXIVSpanishPatcher.Plugin.Tests/ motor, migración con fakes, ventana y paquete del plugin
 tools/
   XivSpanish.BlobBuilder/           sync/build del blob
   XivSpanish.TextureBuilder/        .psd → .tex BC7 + manifiesto (herramienta del mantenedor)
@@ -65,8 +56,8 @@ dalamud/
   pluginmaster.json                repositorio de Dalamud; lo escribe la release
 ```
 
-`vendor/` se sembró desde `FFXIV-Spanish`, pero ahora es código propio de este repositorio. No debe
-sobrescribirse mediante una resincronización masiva; las mejoras se portan manualmente y se prueban.
+`XivSpanish.GameData` se comparte con `FFXIV-Spanish`, que extrae el corpus con él: los dos deben leer
+los textos igual. Se sincroniza a mano, según `src/XivSpanish.GameData/SHARED.md`.
 
 ## Pipeline
 
@@ -74,10 +65,7 @@ sobrescribirse mediante una resincronización masiva; las mejoras se portan manu
 
 ```text
 ITranslationSource      carga corpus embebido o fixtures
-IPatchBackend           resuelve sheets/rows y expone IBaseExdSource
-IPatchBackendFactory    abre cliente real o backend sintético
-ModTreeVerifier          valida árbol Penumbra v4 antes de archivarlo
-IIntegrityVerifier       reabre ZIP y valida estructura y contenido
+IBaseExdSource          páginas y textos originales: juego instalado o EXD sintético
 PatchPipeline           orquesta y emite PipelineEvent
 ```
 
@@ -85,33 +73,24 @@ PatchPipeline           orquesta y emite PipelineEvent
 
 ```mermaid
 flowchart LR
-  A["Cargar corpus"] --> B["Generar todas categorías"]
-  B --> D["Resolver hojas, filas y páginas"]
+  A["Cargar corpus"] --> D["Resolver hojas, filas y páginas"]
   D --> C["Leer EXD y pasar el SeString gate"]
   C --> E["Aplicar replacements"]
-  E --> F["Guard de contaminación"]
-  F --> G["Escribir árbol v4 temporal"]
-  G --> H["Verificar árbol"]
-  H --> I["Comprimir y verificar ZIP"]
-  I --> J["Promover atómicamente"]
+  E --> H["Verificar la página"]
+  H --> G["Escribir en una carpeta temporal"]
+  G --> F["Guard de contaminación"]
+  F --> I["Promover atómicamente"]
 ```
 
-`IPatchBackend.ResolveExd` devuelve `Resolved`, `MissingSheet` o `UnresolvedRow`. El pipeline sigue
+`IBaseExdSource.ResolveExd` devuelve `Resolved`, `MissingSheet` o `UnresolvedRow`. El pipeline sigue
 con las páginas válidas, emite sus avisos y devuelve estadísticas estructuradas.
 
-### Paquete Penumbra v4 y categorías
+### Salida
 
-El `.pmp` contiene siempre todas las páginas EXD que se hayan podido parchear. `meta.json` usa
-`FileVersion: 4`, sin `default_mod.json` ni `group_*.json`, y define un único grupo Multi estable:
-`Categorías de traducción`. Sus diez opciones agrupan los redirects por dominio. La selección de
-Avalonia solo calcula `DefaultSettings`, es decir, qué casillas aparecen activadas al importar en
-Penumbra; no excluye datos del paquete.
-
-Cada payload se escribe bajo `files/categories/{orden}-{dominio}/exd/...`. Antes de crear el ZIP,
-`ModTreeVerifier` reabre `meta.json` y todos los archivos del árbol: exige v4, grupo/opciones/orden
-estables, bitfield válido, redirects seguros y únicos, payload existente sin symlinks u huérfanos y
-cabecera `EXDF`. `IntegrityVerifier` repite la comprobación relevante tras reabrir el ZIP. Cualquier
-fallo conserva la salida anterior.
+Una página EXD parcheada por archivo, en su ruta del juego (`exd/...`). Cada una pasa
+`ExdPage.FindStructuralProblem` antes de escribirse: el juego se fía de sus offsets, así que una página
+que no cuadra se queda en el idioma del juego. Las categorías no afectan a la salida. El plugin aplica la
+selección del usuario en memoria.
 
 ### Contrato binario SeString
 
@@ -129,31 +108,43 @@ autoconsistente que el cliente interpretaría como una expresión.
 
 ### Texturas
 
-Las texturas traducidas (rótulos y logos con texto) son opcionales. No viajan en el ejecutable ni
-en la DLL: se publican en el repositorio de datos `FFXIV-Spanish-Textures` y cada anfitrión las
-baja a una caché local.
+Las texturas traducidas (rótulos y logos con texto) son opcionales. No viajan en la
+DLL: se publican en el repositorio de datos `FFXIV-Spanish-Textures` y el plugin las baja a una caché
+local.
 
 ```text
 FFXIV-Spanish  data/textures/psd/<ruta del juego>.psd
   → TextureBuilder export   lee el composite, toma dimensiones de la textura original del juego,
-                            codifica BC7 con mipmaps, deriva la gemela de baja resolución
+                            codifica BC7 pensado para zstd, deriva la gemela de baja resolución
   → FFXIV-Spanish-Textures  manifest.json + tex/<ruta del juego>.zst (zstd por fichero)
                             + dict/<nombre>.zst (diccionario compartido por estilo)
   → TextureDownloader       solo lo que falta o ha cambiado; reanudable
   → TextureCache            carpeta local con su índice
-  → PatchPipeline           copia las texturas al árbol v4
+  → SpanishTextures         las lee de la caché cuando el juego carga cada una
 ```
 
 `manifest.json` (esquema 2) lista por textura su ruta de juego, SHA-256 y tamaño del fichero
 comprimido, el SHA-256 de la textura original contra la que se hizo y, si lo usa, el nombre de su
 diccionario. Un esquema más nuevo que el
 conocido se rechaza entero. `TextureDownloader` compara el manifiesto con la caché, descarga en
-paralelo (8 a la vez en el patcher, 4 en el plugin) verificando cada hash, y borra de la caché lo
-que ya no se publica.
+paralelo (8 a la vez) verificando cada hash, y borra de la caché lo
+que ya no se publica. Son miles de ficheros pequeños: el tiempo lo manda la espera de cada petición, no
+los megabytes. Por eso el plugin pide solo una de las dos resoluciones, la que indica la opción
+`UiAssetType` del juego (`TextureManifest.ForResolution`). Un rótulo publicado en un solo tamaño se
+descarga siempre, y si la opción no se puede leer se descargan los dos.
 
-Un diccionario son unas decenas de texturas ya publicadas de un mismo estilo, concatenadas. El
-resto del grupo se comprime contra él: cada textura sigue siendo un fichero, la descarga por
-diferencias no cambia y el lote ocupa en torno a un 24 % menos (medido: 52,4 → 39,8 MiB con 682
+Un bloque BC7 ocupa 16 bytes tenga lo que tenga, así que lo que pesa una textura publicada depende de
+cuánto se repite. `RdoEncoder` elige para cada bloque de 4x4 la opción con menor «error + bits que
+costará tras zstd»: la codificación normal, un ajuste propio, copiar un bloque anterior o reutilizar la
+mitad de uno. El resultado es BC7 corriente y ningún bloque queda visiblemente peor que con la
+codificación normal. Medido con las 4723 texturas: 337,4 → 181,9 MB. El color de los píxeles
+transparentes también cuenta un poco: el `.psd` suele guardar negro ahí, y al escalar la interfaz el
+juego lo mezcla con el borde del rótulo.
+
+Un diccionario son los bloques distintos de unas decenas de texturas ya publicadas de un mismo estilo,
+cada uno una sola vez: el plugin lo tiene en memoria mientras se juega, y con los repetidos ocupaba
+nueve veces más sin ahorrar descarga. El resto del grupo se comprime contra él: cada textura sigue
+siendo un fichero, la descarga por diferencias no cambia y el lote ocupa en torno a un 24 % menos (medido: 52,4 → 39,8 MiB con 682
 ficheros, diccionario incluido). `dictionaries.json`, en el repositorio de datos, dice qué prefijos
 de ruta comparten diccionario; el exportador lo construye la primera vez a partir de lo publicado y
 **no lo vuelve a generar nunca**. Lo que el juego añada o cambie después no lo invalida: una
@@ -162,274 +153,120 @@ nombre y una textura suelta se publica sin ninguno. El cliente baja primero los 
 le faltan, los verifica igual que una textura y borra los que nada en la caché usa ya. La ventana
 de compresión es de 32 MiB (`TextureCodec.WindowLog`), así que un diccionario no pasa de 24 MiB.
 
-`PatchRequest.TextureCachePath` activa la inclusión. Por cada textura cacheada, el pipeline lee la
-original del juego con `IPatchBackend.ReadGameFile` y compara su hash con el del manifiesto: si un
-parche de FFXIV la ha cambiado, la textura se omite con un aviso en vez de sustituir una imagen que
-ya no es la misma. Las aceptadas se escriben bajo `files/textures/<ruta del juego>` y `meta.json`
-gana un segundo grupo Multi, `Texturas`, con una sola opción, `Texturas traducidas`. Sin texturas
-ese grupo no existe. `ModTreeVerifier` acepta uno o dos grupos y exige que el segundo sea
-exactamente ese.
+Las texturas no pasan por el pipeline. Antes de usar una, `SpanishTextures` compara el hash de la
+original del juego con el del manifiesto: si un parche de FFXIV la ha cambiado, la textura se queda en
+el idioma del juego en vez de sustituir una imagen que ya no es la misma.
 
-La baja coincidencia solo puede ignorarse si la GUI ha comparado dos versiones conocidas y el
-usuario ha confirmado `BestEffortVersionMismatch`. En modo estricto, el guard conserva su función de
-detectar una base contaminada o incompatible.
+Si coincide menos de la mitad de los textos, se conservan las páginas válidas y se avisa en el log. Si no
+coincide ninguno, la preparación falla.
 
 ### Salidas
 
-- `Ok`: `.pmp` verificado, sin omisiones.
-- `PackagedWithMisses`: `.pmp` verificado y utilizable, con cobertura parcial.
-- `NothingToPackage`: ninguna escritura; no se publica paquete vacío.
-- `Contaminated`: guard estricto.
-- `ValidationFailed`: el temporal no pasó integridad.
-- `GameDataError`: no se pudo abrir o leer la instalación.
+- `Ok`: páginas escritas, sin omisiones.
+- `PackagedWithMisses`: páginas escritas y utilizables, con cobertura parcial.
+- `NothingToPackage`: no hay ninguna página que escribir.
+- `Contaminated`: ningún texto coincide con el juego.
+- `ValidationFailed`: no se pudo cargar el corpus.
+- `GameDataError`: no se pudo leer ninguna página del juego.
 - `OutputError`: fallo al escribir o promover.
 
-El resultado incluye `PatchStatistics`; la GUI no reconstruye métricas analizando texto.
+El resultado incluye `PatchStatistics`. El resumen de lo omitido va al log. Si falla, el último aviso de error del pipeline va al log y al
+diagnóstico del plugin.
 
 ### Transacción de salida
 
-Cada ejecución usa un staging con GUID y un temporal hermano de la salida. El verificador se ejecuta
-siempre sobre ese temporal. Solo un paquete válido reemplaza de forma atómica el destino; cualquier
-fallo conserva la salida anterior. Staging y temporales se limpian en `finally`.
-
-## GUI
-
-`MainWindow.axaml` es común a todos los RIDs. Tamaño por defecto `1280 × 875`, mínimo
-`1200 × 680` para caber en un portátil de `1366 × 768` y en 1080p con escala del 125-150 %. Al
-abrirse, la ventana se ajusta al área de trabajo de la pantalla. Tema oscuro azul noche. Las superficies usan degradados lineales y radiales nativos de
-Avalonia: no hay HTML, WebView ni una implementación visual distinta por plataforma.
-
-La tipografía de interfaz es Inter, suministrada por `Avalonia.Fonts.Inter`. Los titulares
-editoriales usan Noto Serif embebida bajo SIL OFL 1.1. De este modo la métrica, el peso y el
-interlineado son reproducibles en Windows, Linux y macOS aunque el sistema no tenga esas fuentes.
-
-La vista contiene:
-
-- cabecera con logo centrado, «Edición Dawntrail» e indicadores `Preparación → Generando → Resultado`;
-- comprobaciones de juego, versión, corpus y Penumbra;
-- categorías avanzadas en cinco columnas y dos filas;
-- casilla «Incluir texturas traducidas», marcada como novedad, y botón para vaciar la caché, visible
-  solo cuando hay algo descargado;
-- aviso persistente y modal para version mismatch;
-- hito «Empieza Dawntrail», con un icono por expansión de ARR a Dawntrail, e historial Markdown;
-- estado listo/progreso/resultado;
-- consola grande de ancho completo;
-- pie con salida, corpus y estado.
-
-Reglas de ergonomía que la vista mantiene:
-
-- ningún texto informativo baja de 10,5 px;
-- una comprobación solo muestra ✓ cuando es cierta: ruta inválida, versión sin leer y corpus cargando
-  tienen su propio icono, y «FFXIV compatible» solo aparece si las versiones coinciden;
-- una baldosa que hace algo lo dice en cian (`Cambiar ruta…`, `Clic para revisar`); la de Penumbra
-  solo es pulsable mientras hay algo que revisar;
-- el progreso indica `Paso N de 5` y el resultado, el siguiente paso;
-- `Esc` cierra hitos y modales sin aceptarlos, y al abrirse reciben el foco en la opción que no
-  cambia nada;
-- durante la generación no se puede cambiar la ruta del juego, las categorías ni la casilla de
-  texturas;
-- marcar la casilla de texturas no descarga nada: la descarga es el primer paso de «Crear
-  traducción». Si las texturas pedidas no se consiguen todas, la generación falla en vez de
-  publicar un mod sin ellas.
-
-Los indicadores de etapa no son botones. No hay cancelación porque el proceso es corto. No hay toggle
-de integridad. Cero categorías deshabilita la acción principal.
-
-### Consola
-
-`ConsoleLogTextBlock` deriva de `AvaloniaEdit.TextEditor` en modo solo lectura. El documento rope
-conserva el historial completo, pero el editor crea líneas visuales únicamente para el viewport.
-Un `DocumentColorizingTransformer` aplica los colores de hora, componente y nivel al construir cada
-línea visible. Así se mantienen selección continua, `Ctrl+A`, `Ctrl+C` y scroll fluido sin crear
-miles de controles ni un árbol de `Run` completo.
-
-Los eventos se acumulan en el dispatcher y cada lote se inserta como un único bloque de texto. El
-append conserva la selección y solo hace autoscroll si el usuario estaba abajo y no ha desplazado la
-vista desde que se programó. Ese seguimiento mueve únicamente el eje vertical, conserva la posición
-horizontal y no permite desplazarse bajo el final del documento. El pipeline sigue emitiendo una
-línea de resultado por cada página y todos los avisos normales; `--debug` añade trazas internas de
-broadcast y `miss`.
-
-### Markdown
-
-`TranslationMilestoneService` parsea `data/translation-milestones.md` con Markdig, valida una lista
-cerrada de nodos y rechaza HTML, imágenes y enlaces no HTTP(S). `MarkdownAvaloniaRenderer` crea
-controles nativos para conservar el diseño y evitar una superficie web.
-
-### Dalamud/Penumbra
-
-`DalamudPenumbraService` inspecciona raíces conocidas de XIVLauncher, XLCore y XIV on Mac. Solo
-considera Penumbra presente si encuentra un manifiesto identificable. Si
-`IsResumeGameAfterPluginLoad` no es `true`, la GUI ofrece corregirlo.
-
-El botón **Pásate al plugin de Dalamud** añade el repositorio personalizado del plugin a
-`ThirdRepoList`, tras una confirmación que explica el cambio. Respeta el formato de Dalamud
-(Newtonsoft con `$type` como primera propiedad), reactiva la entrada si ya existía desactivada y no
-toca una lista con una forma desconocida. No necesita Penumbra: basta con que exista la configuración
-de Dalamud.
-
-El botón solo se muestra mientras la invitación se puede cumplir (`CanInstallPlugin`): hay
-configuración de Dalamud, se puede abrir en escritura exclusiva, el juego está cerrado, el
-repositorio no está añadido y el plugin no está instalado. Se evalúa al arrancar y al pulsar; no se
-vuelve a evaluar si el juego se cierra con el patcher abierto.
-
-Después instala el plugin. Dalamud no tiene cola de instalación: al arrancar carga lo que haya en
-`installedPlugins/<InternalName>/<versión>/` y activa en el perfil por defecto un plugin que ningún
-perfil conoce. `GitHubPluginPackageSource` lee `dalamud/pluginmaster.json`, solo sigue un
-`DownloadLinkInstall` que apunte a las releases del propio repositorio y descarga el ZIP con límite
-de tamaño. `DalamudPenumbraService.InstallPlugin` lo extrae en un directorio temporal junto a
-`installedPlugins`, rechaza entradas que escapen de él, exige el DLL y un manifiesto con el
-`InternalName` esperado y una versión válida, anota `InstalledFromUrl` y `WorkingPluginId` como hace
-el instalador de Dalamud y lo mueve a su sitio. Nunca sustituye un plugin ya instalado: actualizarlo
-es cosa de Dalamud. Es la segunda conexión de red del patcher, junto a la comprobación de versión, y
-solo ocurre tras la confirmación. La descarga va antes de tocar Dalamud: si falla, no se cambia nada
-y el botón sigue disponible. El repositorio se compara por URL exacta, igual que hace Dalamud al
-emparejar un plugin con su repositorio; reutilizar una entrada con otra grafía dejaría el plugin
-huérfano y sin cargar. Esta ruta depende del comportamiento interno de Dalamud, no de un contrato público:
-revisarla si una versión nueva deja de cargar el plugin.
-
-Las dos ediciones de la configuración se hacen con temporal en el mismo directorio, flush, detección SHA-256 de cambios
-concurrentes, reemplazo atómico y relectura, y nunca con el juego abierto. Todo fallo de esta
-integración externa es silencioso por contrato.
-
-Los destellos del botón y de la barra de progreso animan un pincel de gradiente. El pincel en reposo
-del control animado debe ser también un gradiente: con un color sólido, Avalonia lanza una excepción
-al arrancar o parar la animación.
+Cada ejecución escribe en un staging con GUID, y solo si termina bien se mueve al destino, que no puede
+existir antes. El staging se limpia en `finally`.
 
 ## Plugin de Dalamud
 
-`FFXIVSpanishPatcher.Plugin` es un segundo anfitrión del pipeline. No contiene lógica de parcheo,
-SeString ni verificación: construye un `PatchRequest`, obtiene un árbol v4 verificado y se ocupa de
-lo que el patcher deja al usuario, es decir, instalarlo, activarlo y mantenerlo.
+`FFXIVSpanishPatcher.Plugin` traduce el juego en memoria. No contiene lógica de parcheo ni de
+SeString: el pipeline genera el árbol EXD como siempre, y el plugin guarda de él solo las celdas que
+cambian.
 
 ### Componentes
 
 ```text
 Plugin                          punto de entrada; conecta servicios, comando y ventana
-TranslationManagerSession       orquestación: carga, reconciliación, regeneración, eventos
+TranslationManagerSession       orquestación: carga, configuración, avisos y eventos
 TranslationManagerWindow        ventana ImGui; solo dibuja y pide acciones a la sesión
-TranslationManagerNotifications avisos de Dalamud (carga temprana, reinicio, versión nueva)
-TranslationManagerController    máquina de estados y exclusión mutua de operaciones
-PipelineTreeBuilder             ejecuta el pipeline y devuelve un árbol v4 verificado
-DalamudPatchBackend             IPatchBackend sobre IDataManager.GameData
-PenumbraIpcClient               wrappers tipados de la API IPC v5 y disponibilidad
-PenumbraModIdentityService      localiza y adopta el mod existente
-ModInstaller                    promoción transaccional con copia de seguridad y rollback
-CategorySyncService             categorías y activación en Base/Default, en ambos sentidos
-RegenerationPlanner             decide si hay que regenerar a partir del fingerprint
-PluginTextureService            caché de texturas, consulta del manifiesto y descarga
-PluginUpdateCheck               compara la versión instalada con la publicada en el repositorio
+PluginTextureService            manifiesto, caché y descarga de texturas
+PluginUpdateCheck               compara la versión instalada con la publicada
+Migration/                      retira una vez el mod antiguo de Penumbra
+Engine/TranslationEngine        ciclo de vida del motor y estado que muestra la ventana
+Engine/TextCache                ejecuta el pipeline y escribe `texts-*.bin`
+Engine/GameCode                 firmas, desplazamientos y comprobaciones de forma
+Engine/GameHooks                enganches: filas, textos compuestos y escritura en pantalla
+Engine/RowStore                 filas cargadas con sus dos textos
+Engine/ScreenRefresher          cambia lo que ya está dibujado
+Engine/TextureTranslation       texturas dobles, traducida y original
 ```
 
-Las reglas que no dependen de Dalamud (estado de cabecera, activación, reinicio pendiente, modelo
-de la ventana) son clases puras con tests propios.
+### Textos
 
-### Datos del juego
+Los textos se preparan fuera del hilo del juego y llevan una marca con la versión del plugin, la del
+juego y el SHA-256 del corpus. Mientras coincida, se abren sin rehacer nada.
 
-El plugin no abre la instalación por su cuenta: lee EXH y EXD a través del `GameData` que ya
-mantiene Dalamud, sin poseerlo ni liberarlo. El corpus, la versión recomendada y los hitos van
-embebidos en la DLL.
+Dos clientes del juego abiertos comparten carpeta:
 
-### Hilos
+- Solo uno prepara los textos: `texts.lock` hace esperar al otro, que después usa los mismos.
+- El nombre del archivo, `texts-<hash de la marca>.bin`, cambia con cada versión. Windows no deja
+  reemplazar un archivo abierto, y un cliente puede actualizar el plugin mientras el otro sigue con la
+  versión anterior. La siguiente preparación borra los que ya nadie usa.
+- Solo uno descarga texturas: `TextureCache.lock` hace esperar al otro, que después usa las mismas.
 
-Descompresión del corpus, lectura EXD, parcheo, hash, escritura y verificación se ejecutan fuera
-del hilo del juego. Las llamadas IPC a Penumbra se serializan en el hilo de framework, salvo
-durante la carga de arranque, en la que Dalamud aún retiene el juego. La primera lectura de la
-biblioteca de mods también se hace fuera de ese hilo.
+Cuando el juego guarda una fila, el plugin cambia su bloque por otro más grande con los dos textos.
+Cada celda apunta a uno u otro, así que cambiar de idioma es reescribir un número por celda y ningún
+puntero queda colgando. El bloque sale del asignador del juego, que es quien lo libera. Las filas
+cargadas antes que el plugin se adoptan recorriendo las hojas en memoria, repartido en varios
+fotogramas.
 
-### Penumbra
+El juego guarda filas desde cualquier hilo. Al apagar la traducción o descargar el plugin, puede quedar
+una llamada a medias: el archivo de textos sigue abierto hasta que acaba la última lectura en curso.
 
-El plugin consume la API pública IPC de Penumbra por nombre y firma. Exige versión breaking `5` y
-feature `15` o superior; con cualquier otra cosa carga en modo degradado y explica qué falta. Se
-suscribe a la inicialización, descarga y cambios de directorio de Penumbra para reconectar sin
-recargar.
+### Pantalla
 
-Identidad del mod, compartida con el patcher:
+Cambiar las filas no cambia lo ya dibujado. Al pulsar y al soltar, `ScreenRefresher` recorre los
+textos visibles y busca la pareja de cada uno: su celda, el mismo texto compuesto en el otro idioma,
+o la celda de la que salió un texto partido, recortado o con otras mayúsculas.
 
-- directorio canónico `FFXIVSpanish`, nombre `FFXIV en Español`;
-- marcador `ffxivspanish.identity.json` dentro del árbol y tag `ffxiv-spanish-managed`;
-- los paquetes v0.5 sin marcador se reconocen por la firma estructural exacta de su árbol;
-- v0.4 y anteriores no se adoptan.
+Un texto como «No» es igual en los dos idiomas en cientos de celdas y traduce «Cancel» en unas pocas.
+Al preparar los textos se anotan los que coinciden más veces de las que traducen, y en pantalla se
+dejan como están salvo que se sepa de qué celda salen. Con la tecla mantenida, un texto que ya enseña
+su original no se vuelve a buscar.
 
-### Instalación
+- **Textos compuestos**: cuando el juego evalúa una plantilla, el plugin la evalúa otra vez en el
+  otro idioma con los mismos parámetros y guarda la pareja.
+- **Nombres**: se piden de nuevo al juego y solo se cambian si el actual era el que él construye. Un
+  nombre elegido por un jugador no se toca.
+- **Títulos y tooltips**: se marcan para que el juego los rehaga.
 
-El candidato y el staging del pipeline se generan dentro del propio directorio de mods, en
-carpetas con prefijo de punto (`.FFXIVSpanish.ffxivspanish-candidate-*` y
-`.ffxivspanish-pipeline-staging`; el punto no las oculta en Windows) que el plugin nunca registra
-en Penumbra y que la siguiente regeneración limpia, en lo posible, si quedaran. Así `ModInstaller`
-lleva el candidato a su staging con un renombrado en vez de copiar miles de archivos; solo si están
-en volúmenes distintos lo copia. En ambos casos vuelve a verificar el árbol, aparta el árbol
-anterior como copia de seguridad, promueve el nuevo por movimiento y avisa a Penumbra (`AddMod` o
-`ReloadMod`). El árbol anterior solo se limpia tras el éxito; ante cualquier fallo se restaura.
-Nunca se llama a `DeleteMod` y descargar el plugin no borra nada.
+Una categoría apagada mantiene su original en las filas y no guarda parejas, para que nada la
+devuelva al castellano.
 
-Deuda conocida: no hay recuperación automática tras un cierre brusco del proceso entre apartar el
-árbol anterior y completar la promoción.
+### Fallos
 
-### Categorías y activación
+Las firmas y formas de memoria se comprueban antes de usarse. Si falla algo básico, no se engancha
+nada. Si falla una parte accesoria (composición, nombres, títulos, tooltips, texturas), se apaga solo
+esa. Ninguna excepción cruza al código del juego. El detalle está en
+[`COMPATIBILITY.md`](COMPATIBILITY.md).
 
-Solo se administra la colección Base/Default, que es la que Penumbra usa para resolver EXD. El
-estado se lee siempre de Penumbra; el plugin escribe con `TrySetModSettings` y reconcilia después.
-Un cambio hecho en Penumbra (`ModSettingChanged`) se adopta y se persiste, de modo que ambos lados
-muestran lo mismo. Un ajuste heredado no se convierte en propio sin confirmación.
-
-Si el mod instalado tiene el grupo `Texturas`, su opción se ofrece como una casilla más junto a las
-categorías y sigue las mismas reglas. Si no lo tiene, la casilla no se dibuja.
-
-### Cuándo se regenera
-
-`BuildFingerprint` guarda las entradas de la última instalación correcta: versión del plugin,
-SHA-256 del corpus, versión de FFXIV recomendada e instalada, esquema de categorías, formato del
-paquete e identidad del mod. Al cargar se compara con las entradas actuales:
-
-- iguales: no se hace ningún trabajo;
-- distintas y regeneración automática activa: se regenera durante `LoadAsync`, antes de que Dalamud
-  deje continuar al juego;
-- distintas y automática desactivada: se avisa y se espera al usuario.
-
-Cambiar categorías no altera el fingerprint. Una regeneración cancelada o fallida pausa la
-automática hasta que el usuario actúe.
-
-El fingerprint incluye también `TextureSetId`, que identifica el conjunto de texturas que debe
-llevar el mod (vacío si la opción está apagada). Una diferencia **solo** en ese campo arranca una
-regeneración automática únicamente si la automática está activada y esas texturas ya estaban en la
-caché al cargar el plugin. En cualquier otro caso el planificador devuelve `TexturesPending`: con la
-automática activada, las texturas publicadas que falten se descargan una vez por sesión en segundo
-plano, sin regenerar, y la siguiente carga las aplica; así el juego en marcha nunca se regenera ni
-pide reinicio sin que el usuario lo provoque. Al marcar la casilla, el
-plugin lee el manifiesto para mostrar cuántas texturas y megabytes faltan. La descarga es también el primer paso de la
-regeneración, salvo en la de la carga temprana, que retiene el arranque del juego y usa lo que ya
-haya en la caché. Si la descarga queda incompleta, el plugin regenera con lo que tiene y lo avisa.
-
-Si la versión instalada de FFXIV difiere de la recomendada, el plugin aplica *best effort* sin
-pedir confirmación y lo refleja en el estado. Los fallos estructurales y de verificación siguen
-siendo fatales.
-
-### Carga temprana y reinicio
-
-El manifiesto declara `LoadSync` y `LoadRequiredState: 2`. Con el ajuste de Dalamud
-`IsResumeGameAfterPluginLoad` activo, el juego no continúa hasta que Penumbra y el plugin terminan.
-Sin él, el plugin no instala ni edita: ofrece activarlo y exige reiniciar.
-
-El juego solo lee los EXD al arrancar, así que cualquier cambio efectivo (archivos regenerados,
-activación o categorías distintas de las del arranque) deja el estado en *reinicio necesario*.
-Ese estado se guarda en memoria del proceso del juego, no del plugin: recargar el plugin ni inventa
-un reinicio pendiente ni olvida uno real.
+Al descargar el plugin, la pantalla y las filas vuelven al original y los bloques se quedan hasta que
+el juego los libera.
 
 ### Aviso de versión nueva
 
 Dalamud no indica a un plugin si tiene una actualización pendiente, y el usuario puede tener las
-actualizaciones desactivadas o ignorarlas. Un plugin antiguo sigue funcionando, pero instala
+actualizaciones desactivadas o ignorarlas. Un plugin antiguo sigue funcionando, pero con
 traducciones antiguas. Por eso, una vez por carga, el plugin descarga el mismo
 `dalamud/pluginmaster.json` del que Dalamud lo instala y compara su `AssemblyVersion` con la del
 ensamblado en ejecución.
 
-- La consulta corre en paralelo a la carga y nunca la bloquea: Dalamud retiene el juego hasta que
-  `LoadAsync` termina.
+- La consulta corre en paralelo a la carga y nunca la bloquea.
 - Solo avisa de una versión estrictamente mayor; no ofrece retroceder tras un rollback.
 - Cualquier fallo de red o de formato se ignora en silencio.
 - No se hace en compilaciones de desarrollo: plugin cargado como dev plugin o versión `0.0.0`.
-- Es la única conexión de red del plugin y no envía ningún dato del usuario.
+- No envía ningún dato del usuario. La única otra conexión del plugin es la descarga de texturas.
 
 El resultado se muestra como notificación en el primer tick de framework, cuando el juego ya
 dibuja, y como aviso fijo en la ventana.
@@ -449,7 +286,7 @@ otra columna de su hoja. Impiden que el pipeline rellene esa columna con la trad
 (`MKDSupportJob.NameEnglish` sigue en inglés aunque `Name` esté traducido). `recommended-game-version.txt` y `translation-milestones.md` se embeben como recursos.
 
 El blob no lleva el texto inglés de cada fila, sino su huella: los primeros 48 bits del SHA-256 del
-texto (`SourceFingerprint`). El texto ya está en el juego del usuario, así que el patcher lo lee de
+texto (`SourceFingerprint`). El texto ya está en el juego del usuario, así que el pipeline lo lee de
 la columna, calcula su huella y solo escribe la traducción cuando coincide con la de la fila. La
 comparación es siempre de la columna entera, nunca de una parte. De esa huella dependen:
 
@@ -479,13 +316,12 @@ FFXIV-Spanish JSONL
   → BlobBuilder sync (corpus crudo local, git-ignored)
   → BlobBuilder build
   → translations.dat + recommended-game-version.txt
-  → recurso de la aplicación
+  → recurso del plugin
 ```
 
 Las texturas siguen otro camino: no son un recurso embebido. Su fuente (`.psd`) vive en
 `FFXIV-Spanish` y su forma publicada, en `FFXIV-Spanish-Textures`; ver
-[Texturas](#texturas). La caché está en `TextureCache` dentro de la carpeta de datos locales de la
-aplicación (patcher) o de la carpeta de configuración del plugin.
+[Texturas](#texturas). La caché está en la carpeta de configuración del plugin.
 
 CI no reconstruye el corpus. Consume exactamente el blob versionado.
 
@@ -493,35 +329,23 @@ CI no reconstruye el corpus. Consume exactamente el blob versionado.
 
 El SDK está fijado por `global.json`. No se versionan `packages.lock.json`; CI y release usan restore
 normal, que resuelve las dependencias transitivas según las versiones declaradas en los proyectos.
-El grafo común declara `win-x64`, `linux-x64` y `osx-arm64` para toda la matriz de publicación.
-
-La publicación usa trimming completo y rootea `Lumina`/`Lumina.Excel`, porque se consulta metadata
-generada mediante reflexión. Cambiar dependencias o roots exige ejecutar los binarios publicados.
 
 El plugin usa `Dalamud.NET.Sdk` y compila contra los ensamblados de Dalamud que encuentra en
 `DALAMUD_HOME` o en la instalación local de XIVLauncher. Son solo referencia de compilación; CI los
 descarga de la distribución oficial y nunca se redistribuyen.
 
-RIDs de release:
-
-- `win-x64`: self-contained single-file con `translations.dat` Zstandard embebido.
-- `linux-x64`: self-contained single-file.
-- `osx-arm64`: bundle `.app`, icono y firma ad-hoc.
-
 ## Estrategia de pruebas
 
-- pipeline y outcomes con backend en memoria;
+- pipeline y outcomes con páginas del juego en memoria;
 - EXD sintético para parcheo, broadcast, aliases e integridad;
 - hojas/páginas ausentes, `misses`, mismatch y cero aplicadas;
 - promoción transaccional y preservación de salida;
-- detector de juego/versiones;
-- Dalamud/Penumbra y JSON concurrente/incorrecto;
+- lector de la versión del juego;
 - Markdown válido e inseguro;
-- consola con 10.000 líneas y selección;
-- smoke headless de la ventana real;
-- native publish smoke para los tres RIDs;
-- plugin: máquina de estados, fingerprint, contratos IPC de Penumbra con fakes, instalador sobre
-  filesystem sintético con fallos inyectados, sincronización de categorías y contenido del ZIP;
+- plugin: filas y texturas sobre memoria falsa que detecta liberaciones erróneas, búsqueda de textos
+  de pantalla, migración con fakes, modelo de la ventana y contenido del ZIP;
+- plugin, con `FFXIV_GAME_DIR`: firmas en el ejecutable instalado y todas las páginas del corpus
+  cargadas, alternadas y liberadas;
 - texturas: `.psd` y `.tex` sintéticos generados en código, manifiesto, caché y descarga contra un
   servidor HTTP falso, con cortes, hashes erróneos y reanudación.
 
@@ -529,20 +353,16 @@ No se aceptan fixtures reales de FFXIV.
 
 ## Riesgos residuales
 
-1. CI no sustituye una prueba manual con instalación real y Penumbra.
-2. Un paquete parcial puede traducir menos contenido; la interfaz debe mantener visibles los avisos.
+1. CI no sustituye una prueba manual con el juego real.
+2. Un resultado parcial puede traducir menos contenido; la interfaz debe mantener visibles los avisos.
 3. Los cambios de estructura EXD pueden requerir soporte nuevo aunque el *best effort* conserve el
    resto.
-4. macOS usa firma ad-hoc, no notarización pública.
-5. Las herramientas de terceros pueden mover sus rutas/configuración; esa integración debe seguir
-   siendo acotada y silenciosa ante fallos.
-6. El plugin depende de la API IPC de Penumbra y del nivel de API de Dalamud. Un cambio incompatible
-   en cualquiera de los dos lo deja en modo degradado hasta publicar una versión nueva.
-7. La ventana del plugin no tiene pruebas automáticas de dibujo; su validación es manual.
-8. Las texturas dependen de `raw.githubusercontent.com`. Si no responde, el patcher no genera un mod
-   con texturas y el plugin regenera con las que ya tenga.
-9. Una textura es una imagen completa: un parche de FFXIV que cambie la original la deja fuera del
-   mod hasta que se rehaga y se publique de nuevo.
+4. El plugin depende del código del juego y del nivel de API de Dalamud. Un parche puede dejar el
+   juego sin traducir hasta publicar una versión nueva.
+5. La ventana del plugin no tiene pruebas automáticas de dibujo; su validación es manual.
+6. Las texturas dependen de `raw.githubusercontent.com`. Si no responde, el plugin usa las que ya tenga.
+7. Una textura es una imagen completa: un parche de FFXIV que cambie la original la deja sin usar
+   hasta que se rehaga y se publique de nuevo.
 
 ## Documentos relacionados
 
@@ -550,4 +370,3 @@ No se aceptan fixtures reales de FFXIV.
 - `COMPATIBILITY.md`: contrato de versiones y fallos.
 - `TRANSLATION_MILESTONES.md`: edición del historial Markdown.
 - `RELEASE_CHECKLIST.md`: cierre reproducible.
-- `RELEASE_SIGNING.md`: firma y verificación.

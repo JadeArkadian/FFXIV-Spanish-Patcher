@@ -2,6 +2,88 @@
 
 Resumen de todos los cambios relevantes del proyecto.
 
+## v0.7.5
+
+¡Feliz Navidad! La versión 0.7.5 trae un sinfín de cambios técnicos en el plugin y supone un
+antes y un después en el proyecto: ya no necesita Penumbra. Si vienes de una versión anterior, el
+plugin hace limpieza él mismo de el mod antiguo.
+
+### Texturas traducidas
+
+- **Ya están todos los rótulos que se traducen: 2.353/2.353 (100 %)**, frente a 2.094 en la v0.7.4:
+  - **Eventos, colaboraciones y minijuegos**: las carreras de chocobos (las 15 clases, los
+    circuitos, el marcador y su emblema), el Gold Saucer (los 16 carteles de las máquinas
+    recreativas, los GATE, «¡CACTBOTE!» y el Cactpot), las 18 reglas y rótulos de partida de Triple
+    Triad, 30 de Fall Guys, los 8 avisos de la colaboración con Final Fantasy XVI, Monster Hunter, el
+    Vínculo Eterno, el santuario de la isla y el minijuego de los huevos, entre otros.
+  - **Los 44 subtítulos de las cinemáticas**, en la Trump Gothic del juego, y 3 versos manuscritos.
+  - **Rótulos dorados**: los 8 títulos de los episodios de Hildibrand, los 27 avisos de las series
+    de incursiones, los 5 de las armas reliquia, los ataques de Manderville, «RITMO PERFECTO» y la
+    exploración cósmica, entre otros.
+  - Los nombres de zona y de combate que faltaban, y 9 rótulos que no tenían fila propia en el
+    corpus.
+- **43 rótulos de clase y job desbloqueados, rehechos sin «de»**: «Clase conjurador desbloqueada»,
+  «Job monje desbloqueado».
+- El total baja de 3.145 a 2.353: se quedan en inglés las capturas de los tutoriales (631) y los
+  sellos de rango, porque no son rótulos (habría que rehacer las capturas con la interfaz en
+  castellano). También salen del recuento los duplicados, los marcadores de desarrollo y las
+  texturas sin texto que redibujar.
+
+### Plugin
+
+- **Traduce en memoria, sin Penumbra.** Al instalarlo prepara los textos y el juego pasa al castellano
+  sin reiniciar. La casilla **Traducir el juego** lo enciende y lo apaga al instante.
+- **Si venías del mod de Penumbra**, el plugin lo borra él mismo. Conserva las categorías que tenías
+  apagadas y, si usabas las texturas, siguen activas. No toca tus otros mods.
+- **Ver el original**: mantén Ctrl derecho, o elige otra tecla (Ctrl, Mayús, Alt, F1 a F12 y otras) y si
+  se mantiene o alterna. Cambia ventanas, nombres, títulos, tooltips y texturas. Un indicador en la
+  barra de información del servidor muestra el idioma y también lo cambia al pulsarlo.
+- **Nueve categorías de textos** en lugar de diez: **Nombres y lugares** se divide en **Lugares y
+  duties** y **PNJ y enemigos**, los objetos de evento van con **Objetos**, y el registro, con
+  **Interfaz**.
+- **Texturas en cinco categorías**: rótulos de sistema, lugares y duties, títulos de jefe, vídeos y
+  versos, y otros. Se descargan en segundo plano al activarlas y ya no hay que regenerar nada.
+- **Descarga de texturas más ligera**: solo baja el tamaño que usa tu interfaz. Con todas las
+  categorías en alta resolución son unos 130 MB, frente a los casi 300 MB de la v0.7.4. Como han
+  cambiado todas, se descargan de nuevo una vez.
+- Si una textura descargada se daña, por ejemplo tras un apagón, se descarga de nuevo en el siguiente
+  arranque.
+- Si un parche cambia el código del juego del que depende el plugin, muestra **Esperando
+  actualización** y el juego sigue en su idioma hasta la siguiente versión.
+- La descarga de Nexus lleva el plugin y un instalador para Windows, Mac, Linux y Steam Deck.
+- Con el juego en francés, alemán o japonés también traduce, aunque sin soporte oficial: puede
+  quedar algún texto en el idioma del juego. La tecla del original y el indicador (EN, FR, DE o JA)
+  devuelven al idioma del juego.
+
+### Patcher
+
+- **El programa de escritorio se retira**: la v0.7.4 es su última versión. El plugin hace lo mismo sin
+  generar ni importar archivos. Si lo tienes descargado, puedes borrar su carpeta.
+
+### Licencia
+
+- El código fuente pasa de la licencia MIT a la **AGPL-3.0**.
+
+### Correcciones
+
+- **Dawntrail, revisado entero**: los 131 lotes de guiones de misión (42.567 líneas de 697 hojas),
+  con 4.303 correcciones nuevas.
+- **Endwalker, revisión en curso**: 59 de 136 lotes (20.507 líneas), con 3.220 correcciones.
+- Entre las dos, 7.523 correcciones: 5.653 de fluidez, 574 de ortografía, 472 de coherencia, 464
+  de significado, 244 de género y 116 de tipografía.
+- Las PNJ que el guion trata como mujeres ya tienen el nombre en femenino.
+- Los nombres de PNJ, objetos y elementos del escenario de las misiones secundarias coinciden ya
+  con el guion y el glosario. Además, «Karryorzar el Bondadoso» y «leyenda viva» quedan unificados
+  en todo el juego, y «lémure» recupera la tilde.
+
+### Herramientas
+
+- El exportador de texturas ya no se salta los rótulos cuya versión de resolución estándar el juego
+  redondea a bloques de 4×4 píxeles (1200×180 da 600×92, no 600×90): la mitad del original se
+  centra sobre un lienzo transparente del tamaño del juego. Afectaba a 21 rótulos de eventos.
+- El exportador elige los bloques que mejor se comprimen sin que ninguno se vea peor: las texturas de
+  esta versión, en los dos tamaños, ocupan 182 MB en lugar de 337. También exporta varias a la vez.
+
 ## v0.7.4
 
 ### Texturas traducidas

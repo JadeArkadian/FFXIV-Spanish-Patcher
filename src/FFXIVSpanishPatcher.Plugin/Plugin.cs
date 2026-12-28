@@ -5,6 +5,7 @@ using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
 using Dalamud.Utility;
 using FFXIVSpanishPatcher.Pipeline;
+using FFXIVSpanishPatcher.Plugin.Resources;
 
 namespace FFXIVSpanishPatcher.Plugin;
 
@@ -25,6 +26,13 @@ public sealed class Plugin : IAsyncDalamudPlugin
     [PluginService] internal static ITextureProvider TextureProvider { get; private set; } = null!;
     [PluginService] internal static INotificationManager NotificationManager { get; private set; } = null!;
     [PluginService] internal static IClientState ClientState { get; private set; } = null!;
+    [PluginService] internal static ISigScanner SigScanner { get; private set; } = null!;
+    [PluginService] internal static IGameInteropProvider Interop { get; private set; } = null!;
+    [PluginService] internal static IDtrBar DtrBar { get; private set; } = null!;
+    [PluginService] internal static ICondition Condition { get; private set; } = null!;
+    [PluginService] internal static INamePlateGui NamePlates { get; private set; } = null!;
+    [PluginService] internal static IObjectTable Objects { get; private set; } = null!;
+    [PluginService] internal static IGameConfig GameConfig { get; private set; } = null!;
 
     private readonly TranslationManagerSession _session;
     private readonly TranslationManagerWindow _window;
@@ -38,18 +46,24 @@ public sealed class Plugin : IAsyncDalamudPlugin
             CommandManager,
             Framework,
             TextureProvider,
-            NotificationManager);
-        // A notification can be clicked only after the window exists; until then it has nothing to open.
-        TranslationManagerWindow? window = null;
-        var notifications = new TranslationManagerNotifications(dalamud, () => window?.Open());
-        _session = new TranslationManagerSession(dalamud, notifications);
-        _window = window = new TranslationManagerWindow(dalamud, _session, OpenReport);
+            NotificationManager,
+            SigScanner,
+            Interop,
+            DtrBar,
+            ClientState,
+            Condition,
+            NamePlates,
+            Objects,
+            GameConfig);
+        _session = new TranslationManagerSession(dalamud, new TranslationManagerNotifications(dalamud));
+        _window = new TranslationManagerWindow(dalamud, _session, OpenReport);
 
         CommandManager.AddHandler(OpenCommandName, new CommandInfo(OnCommand)
         {
-            HelpMessage = "Abre FFXIV Spanish Translation Manager. Con «reportar», abre el formulario de erratas.",
+            HelpMessage = Strings.CommandHelp,
         });
         PluginInterface.UiBuilder.Draw += _window.Draw;
+        PluginInterface.UiBuilder.Draw += _window.DrawWelcome;
         PluginInterface.UiBuilder.OpenConfigUi += _window.Open;
         PluginInterface.UiBuilder.OpenMainUi += _window.Open;
     }
@@ -68,16 +82,17 @@ public sealed class Plugin : IAsyncDalamudPlugin
     private void OpenReport()
         => Util.OpenLink(TranslationReportLink.Build(
             _session.PluginVersion,
-            GamePathDetector.TryReadGameVersion(DataManager.GameData.DataPath.FullName),
+            GameVersionReader.TryRead(DataManager.GameData.DataPath.FullName),
             ClientState.TerritoryType));
 
-    /// <summary>Checks that Dalamud-owned game data is readable without taking ownership of it.</summary>
+    /// <inheritdoc />
     public Task LoadAsync(CancellationToken cancellationToken) => _session.LoadAsync(cancellationToken);
 
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
         PluginInterface.UiBuilder.Draw -= _window.Draw;
+        PluginInterface.UiBuilder.Draw -= _window.DrawWelcome;
         PluginInterface.UiBuilder.OpenConfigUi -= _window.Open;
         PluginInterface.UiBuilder.OpenMainUi -= _window.Open;
         CommandManager.RemoveHandler(OpenCommandName);

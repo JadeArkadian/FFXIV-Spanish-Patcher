@@ -1,12 +1,12 @@
 # Editar los hitos de traducción
 
-La ventana **Ver hitos de traducción** se alimenta de:
+Los hitos que muestra la ventana del plugin salen de:
 
 ```text
 data/translation-milestones.md
 ```
 
-No hay que modificar XAML ni C# para actualizar su contenido.
+No hay que modificar C# para actualizar su contenido.
 
 ## Sintaxis admitida
 
@@ -20,9 +20,8 @@ No hay que modificar XAML ni C# para actualizar su contenido.
 - tablas Markdown;
 - enlaces absolutos `https://` o `http://`.
 
-Por seguridad y para mantener un diseño idéntico en todos los sistemas, no se admiten HTML, imágenes
-Markdown, rutas locales ni otros esquemas de enlace. El contenido se convierte en controles Avalonia
-nativos; no se usa un navegador incrustado.
+Por seguridad, no se admiten HTML, imágenes Markdown, rutas locales ni otros esquemas de enlace. El
+plugin dibuja el contenido con ImGui, sin navegador incrustado.
 
 ## Procedimiento
 
@@ -30,12 +29,11 @@ nativos; no se usa un navegador incrustado.
 2. Ejecutar:
 
    ```bash
-   dotnet test tests/FFXIVSpanishPatcher.App.Tests/FFXIVSpanishPatcher.App.Tests.csproj
+   dotnet test --project tests/FFXIVSpanishPatcher.Plugin.Tests
    ```
 
-3. Abrir la aplicación y revisar el modal a `1280 × 845` y `1200 × 680`.
+3. Abrir los hitos en la ventana del plugin.
 4. Comprobar tablas, listas, enlaces y scroll.
-5. Publicar al menos un RID recortado para comprobar que el recurso embebido sobrevive al trimming.
 
-El build falla si el fichero falta o está vacío. Una construcción ya distribuida muestra un texto de
-reserva si, por una anomalía de runtime, el recurso no puede cargarse.
+Los tests fallan si el fichero falta, está vacío o usa sintaxis no admitida. Si aun así no pudiera
+leerse, el plugin muestra un texto de reserva.

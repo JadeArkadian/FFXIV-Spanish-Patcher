@@ -1,0 +1,239 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Text;
+using Dalamud.Hooking;
+using FFXIVClientStructs.FFXIV.Client.System.String;
+
+namespace FFXIVSpanishPatcher.Plugin.Engine;
+
+/// <summary>Each text the game composes, composed again in the other language.</summary>
+internal sealed unsafe partial class GameHooks
+{
+    private delegate nint MacroDelegate(nint decoder, byte* template, nint parameters, nint output);
+
+    private readonly Hook<MacroDelegate>? _macroHook;
+
+    // The game's name for an object: kind of lookup (0 = by kind), name id, object kind, and a flag.
+    private readonly delegate* unmanaged<int, uint, uint, uint, byte*> _objectName;
+    private long _composeTicks;
+
+    [ThreadStatic]
+    private static int _composing;
+
+    /// <summary>Second compositions made, and what they cost.</summary>
+    public int ComposedCount;
+
+    public TimeSpan ComposeTime => Stopwatch.GetElapsedTime(0, Interlocked.Read(ref _composeTicks));
+
+    /// <summary>Why composed texts no longer switch with the key, or null.</summary>
+    public string? ComposeFailure { get; private set; }
+
+    /// <summary>Why the names of characters no longer switch with the key, or null.</summary>
+    public string? NamesFailure { get; private set; }
+
+    /// <summary>
+    /// The name the game would give this object now, built from the rows as they are switched; empty
+    /// when the game's function was not found. Main thread only. Not composed twice: the caller is
+    /// the one switching names.
+    /// </summary>
+    public byte[] ObjectNameOf(uint nameId, uint kind)
+    {
+        if (_objectName == null)
+        {
+            return [];
+        }
+
+        _composing++;
+        try
+        {
+            var name = _objectName(0, nameId, kind, 1);
+            return name == null ? [] : MemoryMarshal.CreateReadOnlySpanFromNullTerminated(name).ToArray();
+        }
+        finally
+        {
+            _composing--;
+        }
+    }
+
+    /// <summary>
+    /// The categories changed: a pair made before may turn a text toward the language its category no
+    /// longer shows.
+    /// </summary>
+    public void ForgetPairs()
+    {
+        Composed.Clear();
+        Rows.Retired.Clear();
+    }
+
+    /// <summary>
+    /// When the game composes a text from a cell, it composes it again from the cell's other
+    /// language, with the same parameters. The pair lets a key press point the screen at the version
+    /// the game itself built, without editing any text.
+    /// </summary>
+    private nint Macro(nint decoder, byte* template, nint parameters, nint output)
+    {
+        if (_composing > 0 || ComposeFailure is not null || template == null || output == 0)
+        {
+            return _macroHook!.OriginalDisposeSafe(decoder, template, parameters, output);
+        }
+
+        // Nested calls are not composed: the decoder's scratch state still belongs to the outer call.
+        _composing++;
+        try
+        {
+            var result = _macroHook!.OriginalDisposeSafe(decoder, template, parameters, output);
+            if (!_texts.TryRead())
+            {
+                return result;
+            }
+
+            try
+            {
+                ComposeOther(decoder, template, parameters, (Utf8String*)output);
+            }
+            catch (Exception exception)
+            {
+                // An exception must not cross into the game. Composition goes on in one language.
+                ComposeFailure = exception.Message;
+                _log.Error(exception, "No longer composing texts in the other language.");
+            }
+            finally
+            {
+                _texts.EndRead();
+            }
+
+            return result;
+        }
+        finally
+        {
+            _composing--;
+        }
+    }
+
+    private void ComposeOther(nint decoder, byte* template, nint parameters, Utf8String* output)
+    {
+        var started = Stopwatch.GetTimestamp();
+        var templateText = MemoryMarshal.CreateReadOnlySpanFromNullTerminated(template);
+        // A template the game composed before, such as an item name in colour, has its pair too.
+        var other = Rows.Counterpart(templateText, out var fromOriginal) ?? Composed.Other(templateText, out fromOriginal);
+
+        // A cell whose row the game does not hold, or shares its text with others: the original from the data files.
+        if (other is null && Game.Original(templateText, withMacros: true) is { } original)
+        {
+            (other, fromOriginal) = (original, false);
+        }
+        if (other is null)
+        {
+            return;
+        }
+
+        var composed = Utf8String.CreateEmpty();
+        try
+        {
+            fixed (byte* otherTemplate = other)
+            {
+                _macroHook!.OriginalDisposeSafe(decoder, otherTemplate, parameters, (nint)composed);
+            }
+
+            var spanishOutput = MemoryMarshal.CreateReadOnlySpanFromNullTerminated(output->StringPtr);
+            var composedText = MemoryMarshal.CreateReadOnlySpanFromNullTerminated(composed->StringPtr);
+            var localized = fromOriginal ? null : Localize(composedText, spanishOutput, LookUpPiece);
+            Composed.Add(spanishOutput, localized ?? composedText, fromOriginal);
+        }
+        finally
+        {
+            composed->Dtor(true);
+        }
+
+        Interlocked.Increment(ref ComposedCount);
+        Interlocked.Add(ref _composeTicks, Stopwatch.GetTimestamp() - started);
+    }
+
+    private byte[]? LookUpPiece(byte[] spanish)
+        => (Rows.Counterpart(spanish, out var isOriginal) is { } found && !isOriginal ? found : null) ?? Game.Original(spanish);
+
+    /// <summary>
+    /// An original text composed from a Spanish one keeps in Spanish what parameters and platform macros
+    /// gave («Keyboard: Espacio», «Mando: »). Pieces between line breaks, payloads and colons that the
+    /// Spanish text has too are looked up on their own. Null when nothing changes.
+    /// </summary>
+    internal static byte[]? Localize(ReadOnlySpan<byte> original, ReadOnlySpan<byte> spanish, Func<byte[], byte[]?> lookUp)
+    {
+        if (original.Length > 1024 || original.IndexOfAny((byte)0x0A, (byte)0x0D, (byte)':') < 0)
+        {
+            return null;
+        }
+
+        var inSpanish = new HashSet<string>();
+        foreach (var (start, length) in Pieces(spanish))
+        {
+            inSpanish.Add(Encoding.UTF8.GetString(spanish.Slice(start, length)));
+        }
+
+        List<byte>? result = null;
+        var last = 0;
+        foreach (var (start, length) in Pieces(original))
+        {
+            var piece = original.Slice(start, length);
+            if (!inSpanish.Contains(Encoding.UTF8.GetString(piece)) || lookUp(piece.ToArray()) is not { } found)
+            {
+                continue;
+            }
+
+            var other = found.AsSpan(0, found.Length > 0 && found[^1] == 0 ? found.Length - 1 : found.Length);
+            if (other.SequenceEqual(piece))
+            {
+                continue;
+            }
+
+            result ??= new List<byte>(original.Length + 32);
+            result.AddRange(original[last..start]);
+            result.AddRange(other);
+            last = start + length;
+        }
+
+        if (result is null)
+        {
+            return null;
+        }
+
+        result.AddRange(original[last..]);
+        return [.. result];
+    }
+
+    /// <summary>Runs of text between payloads, line breaks and colons, without their outer spaces; letters only.</summary>
+    private static List<(int Start, int Length)> Pieces(ReadOnlySpan<byte> text)
+    {
+        var pieces = new List<(int Start, int Length)>();
+        var start = 0;
+        for (var i = 0; i <= text.Length; i++)
+        {
+            var payloadEnd = i < text.Length && text[i] == 0x02 ? Wrapping.SkipPayload(text, i) : i;
+            if (i < text.Length && payloadEnd == i && text[i] is not (0x0A or 0x0D or (byte)':'))
+            {
+                continue;
+            }
+
+            var (from, to) = (start, i);
+            while (from < to && text[from] == ' ')
+            {
+                from++;
+            }
+
+            while (to > from && text[to - 1] == ' ')
+            {
+                to--;
+            }
+
+            if (to - from > 1 && text[from..to].IndexOfAnyInRange((byte)'A', (byte)'z') >= 0)
+            {
+                pieces.Add((from, to - from));
+            }
+
+            i = payloadEnd;
+            start = i + 1;
+        }
+
+        return pieces;
+    }
+}

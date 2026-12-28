@@ -1,6 +1,6 @@
 # Contributing
 
-Thank you for considering a contribution to FFXIVSpanish Patcher.
+Thank you for considering a contribution to FFXIV en Español.
 
 This project accepts contributions to the application source code, documentation, tooling, localization workflow, terminology, and Spanish translation quality.
 
@@ -8,9 +8,9 @@ By submitting a contribution through a pull request, issue, patch, commit, or an
 
 ## Code Contributions
 
-Unless explicitly stated otherwise, contributions to the application source code, build scripts, project files, and technical documentation are provided under the MIT License used by this repository.
+Unless explicitly stated otherwise, contributions to the application source code, build scripts, project files, and technical documentation are published under the GNU Affero General Public License v3.0 used by this repository. You keep the copyright of your contribution.
 
-This repository uses Git LFS for `data/translations.dat`, the Zstandard-compressed translation blob embedded by the app. Before building, testing, or publishing from a fresh clone, make sure Git LFS has downloaded the real blob:
+This repository uses Git LFS for `data/translations.dat`, the Zstandard-compressed translation blob embedded by the plugin. Before building, testing, or publishing from a fresh clone, make sure Git LFS has downloaded the real blob:
 
 ```bash
 git lfs pull
@@ -28,14 +28,14 @@ git diff --check
 ```
 
 NuGet resolves transitive dependencies during restore from the package versions declared in the
-project files. A dependency update is not complete until the trimmed published application has
-been tested.
+project files. A dependency update is not complete until the packaged plugin has been tested in the
+game.
 
 ### Translation milestone content
 
 The in-app translation history is authored in `data/translation-milestones.md`. Follow
 `docs/TRANSLATION_MILESTONES.md`; do not add a WebView or unvalidated HTML. Content changes must pass
-the Markdown tests and be visually checked in the real Avalonia dialog.
+the Markdown tests and be visually checked in the plugin window.
 
 ### Pipeline compatibility changes
 
@@ -51,17 +51,18 @@ XIVLauncher with Dalamud, or point `DALAMUD_HOME` at a copy of the Dalamud distr
 building the solution.
 
 The plugin reuses the pipeline: do not duplicate patching, SeString or verification logic in it. It
-manages only Penumbra's Base/Default collection, must never delete the user's mod (not on update,
-unload or uninstall), and must not copy code from Penumbra or other plugins. Automated tests use
-fakes; a change to loading, installation or Penumbra synchronisation also needs a manual check in a
-real game client. `docs/DESIGN.md` describes the architecture and `docs/PLUGIN.md` the behaviour
+translates the game in memory, must leave the game in its own language when anything is not as
+expected, and must not copy code from Penumbra or other plugins. Its only contact with Penumbra is
+removing the old mod that carries this project's marker; it must never touch any other mod.
+Automated tests use fakes; a change to loading, hooks or on-screen text also needs a manual check in
+a real game client. `docs/DESIGN.md` describes the architecture and `docs/PLUGIN.md` the behaviour
 users are told to expect.
 
 By contributing code, you confirm that:
 
 * You have the right to submit the contribution.
 * Your contribution does not knowingly include code you are not allowed to share.
-* Your contribution may be used, copied, modified, distributed, sublicensed, and published under the MIT License.
+* You grant the project maintainer a worldwide, perpetual, irrevocable, royalty-free, sublicensable, and transferable license to use, copy, modify, distribute, and publish your contribution, under the GNU Affero General Public License v3.0 or any other license the maintainer chooses for the project.
 
 ## Localization and Translation Contributions
 
@@ -76,7 +77,7 @@ By contributing localization or translation content to this project, you confirm
 
 This license grant is intended to allow the project to continue operating, distributing localization work, accepting future maintainers, and entering into potential commercial, official, or partnership arrangements related to the localization work.
 
-Unless explicitly stated otherwise, localization and translation contributions are not licensed under the MIT License.
+Unless explicitly stated otherwise, localization and translation contributions are not licensed under the license of the source code.
 
 ## Generated or AI-Assisted Contributions
 

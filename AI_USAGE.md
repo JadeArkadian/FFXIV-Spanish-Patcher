@@ -60,7 +60,7 @@ When using AI tools, contributors are responsible for checking the terms and dat
 
 AI-assisted contributions are subject to the same contribution terms as non-AI contributions.
 
-For code contributions, this means the MIT License applies unless explicitly stated otherwise.
+For code contributions, this means the code contribution terms in `CONTRIBUTING.md` apply unless explicitly stated otherwise.
 
 For localization, translation, glossary, terminology, and other linguistic contributions, the separate localization contribution terms in `CONTRIBUTING.md` apply unless explicitly stated otherwise.
 

@@ -1,18 +1,15 @@
 <Project Sdk="Dalamud.NET.Sdk/15.0.0">
   <PropertyGroup>
     <TargetFramework>net10.0-windows7.0</TargetFramework>
+    <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
     <IsPublishable>false</IsPublishable>
     <IsTestProject>true</IsTestProject>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageReference Include="xunit.v3" Version="3.2.2" />
-    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2">
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-      <PrivateAssets>all</PrivateAssets>
-    </PackageReference>
   </ItemGroup>
 
   <ItemGroup>
@@ -20,14 +17,16 @@
       <HintPath>$(DalamudLibPath)Dalamud.dll</HintPath>
       <Private>true</Private>
     </Reference>
+    <!-- PluginConfigurationTests round-trips the configuration through the serializer Dalamud uses. -->
+    <Reference Include="Newtonsoft.Json">
+      <HintPath>$(DalamudLibPath)Newtonsoft.Json.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
   </ItemGroup>
 
-  <!-- DalamudStartupWaitMembersTests loads Dalamud's own dependencies from the folder it was built against. -->
   <ItemGroup>
-    <AssemblyMetadata Include="DalamudLibPath" Value="$(DalamudLibPath)" />
-  </ItemGroup>
-
-  <ItemGroup>
+    <Compile Include="..\FFXIVSpanishPatcher.Tests\FakeExdSource.cs" />
+    <Compile Include="..\FFXIVSpanishPatcher.Tests\SyntheticExd.cs" />
     <ProjectReference Include="..\..\src\FFXIVSpanishPatcher.Plugin\FFXIVSpanishPatcher.Plugin.csproj" />
   </ItemGroup>
 </Project>

@@ -3,42 +3,29 @@ namespace FFXIVSpanishPatcher.Pipeline;
 /// <summary>Terminal outcome of a pipeline run.</summary>
 public enum PatchOutcome
 {
-    /// <summary>Package built, every replacement applied.</summary>
+    /// <summary>Pages written, every replacement applied.</summary>
     Ok,
 
-    /// <summary>Package built but some replacements were missed (still a usable .pmp).</summary>
+    /// <summary>Pages written, but some replacements were missed (still usable).</summary>
     PackagedWithMisses,
 
-    /// <summary>No packageable entries exist. Nothing was written.</summary>
+    /// <summary>No translation applies to this game version. Nothing was written.</summary>
     NothingToPackage,
 
     /// <summary>Base EXD looks contaminated / already translated. Aborted before writing.</summary>
     Contaminated,
 
-    /// <summary>The generated package failed structural validation.</summary>
+    /// <summary>The translations could not be loaded.</summary>
     ValidationFailed,
 
-    /// <summary>The game data could not be opened/read (bad path, missing sqpack, ...).</summary>
+    /// <summary>No page of the game could be read.</summary>
     GameDataError,
 
-    /// <summary>The package could not be written or promoted to its final location.</summary>
+    /// <summary>The pages could not be written or moved to their destination.</summary>
     OutputError,
 }
 
-/// <summary>Auditable coverage of one emitted Penumbra package.</summary>
-public sealed record CategoryPatchStatistics(
-    int CandidateEntries = 0,
-    int AppliedWrites = 0,
-    int RowMisses = 0,
-    int MissingSheetEntries = 0,
-    int MissingPageEntries = 0,
-    int UnresolvedRows = 0,
-    int UnsafeSeStringEntries = 0,
-    int UnsupportedPageEntries = 0,
-    int PatchedPages = 0,
-    int SkippedPages = 0);
-
-/// <summary>Auditable coverage of one emitted Penumbra package.</summary>
+/// <summary>Auditable coverage of one run.</summary>
 public sealed record PatchStatistics(
     int CandidateEntries = 0,
     int AppliedWrites = 0,
@@ -52,16 +39,9 @@ public sealed record PatchStatistics(
     int UnsupportedPages = 0,
     int UnsupportedPageEntries = 0,
     int PatchedPages = 0,
-    int SkippedPages = 0,
-    IReadOnlyDictionary<string, CategoryPatchStatistics>? Categories = null)
+    int SkippedPages = 0)
 {
-    private static readonly IReadOnlyDictionary<string, CategoryPatchStatistics> EmptyCategories =
-        new Dictionary<string, CategoryPatchStatistics>(StringComparer.OrdinalIgnoreCase);
-
-    /// <summary>Per-option coverage, keyed by stable Penumbra category domain.</summary>
-    public IReadOnlyDictionary<string, CategoryPatchStatistics> CategoryStatistics => Categories ?? EmptyCategories;
-
-    /// <summary>True when the verified package has less coverage than the selected manifest.</summary>
+    /// <summary>True when the pages cover less than the whole manifest.</summary>
     public bool HasOmissions =>
         RowMisses > 0
         || MissingSheetEntries > 0
@@ -71,7 +51,7 @@ public sealed record PatchStatistics(
         || UnsupportedPageEntries > 0
         || SkippedPages > 0;
 
-    /// <summary>Compatibility bridge for older UI/tests. Category exclusions are not counted.</summary>
+    /// <summary>Entries left in the original, whatever the reason.</summary>
     public int SkippedEntries =>
         RowMisses
         + MissingSheetEntries
@@ -87,7 +67,7 @@ public sealed record PatchResult(
     string? OutputPath,
     PatchStatistics Statistics)
 {
-    /// <summary>True when a usable package was produced.</summary>
+    /// <summary>True when the pages were written and can be used.</summary>
     public bool Success => Outcome is PatchOutcome.Ok or PatchOutcome.PackagedWithMisses;
 
     public int Pages => Statistics.PatchedPages;

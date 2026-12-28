@@ -17,7 +17,7 @@ public sealed class SafeMarkdownParser
     {
         if (String.IsNullOrWhiteSpace(markdown))
         {
-            throw new InvalidDataException("El documento Markdown está vacío.");
+            throw new InvalidDataException("The Markdown document is empty.");
         }
 
         var document = Markdown.Parse(markdown, Pipeline);
@@ -61,7 +61,7 @@ public sealed class SafeMarkdownParser
                     break;
                 default:
                     throw new InvalidDataException(
-                        $"Bloque Markdown no compatible: {block.GetType().Name}.");
+                        $"Unsupported Markdown block: {block.GetType().Name}.");
             }
         }
     }
@@ -87,7 +87,7 @@ public sealed class SafeMarkdownParser
                 case LinkInline link:
                     if (link.IsImage)
                     {
-                        throw new InvalidDataException("Las imágenes Markdown no son compatibles.");
+                        throw new InvalidDataException("Markdown images are not supported.");
                     }
 
                     ValidateSafeHttpUri(link.Url);
@@ -97,10 +97,10 @@ public sealed class SafeMarkdownParser
                     ValidateSafeHttpUri(autoLink.Url);
                     break;
                 case HtmlInline:
-                    throw new InvalidDataException("El HTML incrustado no está permitido.");
+                    throw new InvalidDataException("Embedded HTML is not allowed.");
                 default:
                     throw new InvalidDataException(
-                        $"Elemento Markdown no compatible: {inline.GetType().Name}.");
+                        $"Unsupported Markdown element: {inline.GetType().Name}.");
             }
         }
     }
@@ -110,7 +110,7 @@ public sealed class SafeMarkdownParser
         if (!Uri.TryCreate(value, UriKind.Absolute, out var uri)
             || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
         {
-            throw new InvalidDataException($"Enlace Markdown no permitido: {value}");
+            throw new InvalidDataException($"Markdown link not allowed: {value}");
         }
     }
 }

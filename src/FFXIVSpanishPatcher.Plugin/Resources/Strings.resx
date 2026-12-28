@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="StatusPreparingTitle" xml:space="preserve"><value>Preparando textos</value></data>
+  <data name="StatusPreparingMessage" xml:space="preserve"><value>El juego sigue sin traducir hasta que termine. Solo pasa al instalar o actualizar.</value></data>
+  <data name="StatusActiveTitle" xml:space="preserve"><value>Traducción activa</value></data>
+  <data name="StatusActiveHoldMessage" xml:space="preserve"><value>Mantén {0} para ver el original.</value></data>
+  <data name="StatusActiveToggleMessage" xml:space="preserve"><value>Pulsa {0} para alternar con el original.</value></data>
+  <data name="StatusDisabledTitle" xml:space="preserve"><value>Traducción desactivada</value></data>
+  <data name="StatusDisabledMessage" xml:space="preserve"><value>El juego se muestra en su idioma original.</value></data>
+  <data name="StatusRestartAfterMigrationTitle" xml:space="preserve"><value>Reinicia el juego una vez</value></data>
+  <data name="StatusRestartAfterMigrationMessage" xml:space="preserve"><value>Hemos quitado el mod antiguo. Reinicia el juego una vez para que la tecla funcione en todo.</value></data>
+  <data name="StatusOtherTranslationTitle" xml:space="preserve"><value>Hay otra traducción cargada</value></data>
+  <data name="StatusOtherTranslationMessage" xml:space="preserve"><value>Hay un mod de traducción en Penumbra que no es de este plugin. La traducción funciona, pero la tecla no mostrará el original hasta que lo quites.</value></data>
+  <data name="StatusWaitingForUpdateTitle" xml:space="preserve"><value>Esperando actualización</value></data>
+  <data name="StatusWaitingForUpdateMessage" xml:space="preserve"><value>El juego se ha actualizado. Sigue sin traducir, sin riesgo. Actualiza el plugin desde /xlplugins cuando haya versión nueva.</value></data>
+  <data name="StatusBuildFailedTitle" xml:space="preserve"><value>No se pudieron preparar los textos</value></data>
+  <data name="StatusBuildFailedMessage" xml:space="preserve"><value>El juego sigue sin traducir. Comprueba que queda espacio en el disco y pulsa «Reintentar». Si vuelve a fallar, envíanos el diagnóstico.</value></data>
+  <data name="TranslationEnabledCheckbox" xml:space="preserve"><value>Traducir el juego</value></data>
+  <data name="RetryButton" xml:space="preserve"><value>Reintentar</value></data>
+  <data name="UpdateAvailableTitle" xml:space="preserve"><value>Nueva versión disponible: {0}</value></data>
+  <data name="UpdateAvailableBody" xml:space="preserve"><value>Tienes instalada la {0}. Las traducciones y correcciones nuevas llegan con la actualización del plugin.</value></data>
+  <data name="UpdatePluginButton" xml:space="preserve"><value>Actualizar plugin</value></data>
+  <data name="UpdateNotificationTitle" xml:space="preserve"><value>Nueva versión disponible</value></data>
+  <data name="UpdateNotificationBody" xml:space="preserve"><value>Hay una versión nueva del plugin: {0} (tienes la {1}). Haz clic aquí para actualizarlo.</value></data>
+  <data name="OriginalTab" xml:space="preserve"><value>Ver el original</value></data>
+  <data name="OriginalHoldMode" xml:space="preserve"><value>Mantener pulsada</value></data>
+  <data name="OriginalToggleMode" xml:space="preserve"><value>Pulsar para alternar</value></data>
+  <data name="LanguageIndicatorCheckbox" xml:space="preserve"><value>Indicador ES/EN en la barra del juego</value></data>
+  <data name="FutureConfiguration" xml:space="preserve"><value>Configuración v{0}: se usarán los ajustes conocidos, pero los ajustes del plugin no se guardarán. Actualízalo para volver a editarlos.</value></data>
+  <data name="KeyRightCtrl" xml:space="preserve"><value>Ctrl derecho</value></data>
+  <data name="KeyLeftCtrl" xml:space="preserve"><value>Ctrl izquierdo</value></data>
+  <data name="KeyRightShift" xml:space="preserve"><value>Mayús derecha</value></data>
+  <data name="KeyLeftShift" xml:space="preserve"><value>Mayús izquierda</value></data>
+  <data name="KeyRightAlt" xml:space="preserve"><value>Alt derecho</value></data>
+  <data name="KeyLeftAlt" xml:space="preserve"><value>Alt izquierdo</value></data>
+  <data name="KeyInsert" xml:space="preserve"><value>Insert</value></data>
+  <data name="KeyDelete" xml:space="preserve"><value>Supr</value></data>
+  <data name="KeyHome" xml:space="preserve"><value>Inicio</value></data>
+  <data name="KeyEnd" xml:space="preserve"><value>Fin</value></data>
+  <data name="KeyPageUp" xml:space="preserve"><value>Re Pág</value></data>
+  <data name="KeyPageDown" xml:space="preserve"><value>Av Pág</value></data>
+  <data name="KeyScrollLock" xml:space="preserve"><value>Bloq Despl</value></data>
+  <data name="KeyPause" xml:space="preserve"><value>Pausa</value></data>
+  <data name="ProductName" xml:space="preserve"><value>FFXIV en Español</value></data>
+  <data name="IndicatorSpanish" xml:space="preserve"><value>ES</value></data>
+  <data name="IndicatorShowOriginalTooltip" xml:space="preserve"><value>Clic para ver el original</value></data>
+  <data name="IndicatorShowSpanishTooltip" xml:space="preserve"><value>Clic para volver al castellano</value></data>
+  <data name="TextsTab" xml:space="preserve"><value>Textos</value></data>
+  <data name="TexturesTab" xml:space="preserve"><value>Texturas</value></data>
+  <data name="CategoryLineCount" xml:space="preserve"><value>{0:N0} líneas</value></data>
+  <data name="TextureCategoryCount" xml:space="preserve"><value>{0:N0} imágenes</value></data>
+  <data name="CategoriesHint" xml:space="preserve"><value>Se aplica al instante. Pasa el cursor sobre una categoría para ver qué incluye.</value></data>
+  <data name="CategoryName_misiones" xml:space="preserve"><value>Misiones</value></data>
+  <data name="CategoryName_lugares" xml:space="preserve"><value>Lugares y duties</value></data>
+  <data name="CategoryName_pnj" xml:space="preserve"><value>PNJ y enemigos</value></data>
+  <data name="CategoryName_clases" xml:space="preserve"><value>Clases y jobs</value></data>
+  <data name="CategoryName_acciones" xml:space="preserve"><value>Acciones</value></data>
+  <data name="CategoryName_items" xml:space="preserve"><value>Objetos</value></data>
+  <data name="CategoryName_monturas" xml:space="preserve"><value>Monturas y colecciones</value></data>
+  <data name="CategoryName_logros" xml:space="preserve"><value>Logros</value></data>
+  <data name="CategoryName_interfaz" xml:space="preserve"><value>Interfaz</value></data>
+  <data name="CategoryDescription_misiones" xml:space="preserve"><value>Texto de misiones, objetivos, diálogos, cinemáticas y contenido.</value></data>
+  <data name="CategoryDescription_lugares" xml:space="preserve"><value>Zonas, lugares, mazmorras, combates, ruletas y clima.</value></data>
+  <data name="CategoryDescription_pnj" xml:space="preserve"><value>Nombres de personajes, enemigos y objetos del mundo.</value></data>
+  <data name="CategoryDescription_clases" xml:space="preserve"><value>Nombres de clases, jobs y sus categorías.</value></data>
+  <data name="CategoryDescription_acciones" xml:space="preserve"><value>Acciones, rasgos, estados, mascotas y habilidades de artesanía.</value></data>
+  <data name="CategoryDescription_items" xml:space="preserve"><value>Objetos, objetos clave, inventario y recolección, con sus descripciones.</value></data>
+  <data name="CategoryDescription_monturas" xml:space="preserve"><value>Monturas, acompañantes, adornos, orquestrión y cartas.</value></data>
+  <data name="CategoryDescription_logros" xml:space="preserve"><value>Logros, descripciones y categorías relacionadas.</value></data>
+  <data name="CategoryDescription_interfaz" xml:space="preserve"><value>Menús, comandos, registro, títulos, emotes, ayuda y mensajes del sistema.</value></data>
+  <data name="TextureCategoryName_rotulos" xml:space="preserve"><value>Rótulos de sistema</value></data>
+  <data name="TextureCategoryName_lugares" xml:space="preserve"><value>Lugares y duties</value></data>
+  <data name="TextureCategoryName_titulos" xml:space="preserve"><value>Títulos de jefe</value></data>
+  <data name="TextureCategoryName_videos" xml:space="preserve"><value>Vídeos y versos</value></data>
+  <data name="TextureCategoryName_otros" xml:space="preserve"><value>Otros</value></data>
+  <data name="LegalNoticeText" xml:space="preserve"><value>Proyecto no oficial hecho por fans. No está afiliado, patrocinado ni aprobado por Square Enix.
+
+FINAL FANTASY XIV, FFXIV, SQUARE ENIX y todos los nombres, marcas, logotipos, textos y demás propiedad intelectual relacionados pertenecen a sus respectivos propietarios.
+
+Este plugin no incluye ni redistribuye archivos del juego: lee los de tu instalación local, no los modifica y traduce los textos en memoria.
+
+Las texturas traducidas son opcionales: son recreaciones hechas por este proyecto, se descargan aparte solo si las activas y no se publican bajo licencia abierta.
+
+No elude la propiedad del juego, suscripciones, autenticación ni restricciones de licencia. Eres responsable de cumplir los términos y políticas aplicables.
+
+Las traducciones pertenecen a sus autores. La licencia AGPL-3.0 aplica solo al código fuente. Este software se proporciona sin garantía; aviso completo en NOTICE.md.</value></data>
+  <data name="VersionUnknown" xml:space="preserve"><value>No se ha podido comprobar la versión de FFXIV.</value></data>
+  <data name="VersionCompatible" xml:space="preserve"><value>Versión de FFXIV compatible</value></data>
+  <data name="VersionDiffers" xml:space="preserve"><value>La versión instalada difiere de la recomendada</value></data>
+  <data name="VersionDetails" xml:space="preserve"><value>Plugin {0}  ·  FFXIV {1}</value></data>
+  <data name="VersionRecommended" xml:space="preserve"><value>  ·  recomendada {0}</value></data>
+  <data name="NoData" xml:space="preserve"><value>sin datos</value></data>
+  <data name="MilestonesButton" xml:space="preserve"><value>Hitos de traducción</value></data>
+  <data name="HistoryButton" xml:space="preserve"><value>Historial de sesión</value></data>
+  <data name="LegalButton" xml:space="preserve"><value>Aviso legal</value></data>
+  <data name="CopyDiagnosticButton" xml:space="preserve"><value>Copiar diagnóstico</value></data>
+  <data name="ReportTypoButton" xml:space="preserve"><value>Reportar errata</value></data>
+  <data name="CloseButton" xml:space="preserve"><value>Cerrar</value></data>
+  <data name="MilestonesHeading" xml:space="preserve"><value>HITOS DE TRADUCCIÓN</value></data>
+  <data name="MilestonesUnavailable" xml:space="preserve"><value>El historial aún no está disponible.</value></data>
+  <data name="MilestonesMissing" xml:space="preserve"><value># Hitos de traducción
+
+No se han podido cargar los hitos incluidos.</value></data>
+  <data name="HistoryHeading" xml:space="preserve"><value>HISTORIAL DE ESTA SESIÓN</value></data>
+  <data name="LegalHeading" xml:space="preserve"><value>AVISO LEGAL</value></data>
+  <data name="CommandHelp" xml:space="preserve"><value>Abre el panel de opciones de FFXIV en Español.
+/ffxives reportar → Abre el formulario para reportar fallos.</value></data>
+  <data name="TexturesIdle" xml:space="preserve"><value>Las texturas se descargan solas al activar una categoría.</value></data>
+  <data name="TexturesChecking" xml:space="preserve"><value>Comprobando texturas…</value></data>
+  <data name="TexturesMissing" xml:space="preserve"><value>Faltan {0:N0} texturas por descargar. Se reintentará al volver a abrir el juego.</value></data>
+  <data name="TexturesDownloading" xml:space="preserve"><value>Descargando texturas: {0:N0} de {1:N0} ({2} de {3})</value></data>
+  <data name="TexturesNeedNewerPlugin" xml:space="preserve"><value>Las texturas publicadas necesitan una versión más nueva del plugin.</value></data>
+  <data name="TexturesDownloadFailed" xml:space="preserve"><value>La descarga de texturas falló: {0}</value></data>
+  <data name="TexturesRepositoryUnreachable" xml:space="preserve"><value>No se pudo consultar el repositorio de texturas.</value></data>
+  <data name="TexturesUpToDate" xml:space="preserve"><value>Texturas al día.</value></data>
+  <data name="TexturesOnDisk" xml:space="preserve"><value>Ocupan {0} en disco</value></data>
+  <data name="TexturesPurgeButton" xml:space="preserve"><value>Vaciar</value></data>
+  <data name="TexturesPurgeQuestion" xml:space="preserve"><value>Se borrarán las texturas descargadas y el juego volverá a mostrar las originales. Las categorías que tengas activadas se descargarán de nuevo.</value></data>
+  <data name="TexturesPurgeConfirm" xml:space="preserve"><value>Borrar texturas</value></data>
+  <data name="CancelButton" xml:space="preserve"><value>Cancelar</value></data>
+  <data name="WelcomeTitle" xml:space="preserve"><value>¡Te damos la bienvenida!</value></data>
+  <data name="WelcomeMessage" xml:space="preserve"><value>Nos alegra que quieras vivir Eorzea en castellano. Del resto se encarga el plugin: misiones, diálogos y menús se traducen solos mientras juegas. Tú solo disfruta de la historia.</value></data>
+  <data name="WelcomeBackTitle" xml:space="preserve"><value>¡Qué alegría verte de nuevo!</value></data>
+  <data name="WelcomeBackMessage" xml:space="preserve"><value>La traducción ha dado un buen salto: ahora funciona directamente dentro del juego y ya no necesita Penumbra. Hemos retirado el mod antiguo por ti y las categorías que tenías apagadas siguen apagadas. Si usas Penumbra para otros mods, no hemos tocado nada más.</value></data>
+  <data name="WelcomeRestartTitle" xml:space="preserve"><value>Solo falta un detalle</value></data>
+  <data name="WelcomeRestartMessage" xml:space="preserve"><value>Cuando te venga bien, reinicia el juego una vez. Puedes seguir jugando mientras tanto, aunque hasta entonces algunos textos no podrán volver a su idioma original.</value></data>
+  <data name="WelcomeKeyTitle" xml:space="preserve"><value>¿Quieres ver el texto original?</value></data>
+  <data name="WelcomeKeyHoldMessage" xml:space="preserve"><value>Mantén pulsada la tecla {0} y lo verás al momento. Al soltarla, vuelve el castellano.</value></data>
+  <data name="WelcomeKeyToggleMessage" xml:space="preserve"><value>Pulsa la tecla {0} y lo verás al momento. Púlsala otra vez para volver al castellano.</value></data>
+  <data name="WelcomeKeyChangeHint" xml:space="preserve"><value>¿Te viene mejor otra? Puedes cambiarla en la ventana del plugin.</value></data>
+  <data name="WelcomeTexturesTitle" xml:space="preserve"><value>¿También los rótulos?</value></data>
+  <data name="WelcomeTexturesMessage" xml:space="preserve"><value>Los carteles y logotipos del juego también tienen versión en castellano. Vienen apagados, pero puedes activarlos cuando quieras en la ventana del plugin.</value></data>
+  <data name="WelcomeUnderstood" xml:space="preserve"><value>¡A jugar!</value></data>
+  <data name="WelcomeGuide" xml:space="preserve"><value>Ver guía</value></data>
+</root>

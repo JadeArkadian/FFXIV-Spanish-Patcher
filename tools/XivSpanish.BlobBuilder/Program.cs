@@ -1,6 +1,6 @@
 using System.Text;
 using System.Text.Json;
-using XivSpanish.Translation;
+using FFXIVSpanishPatcher.Pipeline;
 using ZstdSharp;
 
 namespace XivSpanish.BlobBuilder;
@@ -148,7 +148,7 @@ internal static class Program
                 var status = entry.Status?.ToLowerInvariant() ?? "(none)";
                 byStatus[status] = byStatus.GetValueOrDefault(status) + 1;
 
-                if (!PackageableEntry.HasStatus(entry, PackageableEntry.DefaultStatuses))
+                if (!PackageableEntry.HasStatus(entry))
                 {
                     droppedStatus++;
                     notPackaged.Add(entry);

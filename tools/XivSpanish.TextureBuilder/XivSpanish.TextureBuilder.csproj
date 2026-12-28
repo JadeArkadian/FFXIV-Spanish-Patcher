@@ -14,7 +14,7 @@
   <ItemGroup>
     <PackageReference Include="ZstdSharp.Port" Version="0.9.1" />
     <!-- Lumina (and BCnEncoder.Net, which it brings) comes through GameData. -->
-    <ProjectReference Include="..\..\vendor\XivSpanish.GameData\XivSpanish.GameData.csproj" />
+    <ProjectReference Include="..\..\src\XivSpanish.GameData\XivSpanish.GameData.csproj" />
     <!-- The manifest model is shared with the clients that read it. -->
     <ProjectReference Include="..\..\src\FFXIVSpanishPatcher.Pipeline\FFXIVSpanishPatcher.Pipeline.csproj" />
   </ItemGroup>

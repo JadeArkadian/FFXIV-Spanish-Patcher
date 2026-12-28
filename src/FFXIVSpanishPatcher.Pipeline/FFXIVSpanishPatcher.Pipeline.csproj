@@ -8,8 +8,6 @@
   <ItemGroup>
     <PackageReference Include="Markdig" Version="1.6.0" />
     <PackageReference Include="ZstdSharp.Port" Version="0.9.1" />
-    <ProjectReference Include="..\..\vendor\XivSpanish.Core\XivSpanish.Core.csproj" />
-    <ProjectReference Include="..\..\vendor\XivSpanish.GameData\XivSpanish.GameData.csproj" />
-    <ProjectReference Include="..\..\vendor\XivSpanish.Packaging\XivSpanish.Packaging.csproj" />
+    <ProjectReference Include="..\XivSpanish.GameData\XivSpanish.GameData.csproj" />
   </ItemGroup>
 </Project>

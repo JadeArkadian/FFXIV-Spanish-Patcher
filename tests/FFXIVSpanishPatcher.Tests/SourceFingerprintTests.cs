@@ -1,4 +1,5 @@
 using System.Text;
+using FFXIVSpanishPatcher.Pipeline;
 using XivSpanish.Translation;
 using Xunit;
 

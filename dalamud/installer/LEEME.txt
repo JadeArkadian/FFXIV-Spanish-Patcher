@@ -1,0 +1,48 @@
+FFXIV EN ESPAÑOL
+
+Traduce Final Fantasy XIV al castellano con un plugin. Este instalador lo deja listo sin conectarse a
+internet. Después, las actualizaciones llegan dentro del juego.
+
+
+ANTES DE EMPEZAR
+
+- Necesitas XIVLauncher: https://goatcorp.github.io/
+  En Mac, XIV on Mac. En Linux y Steam Deck, XIVLauncher.Core.
+- Abre el juego al menos una vez con él y ciérralo.
+
+
+INSTALAR
+
+1. Extrae el ZIP completo en una carpeta. No abras los archivos desde dentro del ZIP.
+2. Abre el archivo de tu sistema:
+   - Windows: "Instalar en Windows".
+   - Mac: "Instalar en Mac".
+   - Linux y Steam Deck: "Instalar en Linux". Elige "Ejecutar" si te lo pregunta.
+3. Abre el juego con XIVLauncher. El plugin arranca solo.
+
+
+SI TU SISTEMA LO BLOQUEA
+
+- Windows: si pregunta si quieres abrir el archivo, pulsa "Ejecutar".
+- Mac: abre la aplicación Terminal, escribe bash y un espacio, arrastra "Instalar en Mac" a la ventana
+  y pulsa Intro.
+- Linux: abre un terminal en esta carpeta y escribe:
+  bash "Instalar en Linux.sh"
+
+
+INSTALAR A MANO, DENTRO DEL JUEGO
+
+1. Escribe /xlsettings en el chat y abre la pestaña "Experimental".
+2. En "Custom Plugin Repositories", pega esta dirección, pulsa + y guarda:
+   https://raw.githubusercontent.com/JadeArkadian/FFXIV-Spanish-Patcher/main/dalamud/pluginmaster.json
+3. Escribe /xlplugins, busca "FFXIV en Español" e instálalo.
+
+
+QUÉ CAMBIA EL INSTALADOR
+
+Añade la dirección de arriba a los ajustes de Dalamud y copia el plugin en su carpeta. Si ya lo tenías,
+lo reemplaza por esta versión y conserva tus opciones. No toca los archivos del juego. Antes guarda una
+copia de los ajustes en dalamudConfig.json.ffxives.bak. Si algo falla, lo deja todo como estaba.
+
+Web: https://ffxivspanish.carrd.co/
+Proyecto no oficial, sin relación con Square Enix.

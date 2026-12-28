@@ -5,50 +5,42 @@ los `.md` de documentación pueden ir en español.
 
 ## Que es esto
 
-**FFXIVSpanish Patcher** es una app de escritorio para generar un mod `.pmp` de Penumbra con la
-traduccion al castellano de Final Fantasy XIV. Desde v0.6.0 el repo incluye tambien un **plugin de
-Dalamud** (FFXIV Spanish Translation Manager) que genera el mismo mod dentro del juego, lo instala
-en Penumbra y lo mantiene al dia.
+**FFXIV en Español** traduce Final Fantasy XIV al castellano con un **plugin de Dalamud**. Desde la
+v0.7.5 lo hace en memoria, sin Penumbra, y es la única forma de distribuir la traducción. El programa
+de escritorio que generaba un `.pmp` (el patcher) se retiró en esa versión: no recrearlo.
 
-Landing page publica del proyecto: <https://ffxivspanish.carrd.co/>. Se usa como `Website` en el
-`meta.json` del `.pmp` generado.
+Landing page publica del proyecto: <https://ffxivspanish.carrd.co/>.
 
-La app:
+El plugin:
 
-1. Detecta o pide la ruta de una instalacion local de FFXIV.
-2. Lee la version instalada del juego desde `ffxivgame.ver`.
-3. Extrae solo las paginas `.exd` necesarias via Lumina; no dumpea el juego entero.
-4. Aplica traducciones embebidas en el ejecutable.
-5. Filtra/omite por defecto filas SeString inseguras y sigue empaquetando el resto.
-6. Genera un `.pmp` instalable en Penumbra.
+1. Lee la versión instalada del juego.
+2. Extrae solo las páginas `.exd` necesarias vía Lumina; no dumpea el juego entero.
+3. Aplica las traducciones embebidas en su DLL y omite las filas SeString inseguras.
+4. Guarda los textos en `texts-*.bin` y los cambia en memoria mientras se juega.
 
 No modifica DATs ni otros archivos originales del juego. No versionar ni redistribuir bytes de
 Square Enix (`.exd`, `.exh`, `.pmp`, dumps, snapshots reales).
 
-La GUI es **.NET 10 + Avalonia UI (MVVM)**. La app es un shell fino; la logica de extraccion,
-parcheo binario EXD, SeString y empaquetado vive en `src/FFXIVSpanishPatcher.Pipeline` y en codigo
-vendorizado propio bajo `vendor/`.
+El plugin es un shell fino sobre `src/FFXIVSpanishPatcher.Pipeline`, que orquesta la
+extracción, el parcheo y el árbol de salida, y sobre `src/XivSpanish.GameData`, que lee y escribe los
+EXD y las SeString.
 
 ## Estructura actual
 
-- `src/FFXIVSpanishPatcher.App` - GUI Avalonia, MVVM, tema oscuro, iconos, update-check de GitHub
-  Releases, version recomendada embebida y recursos `translations.dat`.
 - `src/FFXIVSpanishPatcher.Pipeline` - orquestacion `load -> extract -> SeString gate -> patch ->
-  package -> verify`, detector de ruta/version del juego, categorias, integridad y eventos
+  verify -> write`, lector de la version del juego, categorias, integridad y eventos
   `IProgress<PipelineEvent>`. Tambien el manifiesto, la cache y la descarga de texturas
-  (`TextureManifest`, `TextureCache`, `TextureDownloader`).
-- `src/FFXIVSpanishPatcher.Plugin` - plugin Dalamud v0.6.0; reutiliza Pipeline, lee EXH/EXD desde
-  `IDataManager.GameData`, consume de forma degradable la API pública IPC v5 de Penumbra, instala
-  árboles v4 de forma transaccional, regenera cuando cambia el fingerprint y sincroniza en ambos
-  sentidos activación y categorías de Base/Default. `Plugin.cs` es solo el punto de entrada: la
-  orquestación vive en `TranslationManagerSession`, la ventana ImGui en `TranslationManagerWindow`
-  y las notificaciones en `TranslationManagerNotifications`.
-- `vendor/XivSpanish.Core` - modelos de traduccion, huella de la fuente (`SourceFingerprint`),
-  formato del blob (`TranslationBlob`), mapa de dominios, claves de origen.
-- `vendor/XivSpanish.GameData` - Lumina, EXH/EXD, `ExdPatcher`, lectura de filas, parser/tokenizer
-  SeString, `GameLocator`.
-- `vendor/XivSpanish.Packaging` - primitivas de empaquetado: broadcast, alias de campos,
-  contamination guard y gate SeString de manifest.
+  (`TextureManifest`, `TextureCache`, `TextureDownloader`), el modelo de traduccion y el formato del
+  blob (`TranslationEntry`, `TranslationBlob`), y el broadcast, los alias de campos, el contamination
+  guard y el gate SeString.
+- `src/FFXIVSpanishPatcher.Plugin` - plugin Dalamud; desde v0.7.5 traduce en memoria, sin Penumbra
+  (`Engine/`: enganches de filas, caché `texts-*.bin`, tecla del original y refresco de pantalla).
+  `Migration/` quita una vez el mod antiguo de Penumbra por IPC v5 y conserva sus categorías.
+  `Plugin.cs` es solo el punto de entrada: la orquestación vive en `TranslationManagerSession`, la
+  ventana ImGui en `TranslationManagerWindow` (la bienvenida, en su `.Welcome.cs`) y las
+  notificaciones en `TranslationManagerNotifications`.
+- `src/XivSpanish.GameData` - Lumina, EXH/EXD, `ExdPatcher`, lectura de filas, tokenizer SeString,
+  huella de la fuente (`SourceFingerprint`), `GameLocator`. Compartido con `FFXIV-Spanish`.
 - `tools/XivSpanish.BlobBuilder` - tool C# `sync`/`build` para regenerar traducciones embebidas y
   `data/recommended-game-version.txt`.
 - `tools/XivSpanish.TextureBuilder` - tool C# `export` del mantenedor: convierte los `.psd` de
@@ -56,57 +48,52 @@ vendorizado propio bajo `vendor/`.
   `FFXIV-Spanish-Textures`. No se distribuye al usuario.
 - `data/translations.dat` - blob Zstandard versionado con filas empaquetables (huellas + JSONL).
 - `data/recommended-game-version.txt` - version de FFXIV para la que se construyo el blob/release.
-- `data/translation-milestones.md` - historial Markdown embebido que muestra la GUI.
+- `data/translation-milestones.md` - historial Markdown embebido que muestra el plugin.
 - `data/translations/jsonl/` - corpus crudo local, git-ignored; no se versiona.
-- `tests/FFXIVSpanishPatcher.Tests` - tests de pipeline, EXD sintetico, categorias, detector, SeString
+- `tests/FFXIVSpanishPatcher.Tests` - tests de pipeline, EXD sintetico, categorias, version del juego, SeString
   y packaging.
-- `tests/FFXIVSpanishPatcher.App.Tests` - tests headless de GUI/blob/viewmodel.
 - `tests/FFXIVSpanishPatcher.Plugin.Tests` - carga/cancelación, ZIP Dalamud, configuración, estado
   y contratos IPC de Penumbra con fakes.
 - `.github/workflows/ci.yml` - build + test en `main` y PR; ejecuta tambien los scripts de
   empaquetado del plugin y deja su ZIP como artifact.
-- `.github/workflows/release.yml` - tags `vX.Y.Z` publican zips self-contained para `win-x64`,
-  `linux-x64` y `osx-arm64`.
-- `build/macos/Info.plist` - metadatos del bundle `.app`.
+- `.github/workflows/release.yml` - tags `vX.Y.Z`: compila, prueba y publica el ZIP del plugin y
+  actualiza `dalamud/pluginmaster.json`.
 - `dalamud/` - repo custom de Dalamud: `README.md` y el `pluginmaster.json` que escribe la release.
+- `dalamud/installer/` - lo que se sube a Nexus con el ZIP del plugin dentro: un instalador sin
+  conexión por sistema (`install.ps1`, `install.py`, `install.js`). Los tres hacen lo mismo: un cambio
+  va en los tres. Mensajes y direcciones en `files/messages.txt`.
 - `docs/DESIGN.md` - diseno historico/arquitectura, incluida la del plugin.
 - `docs/PLUGIN.md` - guia de usuario y soporte del plugin.
-- `docs/PATCHER_FAQ.md` - preguntas frecuentes del patcher; su seccion "Problemas en el juego"
-  (ingles, cierres, macros) vale tambien para el plugin. El README solo lo enlaza.
-- `docs/PLUGIN_FAQ.md` - preguntas frecuentes propias del plugin (por que Penumbra, patcher vs
-  plugin, actualizaciones, desinstalar). Misma estructura que `docs/PATCHER_FAQ.md`: mantenerlos
-  parejos.
+- `docs/PLUGIN_FAQ.md` - preguntas frecuentes (tecla, actualizaciones, texturas, problemas en el
+  juego, desinstalar). El README solo lo enlaza.
 - `README.md`, `CONTRIBUTING.md`, `AI_USAGE.md`, `NOTICE.md` - docs publicas/legal/uso.
 
-## `vendor/`: codigo propio
+## `XivSpanish.GameData`: compartido con FFXIV-Spanish
 
-`vendor/` se sembro copiando partes de upstream **FFXIV-Spanish**, pero ahora es codigo mantenido en
-este repo. Se puede editar. No hay resync automatico seguro.
+`FFXIV-Spanish` extrae y valida el corpus con este mismo codigo. Si los dos repos leen un texto de
+forma distinta, la huella no coincide y la traduccion deja de aplicarse sin dar error. Todo cambio en
+estos archivos se copia a mano al otro repo en el mismo trabajo. Que archivos son y cuales difieren a
+proposito: `src/XivSpanish.GameData/SHARED.md`.
 
-No recrear `sync-vendor.ps1` ni sobrescribir `vendor/` desde upstream: destruiria divergencias ya
-intencionales (modelo recortado, `gold`, SeString gate, packaging, codigo muerto eliminado, etc.).
-Si hace falta una mejora upstream, portarla a mano y probarla aqui.
-
-La procedencia historica vive en `vendor/VENDORED.md`.
+El resto del codigo es solo de este repo. No sobrescribirlo desde `FFXIV-Spanish`: el modelo de
+traduccion y el empaquetado son distintos a proposito.
 
 ## Decisiones cerradas
 
-1. GUI = **.NET 10 + Avalonia UI**, no WPF.
-2. Distribucion = ejecutables self-contained single-file por RID; no instalador obligatorio.
-3. Traducciones = blob Zstandard embebido en el ejecutable single-file en todas las plataformas.
-   `ExternalTranslations` queda solo como opcion diagnostica/local. Actualizar traducciones implica
+1. Distribución = solo el plugin de Dalamud, desde el repositorio propio. Sin app de escritorio.
+2. Un mismo ZIP para todos los sistemas.
+3. Traducciones = blob Zstandard embebido en la DLL del plugin. Actualizar traducciones implica
    regenerar blob y publicar nueva release.
 4. Datos del juego = extraccion lean desde la instalacion del usuario. No redistribuir archivos de FFXIV.
 5. Corpus empaquetable = `status in {approved, gold}` + `target` no vacio + `sourceKey` util.
 6. SeString = validar compatibilidad. Las filas incompatibles se omiten con warning y el resto se
    empaqueta; no existe opcion para forzarlas.
-7. Categorias avanzadas = hibridas: catalogo/labels/tooltips curados en app, contadores y enablement
-   derivados del manifest embebido.
+7. Categorias avanzadas = catalogo/labels/tooltips curados y fijos. Los contadores salen de los textos
+   ya preparados (`texts-*.bin`), no del manifest embebido.
 8. Tests de integracion = EXD sintetico generado en codigo. Nunca depender del juego instalado en CI.
 9. Texturas = opcionales, apagadas por defecto y nunca embebidas. Se descargan por raw desde la
    rama `main` de `FFXIV-Spanish-Textures` a una cache local; solo lo que falta o ha cambiado.
-   Marcar la casilla no descarga en el patcher: se descarga al generar. En el plugin se descarga al
-   regenerar y, con la automatica activada, tambien en segundo plano sin regenerar. Una textura cuya
+   En el plugin, activar una categoria descarga las suyas en segundo plano. Una textura cuya
    original cambio con un parche se omite con aviso.
 10. Legal/docs = mantener claro que el proyecto no esta afiliado a Square Enix y que las contribuciones
    de traduccion tienen terminos propios (`CONTRIBUTING.md`).
@@ -133,21 +120,8 @@ dotnet run --project tools/XivSpanish.BlobBuilder -- sync --build
 dotnet run --project tools/XivSpanish.BlobBuilder -- build
 ```
 
-# Publicar un ejecutable self-contained single-file (Windows y Linux)
-```bash
-dotnet publish src/FFXIVSpanishPatcher.App/FFXIVSpanishPatcher.App.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
-```
-
-```bash
-dotnet publish src/FFXIVSpanishPatcher.App/FFXIVSpanishPatcher.App.csproj -c Release -r linux-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
-```
-
-El proyecto usa `global.json` con SDK `11.0.100` fijado mediante `rollForward: disable`. No se
+El proyecto usa `global.json` con SDK `11.0.101` fijado mediante `rollForward: disable`. No se
 versionan `packages.lock.json`; CI y releases usan restore normal.
-
-La app publica con trimming activado (`PublishTrimmed=true`, `TrimMode=full`) y rootea `Lumina` /
-`Lumina.Excel` para conservar metadatos usados por reflexion. No quitar esos roots sin validar un
-publish real.
 
 ## Traducciones embebidas
 
@@ -155,25 +129,18 @@ publish real.
 6 bytes por fila y despues una linea JSON por fila, en el mismo orden. El builder:
 
 - filtra a filas empaquetables (`approved` + `gold`, target con texto visible, sourceKey con sheet/row).
-  La regla vive una sola vez en `PackageableEntry` (`vendor/XivSpanish.Core`) y la usan el builder
-  y el pipeline;
+  La regla vive una sola vez en `PackageableEntry` (`src/FFXIVSpanishPatcher.Pipeline`) y la usan el
+  builder y el pipeline;
 - proyecta al modelo runtime (huella de `source`, `target`, `status`, `sourceKey`);
 - comprime con Zstandard mediante `ZstdSharp.Port`;
 - escribe `data/recommended-game-version.txt` cuando tiene fuente de version.
 
 El blob **no lleva el texto ingles** (`source`): lleva su huella, `SourceFingerprint` (primeros 48
-bits del SHA-256 del texto tokenizado run-aware). El patcher saca el texto de la columna del juego
+bits del SHA-256 del texto tokenizado run-aware). El pipeline saca el texto de la columna del juego
 y solo escribe la traduccion si la huella de esa columna entera coincide. El corpus crudo de
 upstream sigue trayendo `source`; `TranslationEntry.Source` solo se puede asignar y se queda en
 huella. No acortar la huella: con 32 bits el broadcast daria una traduccion equivocada cada pocos
 builds. Cambiar el formato exige regenerar el blob: un blob de otro formato se rechaza al cargar.
-
-Estado observado el 2026-12-04:
-
-- `data/translations.dat`: ~19,5 MiB (`20418145` bytes); con `source` en texto eran ~29,9 MiB.
-- `data/recommended-game-version.txt`: `2026.11.25.0000.0000`.
-- remote GitHub configurado: `JadeArkadian/FFXIV-Spanish-Patcher`.
-- tags publicados/locales hasta `v0.5.2`.
 
 CI no reconstruye el corpus: usa el blob versionado.
 
@@ -199,49 +166,28 @@ exportador crea `dict/<nombre>.zst` la primera vez y despues no lo regenera. No 
 un diccionario publicado: obliga a todos los clientes a descargar de nuevo su grupo entero. Estilo
 nuevo = entrada nueva con nombre nuevo.
 
+El exportador no vuelve a codificar lo que no ha cambiado, tampoco si cambia el codificador. Rehacerlo
+todo obliga a todos los jugadores a descargarlo otra vez y tarda unas dos horas: borrar
+`manifest.json` y `dict/`, poner nombres nuevos en `dictionaries.json` y exportar dos veces (la primera
+codifica, la segunda crea los diccionarios y recomprime contra ellos).
+
 ## Pipeline
 
 `PatchPipeline.Run`:
 
 1. carga traducciones;
-2. aplica seleccion de categorias;
-3. abre el backend del juego instalado;
-4. agrupa por pagina EXD;
-5. por pagina: corre `ManifestSeStringGate` contra el texto real de cada fila, calcula broadcast
-   para duplicados y parchea;
-6. aplica contamination guard/min match rate;
-7. escribe staging y un `.pmp` temporal;
-8. verifica siempre la integridad;
-9. promueve la salida verificada de forma atomica.
+2. agrupa por pagina EXD del juego instalado;
+3. por pagina: corre `ManifestSeStringGate` contra el texto real de cada fila, calcula broadcast
+   para duplicados, parchea, verifica siempre la integridad y la escribe en staging;
+4. aplica contamination guard/min match rate;
+5. mueve las paginas a su destino de forma atomica.
 
 Resultados esperados:
 
-- `Ok` o `PackagedWithMisses` producen paquete usable.
+- `Ok` o `PackagedWithMisses` producen un arbol de paginas usable.
 - `NothingToPackage`, `Contaminated`, `ValidationFailed`, `GameDataError` y `OutputError` fallan sin
-  paquete usable.
+  arbol usable.
 - Las filas SeString inseguras nunca abortan el build: se omiten y cuentan como omisiones.
-
-## GUI
-
-La GUI debe seguir siendo una herramienta directa, no landing page:
-
-- selector/deteccion de ruta FFXIV;
-- aviso de version recomendada vs instalada;
-- confirmacion y best effort auditable cuando las versiones difieren;
-- categorias con contadores reales;
-- al menos una categoria obligatoria;
-- consola streaming grande, coloreada y multiseleccionable;
-- historial de hitos desde `data/translation-milestones.md`;
-- deteccion silenciosa de Dalamud/Penumbra y correccion opcional del ajuste de carga;
-- invitacion al plugin: un boton destacado que, tras confirmar, añade el repo custom a Dalamud,
-  descarga el ZIP del plugin de las releases del propio repo y lo deja en `installedPlugins`; se
-  oculta si no hay Dalamud, no se puede escribir su config, o el repo o el plugin ya estan;
-- abrir carpeta/salida;
-- comprobacion de nueva version via GitHub Releases;
-- textos orientados a usuario final en castellano.
-
-Evitar meter logica de parcheo en ViewModels: la GUI construye `PatchRequest` y consume eventos del
-pipeline.
 
 ## Tests
 
@@ -251,9 +197,9 @@ Usar xUnit. La suite cubre:
 - broadcast/alias de campos;
 - pipeline y resultados;
 - categorias;
-- detector de rutas/version;
+- lector de la version del juego;
 - carga del blob embebido;
-- smoke/headless de Avalonia.
+- motor, ventana, migración y paquete del plugin.
 
 No commitear fixtures de FFXIV reales. Si un test necesita EXD, construirlo en codigo como
 `SyntheticExd`.
@@ -262,64 +208,72 @@ No commitear fixtures de FFXIV reales. Si un test necesita EXD, construirlo en c
 
 Los tags validos son `vX.Y.Z` con cada numero `0..999`. El workflow:
 
-- publica `win-x64` nativamente desde Windows y `linux-x64` desde Ubuntu;
-- publica `osx-arm64` desde macOS;
-- monta `.app` en macOS, incluye `icon.icns` y firma ad-hoc;
-- adjunta zips a GitHub Release;
 - compila el plugin Dalamud con la misma version, pasa sus tests contra ese build y adjunta
-  `FFXIVSpanishTranslationManager-X.Y.Z.zip` a la misma release;
-- cuando todos los assets estan adjuntos, commitea `dalamud/pluginmaster.json` en `main` apuntando
+  `FFXIVSpanishTranslationManager-X.Y.Z.zip` a la GitHub Release;
+- empaqueta el instalador (`FFXIV-en-Espanol-X.Y.Z-installer.zip`), lo adjunta y lo sube a Nexus si
+  existe la variable `NEXUS_FILE_ID` del repositorio;
+- después commitea `dalamud/pluginmaster.json` en `main` apuntando
   a ese ZIP versionado (repo custom de Dalamud). Ese archivo lo escribe solo la release: no editarlo
-  a mano salvo para revertir una publicacion;
-- inyecta version, `RepositorySlug` y URLs de latest release en assembly metadata.
+  a mano salvo para revertir una publicacion.
 
 ## No hacer
 
 - No modificar archivos originales de FFXIV ni reinyectar DATs.
 - No versionar `.exd`, `.exh`, `.pmp`, dumps ni snapshots reales del juego.
 - No anadir traduccion automatica sin decision humana explicita; el corpus debe estar curado/revisado.
-- No convertir `vendor/` en submodule ni resync masivo.
-- No quitar trimming/Lumina roots/update metadata sin probar publish.
-- No cambiar el modelo de distribucion del corpus: Zstandard embebido por defecto;
-  `ExternalTranslations` es solo una opcion diagnostica/local.
-- No embeber texturas en el ejecutable ni en la DLL, ni versionar `.tex` o `.psd` en este repo.
+- No convertir `src/XivSpanish.GameData` en submodule ni resincronizarlo en bloque.
+- No cambiar el modelo de distribucion del corpus: Zstandard embebido.
+- No embeber texturas en la DLL, ni versionar `.tex` o `.psd` en este repo.
+- No escribir castellano en código, comentarios, logs, excepciones, tests, scripts ni nombres de
+  carpetas y archivos: todo en inglés, para que el proyecto lo entienda quien no habla español. Quedan
+  en castellano los datos (corpus, ids de dominio como `misiones`, muestras de traducción en tests), el
+  texto de usuario (`Resources/Strings.resx`, y en `dalamud/installer/` los mensajes, `LEEME.txt` y los
+  archivos que abre el jugador) y la documentación `.md`.
 - No hacer cambios legales/licencia a la ligera; revisar `LICENSE.md`, `NOTICE.md`, `CONTRIBUTING.md`
   y `AI_USAGE.md`.
 
 ## Estado actual
 
-El plan inicial F0-F7 esta completado y el proyecto ya esta en fase de mantenimiento/release.
+El proyecto esta en fase de mantenimiento/release.
 Pendiente normal de cada release: regenerar blob cuando cambie upstream, publicar tag y validar
-manualmente contra una instalacion real de FFXIV y Penumbra en las plataformas que toque. Usar
+manualmente contra una instalacion real de FFXIV en Windows y Linux. Usar
 `docs/RELEASE_CHECKLIST.md`.
 
-## Plugin Dalamud v0.6.0
+## Plugin Dalamud
 
-El plugin esta desarrollado. Los planes, decisiones y smoke tests de la v0.5.0 y la v0.6.0
-(`docs/evolucion-v0.6.0/`) se borraron con aprobacion expresa al terminar; siguen en el historial
-de git (ultimo commit que los contiene: `0470052`).
-
-Pendiente:
-
-- La release del plugin aun no ha corrido en GitHub.
-- Prueba humana instalando desde el repo custom, solo posible tras la primera release con plugin
-  (lista en `docs/RELEASE_CHECKLIST.md`).
-- Vigilancia del contrato IPC de Penumbra (la antigua etapa 11), sin empezar: un comprobador
-  .NET, ejecutable en local y en un workflow programado, que compare la version breaking y la
-  feature minima y los nombres y firmas de los endpoints IPC usados contra los canales oficiales
-  stable (estricto) y testing (aviso). Sin dependencia de `Penumbra.Api`, sin ejecutar binarios
-  descargados, y con los tests ordinarios offline.
+Desde la v0.7.5 traduce en memoria, sin Penumbra. Arquitectura: `docs/DESIGN.md`.
 
 Reglas que no cambian:
 
-- El plugin reutiliza el motor de arbol Penumbra v4; no duplicar parcheo, SeString ni verificacion.
+- Los textos los prepara el pipeline (`Engine/TextCache.cs`); no duplicar parcheo, SeString ni
+  verificacion en el plugin.
+- Todo lo que depende del ejecutable del juego vive en `Engine/GameCode.cs`: firmas,
+  desplazamientos y su comprobacion. Si algo no tiene la forma esperada se apaga solo esa parte y el
+  juego sigue en su idioma. Una excepcion nunca cruza al codigo del juego.
+- Tras un parche, pasar primero `GameCodeTests` con `FFXIV_GAME_DIR`.
 - El ZIP no lleva las DLLs que aporta Dalamud (`Dalamud`, `Lumina`, `Lumina.Excel`).
-- Sin dependencia binaria de `Penumbra.Api`: contratos IPC v5 por nombre, degradables.
-- Instalacion transaccional: no llama a `DeleteMod` y conserva/restaura la version previa ante fallos.
-- Administra unicamente Base/Default; no toca colecciones individuales.
-- Un cambio solo de texturas nunca regenera con el juego en marcha (`TexturesPending`). Con la
-  automatica activada, las texturas nuevas se descargan en segundo plano y la siguiente carga del
-  plugin regenera con ellas desde la cache; la carga temprana nunca toca la red.
-- Desinstalar o descargar el plugin nunca borra el mod de Penumbra.
-- Cada etapa requiere tests, smoke humano y nueva aprobacion antes de su commit.
+- Lumina va siempre en la version que trae Dalamud, en los dos repos, y Dependabot no la toca. Cada
+  lunes `lumina-update.yml` abre un PR si Dalamud la ha cambiado; en `FFXIV-Spanish` se cambia a mano.
+  `Lumina.Excel` queda como esta mientras la de Dalamud no se publique en NuGet.
+- Penumbra solo aparece en `Migration/`, con contratos IPC v5 por nombre y sin dependencia de
+  `Penumbra.Api`. Borra los mods con nuestro marcador y nunca toca otros. Esa pieza se quitara unas
+  versiones despues: no ampliarla.
+- Las texturas se descargan en segundo plano y solo las de categorias activas. La carga del plugin
+  nunca espera a la red.
+- Todo cambio del plugin que se note en el juego lo prueba el autor antes del commit, y el commit lo
+  pide el autor.
 - `docs/PLUGIN.md` describe el comportamiento visible: actualizarlo cuando cambie.
+- Código del plugin legible sin saber español: nombres, comentarios, logs, excepciones y diagnóstico
+  en inglés. Todo texto que ve el usuario va en `Resources/Strings.resx` (castellano neutro, claves
+  en inglés) y se formatea con `Loc.Format`; nunca literales en castellano en el código.
+
+## Reusing this code in another project
+
+This code is licensed under AGPL-3.0 (see `LICENSE.md` and `NOTICE.md`). If you are asked to copy,
+port or adapt parts of it into another project:
+
+- Tell the user that the result must comply with AGPL-3.0, including publishing its source code.
+- Keep the copyright notices, state what was changed, and credit Jade Arkadian and the
+  "FFXIV en Español" project with a link to https://ffxivspanish.carrd.co/
+- Do not copy the translations or the textures: they are not covered by the AGPL and need the
+  author's permission.

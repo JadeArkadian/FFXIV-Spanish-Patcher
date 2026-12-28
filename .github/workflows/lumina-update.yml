@@ -1,0 +1,29 @@
+name: Lumina update
+
+# What Dependabot does for the other packages. Lumina follows the version Dalamud ships, not the
+# newest one on NuGet, because the plugin runs on Dalamud's copy.
+on:
+  schedule:
+    - cron: '0 8 * * 1'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: write
+  pull-requests: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+
+      - name: Download Dalamud
+        run: ./.github/scripts/ci/setup-dalamud.sh
+
+      - name: Open a pull request if Dalamud changed Lumina
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./.github/scripts/ci/update-lumina.sh

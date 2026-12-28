@@ -33,6 +33,31 @@ public sealed record TextureManifest(int Schema, IReadOnlyList<TextureManifestEn
     public TextureDictionaryEntry? DictionaryOf(TextureManifestEntry texture) =>
         texture.Dictionary is null ? null : Dictionaries?.FirstOrDefault(d => d.Name == texture.Dictionary);
 
+    /// <summary>
+    /// The textures a game with its interface in high or standard resolution loads: of the two sizes
+    /// of a picture it only ever asks for one. A picture published in a single size is always there.
+    /// </summary>
+    /// <param name="high">Null when the resolution is not known: every texture.</param>
+    public IReadOnlyList<TextureManifestEntry> ForResolution(bool? high)
+    {
+        if (high is null)
+        {
+            return Textures;
+        }
+
+        var paths = Textures.Select(t => t.Path).ToHashSet(StringComparer.Ordinal);
+        var unused = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var path in paths)
+        {
+            if (GamePath.LowResTwin(path) is { } low && paths.Contains(low))
+            {
+                unused.Add(high.Value ? low : path);
+            }
+        }
+
+        return [.. Textures.Where(t => !unused.Contains(t.Path))];
+    }
+
     public static TextureManifest Empty { get; } = new(CurrentSchema, []);
 
     /// <summary>
@@ -42,8 +67,9 @@ public sealed record TextureManifest(int Schema, IReadOnlyList<TextureManifestEn
     public bool IsSupported => Schema is >= 1 and <= CurrentSchema;
 
     public static TextureManifest Parse(string json) =>
-        JsonSerializer.Deserialize(json, TextureManifestJsonContext.Default.TextureManifest)
-        ?? throw new JsonException("The texture manifest is empty.");
+        JsonSerializer.Deserialize(json, TextureManifestJsonContext.Default.TextureManifest) is { Textures: not null } manifest
+            ? manifest
+            : throw new JsonException("The texture manifest has no list of textures.");
 
     /// <summary>Stable text form: entries sorted by path, indented, LF, trailing newline.</summary>
     public string ToJson()

@@ -39,7 +39,9 @@ if (!Directory.Exists(outDir))
     return 1;
 }
 
-var gamePath = Option("--game") ?? GamePathDetector.Detect();
+var gamePath = Option("--game")
+    ?? GameLocator.TryFindGamePathFromXivLauncherConfig()
+    ?? GameLocator.TryFindGamePathFromXlCore();
 if (GameLocator.ResolveSqpackPath(gamePath) is not { } sqpack)
 {
     Console.Error.WriteLine(gamePath is null

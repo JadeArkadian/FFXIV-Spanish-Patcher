@@ -1,4 +1,4 @@
-using XivSpanish.Translation;
+using FFXIVSpanishPatcher.Pipeline;
 using Xunit;
 
 namespace FFXIVSpanishPatcher.Tests;
@@ -16,16 +16,8 @@ public sealed class PackageableEntryTests
     [InlineData("needs-review", false)]
     [InlineData("draft", false)]
     [InlineData(null, false)]
-    public void HasStatus_FollowsDefaultPolicy(string? status, bool expected)
-        => Assert.Equal(expected, PackageableEntry.HasStatus(Entry(status), PackageableEntry.DefaultStatuses));
-
-    [Fact]
-    public void DefaultStatuses_AreApprovedAndGold()
-    {
-        Assert.Contains(TranslationEntryStatus.Approved, PackageableEntry.DefaultStatuses);
-        Assert.Contains(TranslationEntryStatus.Gold, PackageableEntry.DefaultStatuses);
-        Assert.Equal(2, PackageableEntry.DefaultStatuses.Count);
-    }
+    public void HasStatus_IsApprovedOrGold(string? status, bool expected)
+        => Assert.Equal(expected, PackageableEntry.HasStatus(Entry(status)));
 
     [Theory]
     [InlineData("", false)]
@@ -46,8 +38,8 @@ public sealed class PackageableEntryTests
     [Fact]
     public void IsPackageable_NeedsBothStatusAndContent()
     {
-        Assert.True(PackageableEntry.IsPackageable(Entry(), PackageableEntry.DefaultStatuses));
-        Assert.False(PackageableEntry.IsPackageable(Entry(status: "draft"), PackageableEntry.DefaultStatuses));
-        Assert.False(PackageableEntry.IsPackageable(Entry(target: " "), PackageableEntry.DefaultStatuses));
+        Assert.True(PackageableEntry.IsPackageable(Entry()));
+        Assert.False(PackageableEntry.IsPackageable(Entry(status: "draft")));
+        Assert.False(PackageableEntry.IsPackageable(Entry(target: " ")));
     }
 }

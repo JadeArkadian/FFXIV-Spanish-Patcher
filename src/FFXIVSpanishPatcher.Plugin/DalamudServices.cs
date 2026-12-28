@@ -15,4 +15,12 @@ internal sealed record DalamudServices(
     ICommandManager CommandManager,
     IFramework Framework,
     ITextureProvider TextureProvider,
-    INotificationManager NotificationManager);
+    INotificationManager NotificationManager,
+    ISigScanner SigScanner,
+    IGameInteropProvider Interop,
+    IDtrBar DtrBar,
+    IClientState ClientState,
+    ICondition Condition,
+    INamePlateGui NamePlates,
+    IObjectTable Objects,
+    IGameConfig GameConfig);

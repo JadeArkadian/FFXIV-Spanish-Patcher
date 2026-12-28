@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Runtime.InteropServices;
 using BCnEncoder.Decoder;
 using BCnEncoder.Shared;
 using FFXIVSpanishPatcher.Pipeline;
@@ -175,6 +176,88 @@ public class TextureBuilderTests
         Assert.Equal(TexFile.Encode(bgra, width, height), TexFile.EncodeUniqueBlocks(bgra, width, height));
     }
 
+    /// <summary>
+    /// A made-up banner: letters with soft edges over nothing, on a grainy background strip. Under
+    /// transparency it keeps black, as a real .psd does.
+    /// </summary>
+    private static PsdImage Banner()
+    {
+        const int width = 256, height = 64;
+        var random = new Random(11);
+        var bgra = new byte[width * height * 4];
+        for (var y = 0; y < height; y++)
+        {
+            for (var x = 0; x < width; x++)
+            {
+                var fromCentre = Math.Abs((x % 32) - 16) + (Math.Abs(y - 24) / 2.0);
+                var alpha = y >= 48 ? 255 : (int)Math.Clamp((12 - fromCentre) * 300, 0, 255);
+                if (alpha > 0)
+                {
+                    var grain = random.Next(8);
+                    var i = ((y * width) + x) * 4;
+                    (bgra[i], bgra[i + 1], bgra[i + 2], bgra[i + 3]) = ((byte)(60 + grain), (byte)(150 + y + grain), (byte)(200 + grain), (byte)alpha);
+                }
+            }
+        }
+
+        return new PsdImage(width, height, bgra);
+    }
+
+    [Fact]
+    public void RdoEncoder_CompressesBetterAndNoBlockLooksWorse()
+    {
+        var image = Banner();
+        var plain = TexFile.EncodeUniqueBlocks(image.Bgra, image.Width, image.Height);
+
+        var encoded = RdoEncoder.Encode(image, plain);
+
+        Assert.Equal(plain.Length, encoded.Length);
+        Assert.InRange(TextureCodec.Compress(encoded, null).Length, 1, TextureCodec.Compress(plain, null).Length * 8 / 10);
+        var before = BlockErrors(image, plain);
+        var after = BlockErrors(image, encoded);
+        for (var b = 0; b < before.Length; b++)
+        {
+            Assert.True(after[b] <= Math.Max(before[b], 4) + 6, $"block {b}: {before[b]:f1} -> {after[b]:f1}");
+        }
+    }
+
+    // The game scales the interface and mixes neighbours: black under a transparent pixel would show as a dark rim.
+    [Fact]
+    public void RdoEncoder_GivesTransparentPixelsTheColourNextToThem()
+    {
+        var image = Banner();
+
+        var decoded = Decode(image, RdoEncoder.Encode(image, TexFile.EncodeUniqueBlocks(image.Bgra, image.Width, image.Height)));
+
+        var rim = Enumerable.Range(1, decoded.Length - 2)
+            .Where(i => i / image.Width < 48 && i % image.Width is > 0 and < 255
+                && image.Bgra[(i * 4) + 3] == 0 && Math.Max(image.Bgra[((i - 1) * 4) + 3], image.Bgra[((i + 1) * 4) + 3]) > 200)
+            .Select(i => (int)decoded[i].r).ToList();
+        Assert.NotEmpty(rim);
+        Assert.All(rim, red => Assert.InRange(red, 150, 255));
+    }
+
+    private static ColorRgba32[] Decode(PsdImage image, byte[] blocks) => new BcDecoder().DecodeRaw(blocks, image.Width, image.Height, CompressionFormat.Bc7);
+
+    /// <summary>How far each 4x4 block is from the picture, seen over black and over white (root mean square, in levels).</summary>
+    private static double[] BlockErrors(PsdImage image, byte[] blocks)
+    {
+        var decoded = Decode(image, blocks);
+        var errors = new double[blocks.Length / 16];
+        for (var i = 0; i < decoded.Length; i++)
+        {
+            double wanted = image.Bgra[(i * 4) + 3] / 255.0, got = decoded[i].a / 255.0;
+            foreach (var (from, to) in new[] { (image.Bgra[(i * 4) + 2], decoded[i].r), (image.Bgra[(i * 4) + 1], decoded[i].g), (image.Bgra[i * 4], decoded[i].b) })
+            {
+                var overBlack = (from * wanted) - (to * got);
+                var overWhite = overBlack - (255 * (wanted - got));
+                errors[(i / image.Width / 4 * (image.Width / 4)) + (i % image.Width / 4)] += ((overBlack * overBlack) + (overWhite * overWhite)) / 96;
+            }
+        }
+
+        return [.. errors.Select(Math.Sqrt)];
+    }
+
     [Fact]
     public void Build_RejectsASourceOfTheWrongSize()
     {
@@ -216,12 +299,35 @@ public class TextureBuilderTests
     public void Halve_RejectsOddSizes() =>
         Assert.Throws<InvalidDataException>(() => new PsdImage(3, 2, new byte[3 * 2 * 4]).Halve());
 
+    [Fact]
+    public void PadTo_CentresThePictureOnATransparentCanvas()
+    {
+        var pixel = new byte[] { 30, 170, 220, 255 };
+
+        var padded = new PsdImage(1, 1, pixel).PadTo(3, 3);
+
+        Assert.Equal((3, 3), (padded.Width, padded.Height));
+        Assert.Equal(pixel, padded.Bgra[16..20]);
+        Assert.Equal(pixel.Sum(b => b), padded.Bgra.Sum(b => b));
+    }
+
+    [Theory]
+    [InlineData(16, 8)]     // same size
+    [InlineData(20, 8)]     // more than the rounding to whole 4x4 blocks
+    [InlineData(14, 8)]     // smaller
+    public void PadTo_LeavesAnyOtherSizeForBuildToReport(int width, int height)
+    {
+        var image = new PsdImage(Width, Height, StraightBgra());
+
+        Assert.Same(image, image.PadTo(width, height));
+    }
+
     [Theory]
     [InlineData("ui/icon/124000/en/124308_hr1.tex", "ui/icon/124000/en/124308.tex")]
     [InlineData("ui/icon/124000/en/124308.tex", null)]
     [InlineData("ui/uld/moviesubtitle_opening_125002_en_hr1.tex", "ui/uld/moviesubtitle_opening_125002_en.tex")]
     public void LowResTwin_DropsTheHighResSuffix(string gameFile, string? expected) =>
-        Assert.Equal(expected, TexFile.LowResTwin(gameFile));
+        Assert.Equal(expected, GamePath.LowResTwin(gameFile));
 
     [Fact]
     public void Compress_RoundTrips()
@@ -229,7 +335,7 @@ public class TextureBuilderTests
         var tex = TexFile.Build(new PsdImage(Width, Height, StraightBgra()), VanillaHeader(Width, Height), "test.tex");
 
         using var decompressor = new Decompressor();
-        Assert.Equal(tex, decompressor.Unwrap(TexFile.Compress(tex)).ToArray());
+        Assert.Equal(tex, decompressor.Unwrap(TextureCodec.Compress(tex, null)).ToArray());
     }
 
     /// <summary>A sources tree with one _hr1 .psd, an output dir, and a fake game holding both sizes.</summary>
@@ -309,6 +415,20 @@ public class TextureBuilderTests
     }
 
     [Fact]
+    public void Export_PadsATwinTheGameRoundedUpToWholeBlocks()
+    {
+        using var fixture = new ExportFixture();
+        fixture.Game[ExportFixture.Lo] = VanillaHeader(Width / 2, (Height / 2) + 2);     // like 1200x180 -> 600x92
+
+        var summary = fixture.Run();
+
+        Assert.Equal(new ExportSummary(Exported: 2, Unchanged: 0, Removed: 0, Failed: 0), summary);
+        using var decompressor = new Decompressor();
+        var twin = decompressor.Unwrap(File.ReadAllBytes(fixture.Published(ExportFixture.Lo))).ToArray();
+        Assert.Equal((Width / 2, (Height / 2) + 2, 1), TexFile.ReadShape(twin));
+    }
+
+    [Fact]
     public void Export_AHandDrawnTwinReplacesTheHalvedOne()
     {
         using var fixture = new ExportFixture();
@@ -349,6 +469,13 @@ public class TextureBuilderTests
         Assert.True(File.Exists(fixture.Published(ExportFixture.Hr)));
         Assert.Single(fixture.Log);
     }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("""{"schema": 2}""")]
+    [InlineData("""{"schema": 2, "textures": null}""")]
+    public void Manifest_WithoutAListOfTexturesIsRejected(string json) =>
+        Assert.Throws<System.Text.Json.JsonException>(() => TextureManifest.Parse(json));
 
     [Fact]
     public void Manifest_UnknownSchemaIsNotSupported() =>
@@ -430,6 +557,8 @@ public class TextureBuilderTests
         Assert.Equal((long)published.Length, listed.Size);
         Assert.Equal(Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(published)), listed.Sha256);
         var dictionary = TextureCodec.Decompress(published, null);
+        var blocks = MemoryMarshal.Cast<byte, UInt128>(dictionary).ToArray();
+        Assert.Distinct(blocks);     // readers keep it in memory: nothing goes in twice
         foreach (var entry in manifest.Textures)
         {
             Assert.Equal("duty-1", entry.Dictionary);

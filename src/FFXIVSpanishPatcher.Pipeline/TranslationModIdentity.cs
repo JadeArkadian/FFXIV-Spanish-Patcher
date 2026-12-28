@@ -5,7 +5,7 @@ using System.Text.Json;
 namespace FFXIVSpanishPatcher.Pipeline;
 
 /// <summary>
-/// Stable, presentation-independent identity carried by every generated mod tree. It is separate
+/// Identity carried by every Penumbra mod the versions before v0.7.5 generated. It is separate
 /// from <c>meta.json</c> because Penumbra users may rename or otherwise customize that metadata.
 /// </summary>
 public static class TranslationModIdentity
@@ -18,15 +18,6 @@ public static class TranslationModIdentity
     /// <summary>Hash of the fixed identity contract, not of user-editable metadata or EXD bytes.</summary>
     public static string Fingerprint { get; } = Convert.ToHexString(
         SHA256.HashData(Encoding.UTF8.GetBytes(CanonicalPayload)));
-
-    public static void Write(string treePath)
-    {
-        var markerPath = Path.Combine(treePath, MarkerFileName);
-        var json = "{\"SchemaVersion\":" + SchemaVersion
-                   + ",\"Product\":\"" + Product
-                   + "\",\"Fingerprint\":\"" + Fingerprint + "\"}";
-        File.WriteAllText(markerPath, json, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
-    }
 
     /// <summary>Validates a marker without using mutable display fields from <c>meta.json</c>.</summary>
     public static bool HasValidMarker(string treePath)

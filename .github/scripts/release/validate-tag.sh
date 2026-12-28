@@ -10,5 +10,8 @@ if [[ ! "$tag" =~ ^v(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2}
   exit 1
 fi
 
+# Checked here so that nothing is published without this version's summary.
+./.github/scripts/release/changelog-summary.sh "$tag" > /dev/null
+
 echo "tag=$tag" >> "$GITHUB_OUTPUT"
 echo "version=${tag#v}" >> "$GITHUB_OUTPUT"

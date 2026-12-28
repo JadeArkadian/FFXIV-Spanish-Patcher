@@ -1,7 +1,7 @@
 # Repositorio de Dalamud
 
 Esta carpeta es el repositorio personalizado de Dalamud desde el que se instala el plugin
-**FFXIV Spanish Translation Manager**.
+**FFXIV en Español**.
 
 Dirección que hay que añadir en `/xlsettings` → **Experimental** → **Custom Plugin Repositories**:
 
@@ -18,6 +18,15 @@ al final de cada tag `vX.Y.Z`, cuando el ZIP del plugin ya está adjunto a la re
 checksum se ha comprobado. Apunta siempre al ZIP de esa versión concreta, nunca a `latest`.
 
 No lo edites a mano. El archivo no existe hasta la primera release que incluye el plugin.
+
+## Lista de cambios
+
+Dalamud muestra en `/xlplugins` los cambios de cada versión, también antes de actualizar. Salen de
+`CHANGELOG.md`: el resumen que va justo debajo de `## vX.Y.Z`, antes del primer apartado. Si falta, la
+release se para antes de publicar nada.
+
+Se ve como texto sencillo, sin formato, en un recuadro de unas cinco líneas con desplazamiento. Conviene
+poner lo más importante primero.
 
 ## Retirar una versión
 

@@ -11,16 +11,14 @@ public sealed record TextureDelta(
     IReadOnlyList<string> ToDelete,
     IReadOnlyList<TextureDictionaryEntry> Dictionaries)
 {
-    public bool IsEmpty => ToDownload.Count == 0 && ToDelete.Count == 0;
-
     public long DownloadBytes => ToDownload.Sum(t => t.Size) + Dictionaries.Sum(d => d.Size);
 }
 
 /// <summary>
 /// Local store of downloaded textures (<c>.tex.zst</c>, verified) plus the manifest entries they
-/// were verified against. Nothing enters the cache without matching its published hash, so a file
-/// that is present is whole. Paths and dictionary names come from a downloaded manifest: one that
-/// could leave the cache directory is ignored everywhere, never joined to a path.
+/// were verified against. Nothing enters the cache without matching its published hash, and a file
+/// damaged later is deleted when it is read. Paths and dictionary names come from a downloaded
+/// manifest: one that could leave the cache directory is ignored everywhere, never joined to a path.
 /// </summary>
 public sealed class TextureCache(string directory)
 {
@@ -44,7 +42,44 @@ public sealed class TextureCache(string directory)
     /// when the texture needs none.
     /// </summary>
     public byte[]? ReadDictionary(TextureManifestEntry texture) =>
-        texture.Dictionary is null ? null : TextureCodec.Decompress(File.ReadAllBytes(DictionaryPath(texture.Dictionary)), null);
+        texture.Dictionary is null ? null
+            : dictionaries.TryGetValue(texture.Dictionary, out var entry)
+                ? Unpack(DictionaryPath(texture.Dictionary), null, entry.Sha256, entry.Size)
+                : throw new InvalidDataException("Missing dictionary metadata: " + texture.Dictionary);
+
+    /// <summary>A cached texture, decompressed with <see cref="ReadDictionary"/>'s result.</summary>
+    public byte[] Read(TextureManifestEntry texture, byte[]? dictionary) =>
+        Unpack(FilePath(texture.Path), dictionary, texture.Sha256, texture.Size);
+
+    /// <summary>
+    /// A file a power cut left empty, damaged, or modified on disk is deleted: the next update
+    /// downloads it again.
+    /// </summary>
+    private static byte[] Unpack(string path, byte[]? dictionary, string? expectedSha256 = null, long expectedSize = -1)
+    {
+        try
+        {
+            var compressed = File.ReadAllBytes(path);
+            if (expectedSize >= 0 && compressed.LongLength != expectedSize)
+            {
+                throw new InvalidDataException("Size mismatch: " + path);
+            }
+
+            if (expectedSha256 is not null && Convert.ToHexStringLower(SHA256.HashData(compressed)) != expectedSha256)
+            {
+                throw new InvalidDataException("Hash mismatch: " + path);
+            }
+
+            // An empty file decompresses to nothing, without an error.
+            var bytes = TextureCodec.Decompress(compressed, dictionary);
+            return bytes.Length > 0 ? bytes : throw new InvalidDataException("Empty: " + path);
+        }
+        catch (Exception exception) when (exception is ZstdSharp.ZstdException or InvalidDataException)
+        {
+            File.Delete(path);
+            throw;
+        }
+    }
 
     private bool HasDictionary(string name) => dictionaries.ContainsKey(name) && File.Exists(DictionaryPath(name));
 
@@ -56,15 +91,16 @@ public sealed class TextureCache(string directory)
         [.. published.Textures.Where(t => IsSafe(t) && (t.Dictionary is null || published.DictionaryOf(t) is not null))];
 
     /// <summary>Compares the cache with what is published now.</summary>
-    public TextureDelta Diff(TextureManifest published)
+    /// <param name="wanted">The published textures to have; the others stay as they are. Without it, all of them.</param>
+    public TextureDelta Diff(TextureManifest published, IEnumerable<TextureManifestEntry>? wanted = null)
     {
         var cached = Entries().ToDictionary(t => t.Path, StringComparer.Ordinal);
-        var wanted = published.Textures.Select(t => t.Path).ToHashSet(StringComparer.Ordinal);
+        var publishedPaths = published.Textures.Select(t => t.Path).ToHashSet(StringComparer.Ordinal);
         TextureManifestEntry[] toDownload =
-            [.. published.Textures.Where(t => IsSafe(t) && (!cached.TryGetValue(t.Path, out var have) || have.Sha256 != t.Sha256))];
+            [.. (wanted ?? published.Textures).Where(t => IsSafe(t) && (!cached.TryGetValue(t.Path, out var have) || have.Sha256 != t.Sha256))];
         return new TextureDelta(
             toDownload,
-            [.. cached.Keys.Where(path => !wanted.Contains(path)).Order(StringComparer.Ordinal)],
+            [.. cached.Keys.Where(path => !publishedPaths.Contains(path)).Order(StringComparer.Ordinal)],
             [.. toDownload.Select(published.DictionaryOf).OfType<TextureDictionaryEntry>().Distinct()
                 .Where(d => !HasDictionary(d.Name) || dictionaries[d.Name].Sha256 != d.Sha256)]);
     }
@@ -113,7 +149,24 @@ public sealed class TextureCache(string directory)
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
         var temporary = target + ".part";
         File.WriteAllBytes(temporary, bytes);
-        File.Move(temporary, target, overwrite: true);
+        WhenFree(() => File.Move(temporary, target, overwrite: true));
+    }
+
+    /// <summary>
+    /// Windows does not replace or delete a file while a game client reads it. A read lasts milliseconds:
+    /// one more try, instead of ending the whole download.
+    /// </summary>
+    private static void WhenFree(Action change)
+    {
+        try
+        {
+            change();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Thread.Sleep(100);
+            change();
+        }
     }
 
     /// <summary>Drops textures that are no longer published.</summary>
@@ -121,7 +174,7 @@ public sealed class TextureCache(string directory)
     {
         foreach (var path in gamePaths)
         {
-            File.Delete(FilePath(path));
+            WhenFree(() => File.Delete(FilePath(path)));
             Index().Remove(path);
         }
 
@@ -129,24 +182,27 @@ public sealed class TextureCache(string directory)
     }
 
     /// <summary>
-    /// Drops the dictionaries no published texture uses. What is published decides, not what is
-    /// cached: a dictionary fetched in a run that then stored no texture is kept for the next one.
+    /// Drops the dictionaries no published texture uses, and the cached textures that needed them:
+    /// nothing could read those again. What is published decides, not what is cached: a dictionary
+    /// fetched in a run that then stored no texture is kept for the next one.
     /// </summary>
     public void KeepDictionaries(TextureManifest published)
     {
         Index();
         var needed = published.Textures.Select(t => t.Dictionary).ToHashSet(StringComparer.Ordinal);
-        var unused = dictionaries.Keys.Where(name => !needed.Contains(name)).ToList();
+        var unused = dictionaries.Keys.Where(name => !needed.Contains(name)).ToHashSet(StringComparer.Ordinal);
+        if (unused.Count == 0)
+        {
+            return;
+        }
+
         foreach (var name in unused)
         {
-            File.Delete(DictionaryPath(name));
+            WhenFree(() => File.Delete(DictionaryPath(name)));
             dictionaries.Remove(name);
         }
 
-        if (unused.Count > 0)
-        {
-            Flush();
-        }
+        Remove(Index().Values.Where(t => t.Dictionary is not null && unused.Contains(t.Dictionary)).Select(t => t.Path).ToList());
     }
 
     /// <summary>Writes the index of stored textures to disk.</summary>
@@ -160,7 +216,7 @@ public sealed class TextureCache(string directory)
         Directory.CreateDirectory(directory);
         var temporary = ManifestPath + ".part";
         File.WriteAllText(temporary, new TextureManifest(TextureManifest.CurrentSchema, [.. index.Values], [.. dictionaries.Values]).ToJson());
-        File.Move(temporary, ManifestPath, overwrite: true);
+        WhenFree(() => File.Move(temporary, ManifestPath, overwrite: true));
     }
 
     /// <summary>Empties the cache.</summary>

@@ -30,7 +30,7 @@ if [[ -f "$target" ]]; then
   published="$(jq -r '.[0].AssemblyVersion' "$target")"
   newest="$(printf '%s\n%s\n' "$published" "$version.0" | sort -V | tail -n 1)"
   if [[ "$newest" != "$version.0" ]]; then
-    echo "::warning::El repositorio ya publica la versión $published; no se cambia por la $version.0."
+    echo "::warning::The repository already publishes version $published; not replacing it with $version.0."
     exit 0
   fi
 fi
@@ -39,7 +39,7 @@ mkdir -p "$(dirname "$target")"
 cp "$source" "$target"
 git add "$target"
 if git diff --cached --quiet; then
-  echo "El repositorio ya publica exactamente este archivo; nada que subir."
+  echo "The repository already publishes exactly this file; nothing to push."
   exit 0
 fi
 
@@ -48,6 +48,6 @@ git -c user.name="github-actions[bot]" \
   commit -m "chore(dalamud): publish plugin $tag [skip ci]"
 
 if ! git push origin "HEAD:$branch"; then
-  echo "::error::No se pudo subir $target a $branch. Si la rama tiene protección, hay que dar permiso a este workflow o usar un token dedicado; si simplemente avanzó durante la release, basta con relanzar este job."
+  echo "::error::Could not push $target to $branch. If the branch is protected, give this workflow permission or use a dedicated token; if it just moved on during the release, rerun this job."
   exit 1
 fi
