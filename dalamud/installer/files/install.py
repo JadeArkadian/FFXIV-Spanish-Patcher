@@ -13,7 +13,6 @@ import textwrap
 import time
 import uuid
 import webbrowser
-import zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -160,9 +159,8 @@ def installed_id(plugin):
 
 
 def prepare_plugin(staging, plugin):
-    """Unpacks the plugin the way Dalamud's own installer leaves it, and returns its version."""
-    with zipfile.ZipFile(next(HERE.glob(f"{NAME}-*.zip"))) as package:
-        package.extractall(staging)
+    """Copies the plugin the way Dalamud's own installer leaves it, and returns its version."""
+    shutil.copytree(HERE / NAME, staging)
     path = staging / f"{NAME}.json"
     text = path.read_text("utf-8-sig")
     manifest = json.loads(text)

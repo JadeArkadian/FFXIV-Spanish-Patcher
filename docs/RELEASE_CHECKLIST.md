@@ -57,7 +57,7 @@ Antes del tag, con el ZIP de Release:
 - [ ] Todo lo anterior en **Windows nativo** y en **Linux (Wine)**.
 - [ ] Una sesión de 3 horas sin cierres, con cambios de zona.
 
-Instalador de Nexus, con el ZIP de `package-installer.sh`:
+Instalador, con el ZIP de `package-installer.sh`:
 
 - [ ] En **Windows nativo** y en **Linux**, sin el plugin instalado: doble clic, mensaje final y el
   plugin arranca al abrir el juego.
@@ -80,7 +80,7 @@ Ensayo de actualización, el camino real de quien ya lo usa:
 
 Después del tag:
 
-- [ ] El instalador está en la release y en Nexus. La primera vez se crea el archivo a mano en Nexus y se
+- [ ] El instalador está en la release y el plugin con su `LEEME.txt` en Nexus. La primera vez se crea el archivo a mano en Nexus y se
   guarda su identificador en la variable `NEXUS_FILE_ID` del repositorio de GitHub.
 - [ ] La release incluye `FFXIVSpanishTranslationManager-X.Y.Z.zip` y su `.sha256`.
 - [ ] `dalamud/pluginmaster.json` en `main` apunta a ese ZIP y declara la versión `X.Y.Z.0`.

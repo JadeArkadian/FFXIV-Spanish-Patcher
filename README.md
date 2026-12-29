@@ -20,8 +20,8 @@ Necesitas Final Fantasy XIV con [XIVLauncher](https://goatcorp.github.io/) y Dal
 Penumbra. El idioma soportado del juego es el inglés: en francés, alemán o japonés también traduce,
 pero sin soporte oficial.
 
-Lo más fácil es el instalador de [Nexus](https://www.nexusmods.com/finalfantasy14/mods/2513): extrae el
-ZIP y abre el archivo de tu sistema (Windows, Mac, Linux o Steam Deck). También puedes hacerlo a mano:
+Lo más fácil es el instalador: descarga el ZIP que acaba en `-installer.zip` de la
+[última versión](https://github.com/JadeArkadian/FFXIV-Spanish-Patcher/releases/latest), extráelo y abre el archivo de tu sistema (Windows, Mac, Linux o Steam Deck). También puedes hacerlo a mano:
 
 1. En el juego, abre `/xlsettings` → **Experimental** → **Custom Plugin Repositories**, añade esta
    dirección y guarda:

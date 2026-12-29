@@ -153,10 +153,9 @@ function installedId(plugin) {
   }
 }
 
-// Unpacks the plugin the way Dalamud's own installer leaves it, and returns its version.
+// Copies the plugin the way Dalamud's own installer leaves it, and returns its version.
 function preparePlugin(here, staging, plugin) {
-  const zip = shell('find', here, '-name', NAME + '-*.zip').split(/[\r\n]/)[0];
-  shell('ditto', '-x', '-k', zip, staging);
+  shell('cp', '-R', here + '/' + NAME, staging);
   const path = staging + '/' + NAME + '.json';
   const manifest = JSON.parse(read(path, UTF8));
   const version = manifest.AssemblyVersion;

@@ -121,11 +121,9 @@ function Get-PluginId([string]$plugin) {
     return [guid]::NewGuid()
 }
 
-# Unpacks the plugin the way Dalamud's own installer leaves it, and returns its version.
+# Copies the plugin the way Dalamud's own installer leaves it, and returns its version.
 function Expand-Plugin([string]$staging, [string]$plugin) {
-    Add-Type -AssemblyName System.IO.Compression.FileSystem
-    $package = @(Get-ChildItem -LiteralPath $PSScriptRoot -Filter "$name-*.zip")[0].FullName
-    [IO.Compression.ZipFile]::ExtractToDirectory($package, $staging)
+    Copy-Item -LiteralPath "$PSScriptRoot\$name" -Destination $staging -Recurse
     $path = "$staging\$name.json"
     $text = [IO.File]::ReadAllText($path)
     $manifest = $text | ConvertFrom-Json

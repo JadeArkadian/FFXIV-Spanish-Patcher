@@ -20,8 +20,8 @@ modifica ningún archivo del juego.
 
 ## Instalación
 
-Con el instalador: descarga el ZIP de [Nexus](https://www.nexusmods.com/finalfantasy14/mods/2513),
-extráelo y abre el archivo de tu sistema. Dentro hay un `LEEME.txt` con los pasos.
+Con el instalador: descarga el ZIP que acaba en `-installer.zip` de la
+[última versión](https://github.com/JadeArkadian/FFXIV-Spanish-Patcher/releases/latest), extráelo y abre el archivo de tu sistema. Dentro hay un `LEEME.txt` con los pasos.
 
 A mano, dentro del juego:
 

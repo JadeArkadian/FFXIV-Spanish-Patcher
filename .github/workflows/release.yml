@@ -54,7 +54,7 @@ jobs:
       - name: Test the pipeline
         run: dotnet test tests/FFXIVSpanishPatcher.Tests/FFXIVSpanishPatcher.Tests.csproj -c Release --verbosity minimal
 
-      - name: Package the Nexus Mods installer
+      - name: Package the installer
         run: ./.github/scripts/release/package-installer.sh "${{ needs.validate-tag.outputs.version }}"
 
       - name: Attach plugin to release
@@ -114,6 +114,7 @@ jobs:
   # Apart from the rest: a failure at Nexus Mods never holds back the update for Dalamud users.
   # NEXUS_FILE_ID is a repository variable with the id Nexus gives the file once it is created there
   # by hand ("API Info" in the Files tab of mod 2513). Until it exists, this job is skipped.
+  # It gets the plugin and its instructions: Nexus quarantines the installer.
   nexus:
     needs: [validate-tag, plugin]
     if: vars.NEXUS_FILE_ID != ''
@@ -122,21 +123,30 @@ jobs:
     env:
       VERSION: ${{ needs.validate-tag.outputs.version }}
     steps:
-      - name: Download the installer from the release
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download the plugin from the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: >-
           gh release download "${{ needs.validate-tag.outputs.tag }}"
           --repo "${{ github.repository }}"
-          --pattern "FFXIV-en-Espanol-$VERSION-installer.zip"
+          --pattern "FFXIVSpanishTranslationManager-$VERSION.zip"
+
+      - name: Package the Nexus Mods download
+        run: ./.github/scripts/release/package-nexus.sh "$VERSION"
 
       - name: Upload to Nexus Mods
         uses: Nexus-Mods/upload-action@c96019556046053aa26044b44396cd38929daf23 # v1.0.0-beta.10
         with:
           api_key: ${{ secrets.NEXUSMODS_API_KEY }}
           file_id: ${{ vars.NEXUS_FILE_ID }}
-          filename: FFXIV-en-Espanol-${{ env.VERSION }}-installer.zip
+          filename: FFXIV-en-Espanol-${{ env.VERSION }}.zip
           version: ${{ env.VERSION }}
-          display_name: FFXIV en Español ${{ env.VERSION }} (plugin + instalador)
-          description: Plugin de Dalamud con instalador para Windows, Mac, Linux y Steam Deck
+          display_name: FFXIV en Espanol ${{ env.VERSION }} (plugin)
+          # Nexus allows 255 characters.
+          description: >-
+            Extrae el ZIP y abre LEEME.txt: explica cómo copiar el plugin a mano.
+            Lo más fácil no necesita descargar nada: añade la dirección de la pestaña Description en /xlsettings
+            e instálalo desde /xlplugins.
           archive_existing_version: true

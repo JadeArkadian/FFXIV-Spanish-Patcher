@@ -1,0 +1,27 @@
+FFXIV EN ESPAÑOL
+
+Necesitas XIVLauncher (en Mac, XIV on Mac; en Linux y Steam Deck, XIVLauncher.Core):
+https://goatcorp.github.io/
+
+
+INSTALACIÓN FÁCIL: DESDE EL JUEGO
+
+1. Abre /xlsettings > Experimental > Custom Plugin Repositories, añade esta dirección y guarda:
+   https://raw.githubusercontent.com/JadeArkadian/FFXIV-Spanish-Patcher/main/dalamud/pluginmaster.json
+2. Abre /xlplugins, busca "FFXIV en Español" e instálalo.
+
+
+INSTALACIÓN MANUAL CON ESTE ZIP
+
+Si ya tienes el plugin, actualízalo desde /xlplugins.
+
+1. Copia la carpeta FFXIVSpanishTranslationManager entera dentro de installedPlugins:
+   - Windows: %APPDATA%\XIVLauncher\installedPlugins
+   - Mac: ~/Library/Application Support/XIV on Mac/installedPlugins
+   - Linux y Steam Deck: ~/.xlcore/installedPlugins
+     Con Flatpak: ~/.var/app/dev.goats.xivlauncher/.xlcore/installedPlugins
+2. Abre el juego con XIVLauncher. El plugin arrancará solo.
+
+
+Web: https://ffxivspanish.carrd.co/
+GitHub: https://github.com/JadeArkadian/FFXIV-Spanish-Patcher

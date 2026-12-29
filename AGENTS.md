@@ -59,9 +59,11 @@ EXD y las SeString.
 - `.github/workflows/release.yml` - tags `vX.Y.Z`: compila, prueba y publica el ZIP del plugin y
   actualiza `dalamud/pluginmaster.json`.
 - `dalamud/` - repo custom de Dalamud: `README.md` y el `pluginmaster.json` que escribe la release.
-- `dalamud/installer/` - lo que se sube a Nexus con el ZIP del plugin dentro: un instalador sin
+- `dalamud/installer/` - se publica en la GitHub Release con el plugin dentro: un instalador sin
   conexión por sistema (`install.ps1`, `install.py`, `install.js`). Los tres hacen lo mismo: un cambio
   va en los tres. Mensajes y direcciones en `files/messages.txt`.
+- `dalamud/nexus/LEEME.txt` - instrucciones del ZIP de Nexus, que arma `package-nexus.sh`: el plugin en su
+  carpeta, listo para copiar a mano en `installedPlugins`. Sin scripts.
 - `docs/DESIGN.md` - diseno historico/arquitectura, incluida la del plugin.
 - `docs/PLUGIN.md` - guia de usuario y soporte del plugin.
 - `docs/PLUGIN_FAQ.md` - preguntas frecuentes (tecla, actualizaciones, texturas, problemas en el
@@ -210,8 +212,9 @@ Los tags validos son `vX.Y.Z` con cada numero `0..999`. El workflow:
 
 - compila el plugin Dalamud con la misma version, pasa sus tests contra ese build y adjunta
   `FFXIVSpanishTranslationManager-X.Y.Z.zip` a la GitHub Release;
-- empaqueta el instalador (`FFXIV-en-Espanol-X.Y.Z-installer.zip`), lo adjunta y lo sube a Nexus si
-  existe la variable `NEXUS_FILE_ID` del repositorio;
+- empaqueta el instalador (`FFXIV-en-Espanol-X.Y.Z-installer.zip`) y lo adjunta también;
+- sube a Nexus el plugin con sus instrucciones (`FFXIV-en-Espanol-X.Y.Z.zip`) si existe la variable `NEXUS_FILE_ID` del repositorio. El instalador
+  no: Nexus lo pone en cuarentena;
 - después commitea `dalamud/pluginmaster.json` en `main` apuntando
   a ese ZIP versionado (repo custom de Dalamud). Ese archivo lo escribe solo la release: no editarlo
   a mano salvo para revertir una publicacion.
