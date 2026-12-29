@@ -24,6 +24,12 @@ public static class TextureCategoryCatalog
     /// <summary>Category of a texture by its path; one outside every block is <see cref="Fallback"/>.</summary>
     public static string Of(string gamePath)
     {
+        // The game keeps a second copy of the video subtitles outside the icons.
+        if (gamePath.StartsWith("ui/uld/moviesubtitle_", StringComparison.Ordinal))
+        {
+            return "videos";
+        }
+
         var block = IconId(gamePath) / 1000;
         return All.FirstOrDefault(category => category.Blocks.Contains(block))?.Id ?? Fallback;
     }
