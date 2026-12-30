@@ -88,6 +88,19 @@ public sealed class CompositionTests
         Assert.Equal([.. "Face Camera:\nKeyboard: Space\nGamepad: "u8, .. icon, .. " Button"u8], localized!);
     }
 
+    [Theory]
+    [InlineData("Independiente  (Mastery: 3)", "Independiente  (Dominio: 3)", "Independent  (Mastery: 3)")]
+    [InlineData("Independiente (total): 3", "Independiente (total): 3", "Standalone (all): 3")]
+    public void A_piece_before_a_parenthesis_is_translated_unless_the_whole_piece_is(string original, string spanish, string expected)
+    {
+        var known = new Dictionary<string, string> { ["Independiente"] = "Independent\0", ["Independiente (total)"] = "Standalone (all)\0" };
+
+        var localized = GameHooks.Localize(Encoding.UTF8.GetBytes(original), Encoding.UTF8.GetBytes(spanish),
+            piece => known.TryGetValue(Encoding.UTF8.GetString(piece), out var found) ? Encoding.UTF8.GetBytes(found) : null);
+
+        Assert.Equal(expected, Encoding.UTF8.GetString(localized!));
+    }
+
     [Fact]
     public unsafe void A_node_keeps_what_it_was_given_until_it_shows_something_else()
     {

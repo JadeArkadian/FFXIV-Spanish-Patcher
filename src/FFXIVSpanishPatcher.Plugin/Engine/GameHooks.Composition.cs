@@ -155,7 +155,8 @@ internal sealed unsafe partial class GameHooks
     /// <summary>
     /// An original text composed from a Spanish one keeps in Spanish what parameters and platform macros
     /// gave («Keyboard: Espacio», «Mando: »). Pieces between line breaks, payloads and colons that the
-    /// Spanish text has too are looked up on their own. Null when nothing changes.
+    /// Spanish text has too are looked up on their own, whole or up to a parenthesis («Independiente
+    /// (Mastery: 3)»). Null when nothing changes.
     /// </summary>
     internal static byte[]? Localize(ReadOnlySpan<byte> original, ReadOnlySpan<byte> spanish, Func<byte[], byte[]?> lookUp)
     {
@@ -175,7 +176,7 @@ internal sealed unsafe partial class GameHooks
         foreach (var (start, length) in Pieces(original))
         {
             var piece = original.Slice(start, length);
-            if (!inSpanish.Contains(Encoding.UTF8.GetString(piece)) || lookUp(piece.ToArray()) is not { } found)
+            if (start < last || !inSpanish.Contains(Encoding.UTF8.GetString(piece)) || lookUp(piece.ToArray()) is not { } found)
             {
                 continue;
             }
@@ -201,7 +202,10 @@ internal sealed unsafe partial class GameHooks
         return [.. result];
     }
 
-    /// <summary>Runs of text between payloads, line breaks and colons, without their outer spaces; letters only.</summary>
+    /// <summary>
+    /// Runs of text between payloads, line breaks and colons, without their outer spaces; letters only.
+    /// One with a parenthesis is followed by the part before it.
+    /// </summary>
     private static List<(int Start, int Length)> Pieces(ReadOnlySpan<byte> text)
     {
         var pieces = new List<(int Start, int Length)>();
@@ -228,6 +232,10 @@ internal sealed unsafe partial class GameHooks
             if (to - from > 1 && text[from..to].IndexOfAnyInRange((byte)'A', (byte)'z') >= 0)
             {
                 pieces.Add((from, to - from));
+                if (text[from..to].IndexOf(" ("u8) is var head and > 1)
+                {
+                    pieces.Add((from, text.Slice(from, head).TrimEnd((byte)' ').Length));
+                }
             }
 
             i = payloadEnd;
