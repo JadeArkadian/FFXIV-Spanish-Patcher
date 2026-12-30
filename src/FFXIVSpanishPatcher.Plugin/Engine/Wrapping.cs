@@ -179,10 +179,10 @@ internal static class Wrapping
 
     /// <summary>
     /// The stretch of a NUL-terminated text that goes with one of the pages its counterpart was split
-    /// into. The lines are shared out in proportion, so that no line is lost when the two texts do not
-    /// fill the same number of pages. Returns it NUL-terminated.
+    /// into. The lines are shared out in proportion, with no more on a page than the fullest one has, so
+    /// that none is lost when the two texts do not fill the same number of pages. Returns it NUL-terminated.
     /// </summary>
-    /// <remarks>shortcut: a text clearly longer than its counterpart gives pages with a line too many; the Spanish is usually the longer one.</remarks>
+    /// <remarks>shortcut: a text that does not fit in all the pages together leaves the lines left over on the last one.</remarks>
     public static byte[] Page(byte[] other, IReadOnlyList<byte[]> pages, int page)
     {
         // Every page, because the last one may be a single short line.
@@ -190,12 +190,11 @@ internal static class Wrapping
         var lines = Lines(Wrap(other, shape).AsSpan()[..^1]);
         var counts = pages.Select(text => Lines(text).Count).ToArray();
         var total = counts.Sum();
-        var before = counts.Take(page).Sum();
-        var from = Share(before);
+        var room = counts.Max();
 
         // A text with fewer lines than pages repeats one instead of leaving a page empty.
-        from = Math.Min(from, lines.Count - 1);
-        var to = Math.Max(Share(before + counts[page]), from + 1);
+        var from = Math.Min(StartOf(page), lines.Count - 1);
+        var to = Math.Max(StartOf(page + 1), from + 1);
         var result = new List<byte>();
         for (var i = from; i < to; i++)
         {
@@ -210,7 +209,16 @@ internal static class Wrapping
         result.Add(0);
         return [.. result];
 
-        int Share(int line) => (int)Math.Round((double)line * lines.Count / total, MidpointRounding.AwayFromZero);
+        int StartOf(int index)
+        {
+            if (index == pages.Count)
+            {
+                return lines.Count;
+            }
+
+            var share = (int)Math.Round((double)counts.Take(index).Sum() * lines.Count / total, MidpointRounding.AwayFromZero);
+            return Math.Min(room * index, Math.Max(share, lines.Count - (room * (pages.Count - index))));
+        }
     }
 
     /// <summary>The lines of a text, at least one; a break at the end starts none.</summary>

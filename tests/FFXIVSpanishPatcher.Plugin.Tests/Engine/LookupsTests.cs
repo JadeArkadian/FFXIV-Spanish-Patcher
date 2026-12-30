@@ -97,8 +97,9 @@ public sealed class LookupsTests
 
     [Theory]
     [InlineData("One", "One", "One")]
-    [InlineData("One two three four five six seven eight nine ten", "One two |three |four |five six |seven ", "eight |nine ten")]
-    public void No_page_is_left_empty_nor_any_line_lost(string other, string first, string second)
+    [InlineData("One two three four five six seven eight nine ten", "One two |three ", "four |five six |seven |eight |nine ten")]
+    [InlineData("One two three four five", "One two |three ", "four |five")]
+    public void No_page_is_left_empty_or_overfull_nor_any_line_lost(string other, string first, string second)
     {
         byte[][] pages = [Text("Uno dos |tres "), Text("seis")];
         Assert.Equal([.. Text(first), 0], Wrapping.Page([.. Text(other), 0], pages, 0));
