@@ -20,6 +20,11 @@ public sealed class CompositionTests
         composed.Add("Hola\u0002\u0010\u0001\u0003adiós"u8, "Hi\u0002\u0010\u0001\u0003bye"u8, composedIsOriginal: false);
         Assert.Equal("Hi\u0002\u0010\u0001\u0003bye\0"u8, composed.Find("Hola\u0002\u0010\u0001\u0003adiós"u8, toOriginal: true)!);
         Assert.Equal("Hi\rbye\0"u8, composed.Find("Hola\radiós"u8, toOriginal: true)!);
+
+        // Talk shows a hyphen payload as a plain hyphen, next to those the text already had.
+        composed.Add("ciudad\u0002\u001F\u0001\u0003estado\u0002\u0010\u0001\u0003ex-pirata"u8, "city\u0002\u001F\u0001\u0003state\u0002\u0010\u0001\u0003pirate"u8, composedIsOriginal: false);
+        Assert.Equal("city-state\rpirate\0"u8, composed.Find("ciudad-estado\rex-pirata"u8, toOriginal: true)!);
+        Assert.Equal("ciudad-estado\rex-pirata\0"u8, composed.Find("city-state\rpirate"u8, toOriginal: false)!);
     }
 
     [Fact]

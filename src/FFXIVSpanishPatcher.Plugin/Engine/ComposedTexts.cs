@@ -42,6 +42,12 @@ internal sealed class ComposedTexts(int capacity = 8192)
             {
                 Pair(Returns(composed), Returns(other), composedIsOriginal);
             }
+
+            // Talk also shows a hyphen payload as a plain hyphen.
+            if (composed.IndexOf(Hyphen) >= 0 || other.IndexOf(Hyphen) >= 0)
+            {
+                Pair(PlainHyphens(Returns(composed)), PlainHyphens(Returns(other)), composedIsOriginal);
+            }
         }
     }
 
@@ -55,6 +61,8 @@ internal sealed class ComposedTexts(int capacity = 8192)
     }
 
     private static ReadOnlySpan<byte> LineBreak => [0x02, 0x10, 0x01, 0x03];
+
+    private static ReadOnlySpan<byte> Hyphen => [0x02, 0x1F, 0x01, 0x03];
 
     // Composed texts by their shape: the text without payloads and carriage returns.
     private readonly Dictionary<uint, (byte[] Shape, byte[] To, bool FromIsOriginal)> _shapes = [];
@@ -172,6 +180,19 @@ internal sealed class ComposedTexts(int capacity = 8192)
             {
                 result.Add(text[i]);
             }
+        }
+
+        return [.. result];
+    }
+
+    private static byte[] PlainHyphens(ReadOnlySpan<byte> text)
+    {
+        var result = new List<byte>(text.Length);
+        for (var i = 0; i < text.Length; i++)
+        {
+            var hyphen = text[i..].StartsWith(Hyphen);
+            result.Add(hyphen ? (byte)'-' : text[i]);
+            i += hyphen ? Hyphen.Length - 1 : 0;
         }
 
         return [.. result];
