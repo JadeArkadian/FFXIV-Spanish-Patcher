@@ -19,6 +19,7 @@ internal sealed record ToggleReport(
 internal sealed unsafe class ScreenRefresher(GameHooks hooks, INamePlateGui namePlates, IObjectTable objects)
 {
     private const int TextInput = 7;
+    private const string Talk = "Talk";
 
     private readonly record struct Node(nint Address, string Addon, byte[] Text, nint Pointer, bool Visible, bool Label, Lookups.Plan Plan);
 
@@ -57,6 +58,7 @@ internal sealed unsafe class ScreenRefresher(GameHooks hooks, INamePlateGui name
         var module = stage == null ? 0 : (nint)stage->RaptureTextModule;
         var nodes = new List<Node>();
         var query = new TextQuery();
+        var pages = Pages();
         ForEachText((node, addon, visible) =>
         {
             var text = Bytes(((AtkTextNode*)node)->NodeText.StringPtr);
@@ -84,7 +86,7 @@ internal sealed unsafe class ScreenRefresher(GameHooks hooks, INamePlateGui name
             }
 
             var shown = text.ToArray();
-            var plan = Lookups.For(shown, pointer, source, sourcePointer, toOriginal);
+            var plan = Lookups.For(shown, pointer, source, sourcePointer, toOriginal, addon == Talk ? pages?.Find(shown) : null);
             foreach (var (asked, at) in Lookups.Asked(plan))
             {
                 query.Ask(asked, at, keep: toOriginal && hooks.UsuallyUnchanged(asked));
@@ -335,7 +337,7 @@ internal sealed unsafe class ScreenRefresher(GameHooks hooks, INamePlateGui name
             return;
         }
 
-        ForEachText((node, _, _) =>
+        ForEachText((node, addon, visible) =>
         {
             var target = (AtkTextNode*)node;
             var text = Bytes(target->NodeText.StringPtr);
@@ -357,11 +359,25 @@ internal sealed unsafe class ScreenRefresher(GameHooks hooks, INamePlateGui name
                 (other, restore) = (givenOther, given.Text);
             }
 
+            // The dialogue went on to its next page.
+            // shortcut: a dialogue that began while held has its pages in the original, and those after the release stay so.
+            if (other is null && addon == Talk && Pages()?.Find(text) is { } page
+                && (held.Find(page.Whole, 0, out _) ?? hooks.Paired(page.Whole, toOriginal: true)) is { } whole)
+            {
+                other = page.Back(whole);
+            }
+
             if (other is not null)
             {
                 Write(target, text.ToArray(), other, remember: true, restore);
             }
         });
+    }
+
+    private static TalkPages? Pages()
+    {
+        var manager = RaptureAtkUnitManager.Instance();
+        return manager == null ? null : TalkPages.Read((AddonTalk*)manager->GetAddonByName(Talk));
     }
 
     /// <summary>Whether the node still shows the original this press gave it, and what it said before.</summary>

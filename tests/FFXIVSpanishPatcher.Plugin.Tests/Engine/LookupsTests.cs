@@ -80,6 +80,32 @@ public sealed class LookupsTests
     }
 
     [Fact]
+    public void A_page_of_a_dialogue_takes_the_same_stretch_of_the_whole_text()
+    {
+        byte[][] pages = [Text("Uno dos |tres |cuatro |cinco "), Text("seis")];
+        var talk = new TalkPages(Text("Uno dos tres cuatro cinco seis"), pages);
+        var fake = new Fake { Cells = { ["Uno dos tres cuatro cinco seis"] = "One two three four five six" } };
+
+        string Shown(int page) => Encoding.UTF8.GetString(Lookups.Choose(
+            Lookups.For(pages[page], 1, null, 1, toOriginal: true, talk.Find(pages[page])), fake, out _)!.Other);
+
+        // As wide as the widest page, also on the last one, and nothing lost between them.
+        Assert.Equal(Encoding.UTF8.GetString(Text("One two |three |four \0")), Shown(0));
+        Assert.Equal("five six\0", Shown(1));
+        Assert.Null(talk.Find("Otra cosa"u8));
+    }
+
+    [Theory]
+    [InlineData("One", "One", "One")]
+    [InlineData("One two three four five six seven eight nine ten", "One two |three |four |five six |seven ", "eight |nine ten")]
+    public void No_page_is_left_empty_nor_any_line_lost(string other, string first, string second)
+    {
+        byte[][] pages = [Text("Uno dos |tres "), Text("seis")];
+        Assert.Equal([.. Text(first), 0], Wrapping.Page([.. Text(other), 0], pages, 0));
+        Assert.Equal([.. Text(second), 0], Wrapping.Page([.. Text(other), 0], pages, 1));
+    }
+
+    [Fact]
     public void A_text_found_through_what_the_node_was_given_writes_that_back()
     {
         // Written back wrapped, a node that wraps by itself wraps it again.

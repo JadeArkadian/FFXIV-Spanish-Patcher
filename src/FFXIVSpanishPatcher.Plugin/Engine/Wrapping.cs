@@ -177,6 +177,70 @@ internal static class Wrapping
         return [.. result];
     }
 
+    /// <summary>
+    /// The stretch of a NUL-terminated text that goes with one of the pages its counterpart was split
+    /// into. The lines are shared out in proportion, so that no line is lost when the two texts do not
+    /// fill the same number of pages. Returns it NUL-terminated.
+    /// </summary>
+    /// <remarks>shortcut: a text clearly longer than its counterpart gives pages with a line too many; the Spanish is usually the longer one.</remarks>
+    public static byte[] Page(byte[] other, IReadOnlyList<byte[]> pages, int page)
+    {
+        // Every page, because the last one may be a single short line.
+        var shape = pages.SelectMany(text => (byte[])[.. text, .. LineBreak]).ToArray();
+        var lines = Lines(Wrap(other, shape).AsSpan()[..^1]);
+        var counts = pages.Select(text => Lines(text).Count).ToArray();
+        var total = counts.Sum();
+        var before = counts.Take(page).Sum();
+        var from = Share(before);
+
+        // A text with fewer lines than pages repeats one instead of leaving a page empty.
+        from = Math.Min(from, lines.Count - 1);
+        var to = Math.Max(Share(before + counts[page]), from + 1);
+        var result = new List<byte>();
+        for (var i = from; i < to; i++)
+        {
+            if (i > from)
+            {
+                result.AddRange(LineBreak);
+            }
+
+            result.AddRange(lines[i]);
+        }
+
+        result.Add(0);
+        return [.. result];
+
+        int Share(int line) => (int)Math.Round((double)line * lines.Count / total, MidpointRounding.AwayFromZero);
+    }
+
+    /// <summary>The lines of a text, at least one; a break at the end starts none.</summary>
+    private static List<byte[]> Lines(ReadOnlySpan<byte> text)
+    {
+        var lines = new List<byte[]>();
+        var start = 0;
+        for (var i = 0; i < text.Length; i++)
+        {
+            var length = text[i] == 0x0D ? 1 : text[i..].StartsWith(LineBreak) ? LineBreak.Length : 0;
+            if (length > 0)
+            {
+                lines.Add(text[start..i].ToArray());
+                start = i + length;
+                i = start - 1;
+            }
+            else if (text[i] == 0x02)
+            {
+                i = SkipPayload(text, i);
+            }
+        }
+
+        if (start < text.Length || lines.Count == 0)
+        {
+            lines.Add(text[start..].ToArray());
+        }
+
+        return lines;
+    }
+
     internal static int SkipPayload(ReadOnlySpan<byte> text, int start)
     {
         // 02, type, length (value + 1 when below F0), contents, 03.

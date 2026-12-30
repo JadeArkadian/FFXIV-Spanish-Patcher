@@ -51,6 +51,12 @@ internal static class GameCode
     /// <summary>AgentActionDetail's refresh flag, 0 or 1; 0x69 is the next field ClientStructs knows.</summary>
     public const int ActionDetailRefresh = 0x68;
 
+    /// <summary>AddonTalk: the whole text of the dialogue. What is read there is used only if a page of it is on screen.</summary>
+    public const int TalkText = 0x2E8;
+
+    /// <summary>AddonTalk: the pages that text was split into, one string after another.</summary>
+    public const int TalkPages = 0x3B8;
+
     /// <summary>
     /// Virtual functions of the allocator ExcelRow.Clear frees rows with: allocate (size, 0) and free.
     /// Clear's own «call [rax+10h]» is the free.

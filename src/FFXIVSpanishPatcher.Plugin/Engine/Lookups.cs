@@ -45,6 +45,10 @@ internal static class Lookups
     internal sealed record Lookup(byte[] Text, nint Pointer, Kind From, Func<byte[], byte[]> Back,
         bool Restore = false, bool Composed = false, bool Remember = false, bool Capitals = false);
 
+    /// <param name="Whole">The text a window split into pages, one of them on screen.</param>
+    /// <param name="Back">Turns the counterpart of <paramref name="Whole"/> into that page of it.</param>
+    internal sealed record Page(byte[] Whole, Func<byte[], byte[]> Back);
+
     /// <param name="Parts">For a text of several lines (a name and its 《title》), the ways to look up each line alone.</param>
     internal sealed record Plan(byte[] Text, byte[]? Source, List<Lookup> Whole, List<(Parts.Part Part, List<Lookup> Ways)>? Parts);
 
@@ -53,7 +57,8 @@ internal static class Lookups
 
     /// <param name="text">What the node shows, without its NUL.</param>
     /// <param name="source">What the node was given before wrapping or shortening it, when different.</param>
-    public static Plan For(byte[] text, nint pointer, byte[]? source, nint sourcePointer, bool toOriginal)
+    /// <param name="page">The text this one is a page of, if any.</param>
+    public static Plan For(byte[] text, nint pointer, byte[]? source, nint sourcePointer, bool toOriginal, Page? page = null)
     {
         static byte[] Same(byte[] other) => other;
         var whole = new List<Lookup> { new(text, pointer, Kind.Cell, Same) };
@@ -61,6 +66,11 @@ internal static class Lookups
         {
             // Given back wrapped, the node would wrap it again and add a line each time.
             whole.Add(new(source, sourcePointer, Kind.CellOrPaired, Same, Restore: true));
+        }
+
+        if (page is not null)
+        {
+            whole.Add(new(page.Whole, pointer, Kind.CellOrPaired, page.Back));
         }
 
         whole.Add(new(text, pointer, Kind.Paired, Same, Composed: true));
