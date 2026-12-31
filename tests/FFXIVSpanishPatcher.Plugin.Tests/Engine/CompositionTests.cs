@@ -28,6 +28,23 @@ public sealed class CompositionTests
     }
 
     [Fact]
+    public void A_dialogue_and_its_speaker_are_found_apart()
+    {
+        // Talk takes the speaker's tag off the text and shows it as the title.
+        var composed = new ComposedTexts();
+        composed.Add("(-Carta de Cemi-)¡Saludos, Jade!"u8, "(-Letter from Cemi-)Greetings, Jade!"u8, composedIsOriginal: false);
+
+        Assert.Equal("Greetings, Jade!\0"u8, composed.Find("¡Saludos, Jade!"u8, toOriginal: true)!);
+        Assert.Equal("Letter from Cemi\0"u8, composed.Find("Carta de Cemi"u8, toOriginal: true)!);
+        Assert.Equal("(-Letter from Cemi-)Greetings, Jade!\0"u8, composed.Find("(-Carta de Cemi-)¡Saludos, Jade!"u8, toOriginal: true)!);
+
+        // A tag in only one of them says nothing about the rest.
+        composed.Add("(-Voz-)Hola"u8, "Hello"u8, composedIsOriginal: false);
+        Assert.Null(composed.Find("Hola"u8, toOriginal: true));
+        composed.Add("(-)Sí"u8, "(-)Yes"u8, composedIsOriginal: false);
+    }
+
+    [Fact]
     public void A_name_plate_splits_into_name_and_title()
     {
         var parts = Parts.Split("Faezghim\n《Proveedor de combate》"u8)!;

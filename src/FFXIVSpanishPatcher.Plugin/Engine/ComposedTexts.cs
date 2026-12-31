@@ -18,6 +18,13 @@ internal sealed class ComposedTexts(int capacity = 8192)
             return;
         }
 
+        // Talk takes the speaker's tag off the text, «(-Carta de Cemi-)», and shows it as the title.
+        if (SpeakerEnd(composed) is > 2 and var end && SpeakerEnd(other) is > 2 and var otherEnd)
+        {
+            Add(composed[2..end], other[2..otherEnd], composedIsOriginal);
+            Add(composed[(end + 2)..], other[(otherEnd + 2)..], composedIsOriginal);
+        }
+
         lock (_lock)
         {
             if (_pairs.Count >= capacity)
@@ -50,6 +57,9 @@ internal sealed class ComposedTexts(int capacity = 8192)
             }
         }
     }
+
+    /// <summary>Where the «-)» of a leading speaker's tag is, or 2 or less when there is none or it is empty.</summary>
+    private static int SpeakerEnd(ReadOnlySpan<byte> text) => text.StartsWith("(-"u8) ? text.IndexOf("-)"u8) : -1;
 
     public void Clear()
     {
