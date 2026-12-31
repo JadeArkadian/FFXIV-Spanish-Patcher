@@ -84,6 +84,9 @@ Cambian los textos de las ventanas, los nombres y títulos sobre los personajes,
 texturas. Lo que no cambia está en la
 [FAQ](PLUGIN_FAQ.md#qué-no-cambia-con-la-tecla).
 
+En algunas ventanas, como la del escuadrón, el plugin recoloca los textos para que quepa el castellano.
+La tecla no deshace ese cambio: la ventana se ve igual en los dos idiomas.
+
 La tecla no hace nada mientras escribes en el chat o en una ventana, ni con el juego en segundo
 plano.
 

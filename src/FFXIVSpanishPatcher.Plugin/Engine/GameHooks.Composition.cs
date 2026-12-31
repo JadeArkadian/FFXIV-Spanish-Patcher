@@ -20,7 +20,7 @@ internal sealed unsafe partial class GameHooks
     [ThreadStatic]
     private static int _composing;
 
-    /// <summary>Second compositions made, and what they cost.</summary>
+    /// <summary>Composed texts paired with their other language, and what looking for the pairs cost.</summary>
     public int ComposedCount;
 
     public TimeSpan ComposeTime => Stopwatch.GetElapsedTime(0, Interlocked.Read(ref _composeTicks));
@@ -135,8 +135,10 @@ internal sealed unsafe partial class GameHooks
             if (rejoined is not null)
             {
                 Composed.Add(joined, rejoined, composedIsOriginal: false);
+                Interlocked.Increment(ref ComposedCount);
             }
 
+            Interlocked.Add(ref _composeTicks, Stopwatch.GetTimestamp() - started);
             return;
         }
 

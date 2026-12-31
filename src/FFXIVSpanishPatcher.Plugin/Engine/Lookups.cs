@@ -145,11 +145,12 @@ internal static class Lookups
         var parts = Parts.Split(basis)?.ConvertAll(part => (part, PartWays(part.Inner, pointer)));
 
         // A list shortened a coloured name («‹colour›Pergamino de orquestrión: Locura...»): look up the
-        // whole one, and cut its counterpart to the same room.
+        // whole one, and cut its counterpart to the same room. One that ends so by itself is already whole.
         var shortened = false;
         if (toOriginal && full is not null && parts?.FindAll(part => part.Item1.Inner.Length > 0) is [var shown]
             && shown.Item1.Inner.AsSpan().EndsWith("..."u8)
-            && Parts.Split(full) is { } fullParts && fullParts.Count(part => part.Inner.Length > 0) == 1)
+            && Parts.Split(full) is { } fullParts && fullParts.FindAll(part => part.Inner.Length > 0) is [var entire]
+            && !entire.Inner.AsSpan().SequenceEqual(shown.Item1.Inner))
         {
             shortened = true;
             var room = Encoding.UTF8.GetCharCount(shown.Item1.Inner) - 3;

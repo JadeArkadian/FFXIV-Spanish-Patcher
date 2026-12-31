@@ -270,6 +270,21 @@ public sealed class LookupsTests
         Assert.Equal("Dancing Mad Orche...\0"u8, Lookups.Choose(plain, fake, out _)!.Other);
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("\u0002\u0048\u0002\u0001\u0003")]
+    public void A_coloured_text_that_ends_in_an_ellipsis_by_itself_is_not_cut(string close)
+    {
+        // The window holds the very text it shows, maybe with its closing payload: nothing was shortened.
+        const string colour = "\u0002\u0048\u0002\u0005\u0003";
+        var fake = new Fake { Cells = { ["Espera..."] = "Wait just a moment, please..." } };
+
+        var choice = Lookups.Choose(Lookups.For(Text($"{colour}Espera..."), 1, null, 1, toOriginal: true, full: Text($"{colour}Espera...{close}")), fake, out _)!;
+
+        Assert.Equal([.. Text($"{colour}Wait just a moment, please..."), 0], choice.Other);
+        Assert.True(choice.Remember);
+    }
+
     [Fact]
     public void Names_joined_with_a_slash_after_icons_switch_one_by_one()
     {
