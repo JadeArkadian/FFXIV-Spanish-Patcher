@@ -102,6 +102,24 @@ public sealed class CompositionTests
     }
 
     [Fact]
+    public void A_text_joined_from_others_needs_the_original_of_all_of_them()
+    {
+        byte[] first = [0x02, 0x29, 0x03, 0xEA, 0x02, 0x03];
+        byte[] second = [0x02, 0x29, 0x03, 0xEA, 0x03, 0x03];
+        byte[] template = [.. first, .. ", "u8, .. second, .. "."u8];
+        var known = new Dictionary<string, string> { ["Con un lancero"] = "With a lancer\0", ["hay un 30%: Magia"] = "there is a 30%: Magicks\0" };
+        byte[]? LookUp(byte[] piece) => known.TryGetValue(Encoding.UTF8.GetString(piece), out var found) ? Encoding.UTF8.GetBytes(found) : null;
+
+        Assert.Equal("With a lancer, there is a 30%: Magicks."u8, GameHooks.Rejoin(template, "Con un lancero, hay un 30%: Magia."u8, LookUp)!);
+        Assert.Null(GameHooks.Rejoin(template, "Con un lancero, otra cosa."u8, LookUp));
+        Assert.Null(GameHooks.Rejoin(template, "Con un lancero"u8, LookUp));
+
+        // A player's name and surname, and one text alone.
+        Assert.Null(GameHooks.Rejoin([.. first, .. " "u8, .. second], "Con un lancero hay un 30%: Magia"u8, LookUp));
+        Assert.Null(GameHooks.Rejoin([.. first, .. "."u8], "Con un lancero."u8, LookUp));
+    }
+
+    [Fact]
     public unsafe void A_node_keeps_what_it_was_given_until_it_shows_something_else()
     {
         var given = new GivenTexts();

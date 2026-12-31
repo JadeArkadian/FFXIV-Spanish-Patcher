@@ -124,6 +124,12 @@ internal sealed unsafe partial class GameHooks
         }
         if (other is null)
         {
+            var joined = MemoryMarshal.CreateReadOnlySpanFromNullTerminated(output->StringPtr);
+            if (Rejoin(templateText, joined, piece => Composed.Find(piece, toOriginal: true) ?? LookUpPiece(piece)) is { } rejoined)
+            {
+                Composed.Add(joined, rejoined, composedIsOriginal: false);
+            }
+
             return;
         }
 
@@ -151,6 +157,59 @@ internal sealed unsafe partial class GameHooks
 
     private byte[]? LookUpPiece(byte[] spanish)
         => (Rows.Counterpart(spanish, out var isOriginal) is { } found && !isOriginal ? found : null) ?? Game.Original(spanish);
+
+    /// <summary>
+    /// The original of a text joined from others by a template with no words of its own («‹condition›,
+    /// ‹effect›.»), which is the same in both languages. Null unless every one of them has its original.
+    /// </summary>
+    internal static byte[]? Rejoin(ReadOnlySpan<byte> template, ReadOnlySpan<byte> spanish, Func<byte[], byte[]?> lookUp)
+    {
+        const byte StringMacro = 0x29;
+        var literals = new List<byte[]>();
+        var start = 0;
+        for (var i = 0; i < template.Length; i++)
+        {
+            if (template[i] != 0x02)
+            {
+                continue;
+            }
+
+            var end = Wrapping.SkipPayload(template, i);
+            // Between two texts there must be more than spaces: that is how a player's name is joined.
+            if (end == i || template[i + 1] != StringMacro || (literals.Count > 0 && template[start..i].Trim((byte)' ').IsEmpty))
+            {
+                return null;
+            }
+
+            literals.Add(template[start..i].ToArray());
+            start = end + 1;
+            i = end;
+        }
+
+        literals.Add(template[start..].ToArray());
+        if (literals.Count < 3 || !spanish.StartsWith(literals[0]))
+        {
+            return null;
+        }
+
+        var result = new List<byte>(literals[0]);
+        var rest = spanish[literals[0].Length..];
+        for (var i = 1; i < literals.Count; i++)
+        {
+            var literal = literals[i];
+            var at = i < literals.Count - 1 ? rest.IndexOf(literal) : rest.EndsWith(literal) ? rest.Length - literal.Length : -1;
+            if (at <= 0 || lookUp(rest[..at].ToArray()) is not { } found)
+            {
+                return null;
+            }
+
+            result.AddRange(found.AsSpan(0, found.Length - 1));
+            result.AddRange(literal);
+            rest = rest[(at + literal.Length)..];
+        }
+
+        return [.. result];
+    }
 
     /// <summary>
     /// An original text composed from a Spanish one keeps in Spanish what parameters and platform macros
