@@ -90,7 +90,7 @@ public sealed class LookupsTests
     {
         // Each shape of screen text the plugin knows: plain, wrapped, a tooltip, shortened, a duty
         // description, a capitalized name, a name plate, and one given a different source.
-        string[] shown = ["Cancelar", "Uno dos |tres cuatro", "Título|Uno dos |tres", "Muelles inferiores de Li...",
+        string[] shown = ["Cancelar", "|Paladín / Gladiador", "Uno dos |tres cuatro", "Título|Uno dos |tres", "Muelles inferiores de Li...",
             "Uno dos |tres.\r\rCuatro", "Engarzador de Materia", "Faezghim\n《Proveedor de combate》", "Golpe Rápido"];
         foreach (var text in shown)
         {
@@ -268,6 +268,20 @@ public sealed class LookupsTests
         // The same without colours.
         var plain = Lookups.For(Text("Pergamino: Locura..."), 1, null, 1, toOriginal: true, full: Text("Pergamino: Locura Danzante"));
         Assert.Equal("Dancing Mad Orche...\0"u8, Lookups.Choose(plain, fake, out _)!.Other);
+    }
+
+    [Fact]
+    public void Names_joined_with_a_slash_after_icons_switch_one_by_one()
+    {
+        const string icon = "\u0002\u0012\u0002F\u0003";
+        var fake = new Fake { Cells = { ["paladín"] = "paladin", ["Gladiador"] = "Gladiator", ["Mostrar / Ocultar"] = "Show / Hide" } };
+        byte[]? Other(string text) => Lookups.Choose(Lookups.For(Text(text), 1, null, 1, toOriginal: true), fake, out _)?.Other;
+
+        Assert.Equal([.. Text($"{icon}{icon}Paladin / Gladiator"), 0], Other($"{icon}{icon}Paladín / Gladiador"));
+        // One cell with a slash of its own goes whole.
+        Assert.Equal([.. Text($"{icon}Show / Hide"), 0], Other($"{icon}Mostrar / Ocultar"));
+        // Without icons it may be what a player wrote.
+        Assert.Null(Other("Paladín / Gladiador"));
     }
 
     [Fact]

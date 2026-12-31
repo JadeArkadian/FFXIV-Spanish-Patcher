@@ -17,7 +17,8 @@ internal static class Parts
     /// The runs of plain text between line breaks and payloads, or null when there is no such break or
     /// the text has other control bytes.
     /// </summary>
-    public static List<Part>? Split(ReadOnlySpan<byte> text)
+    /// <param name="names">Also apart the names a run joins with a slash: «‹icon›Paladín / Gladiador».</param>
+    public static List<Part>? Split(ReadOnlySpan<byte> text, bool names = false)
     {
         var parts = new List<Part>();
         var before = new List<byte>();
@@ -53,6 +54,14 @@ internal static class Parts
         {
             if (run.IsEmpty)
             {
+                return;
+            }
+
+            if (names && run.IndexOf(" / "u8) is var slash and > 0 && slash + 3 < run.Length)
+            {
+                parts.Add(new Part([.. before], [], run[..slash].ToArray(), " / "u8.ToArray()));
+                before.Clear();
+                Add(run[(slash + 3)..]);
                 return;
             }
 

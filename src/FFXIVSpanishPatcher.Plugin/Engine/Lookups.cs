@@ -50,8 +50,10 @@ internal static class Lookups
     internal sealed record Page(byte[] Whole, Func<byte[], byte[]> Back);
 
     /// <param name="Parts">For a text of several lines (a name and its 《title》), the ways to look up each line alone.</param>
+    /// <param name="Names">The same with the names each line joins with a slash apart, for when no line is found whole; null when none does.</param>
     /// <param name="Remember">Whether the shown text tells its counterpart by itself: a shortened name may be several.</param>
-    internal sealed record Plan(byte[] Text, byte[]? Source, List<Lookup> Whole, List<(Parts.Part Part, List<Lookup> Ways)>? Parts, bool Remember);
+    internal sealed record Plan(byte[] Text, byte[]? Source, List<Lookup> Whole, List<(Parts.Part Part, List<Lookup> Ways)>? Parts,
+        List<(Parts.Part Part, List<Lookup> Ways)>? Names, bool Remember);
 
     /// <param name="Remember">The pair to add to the composed texts, from the text shown to <paramref name="Other"/>.</param>
     internal sealed record Choice(byte[] Other, byte[]? Restore, bool Composed, bool Remember);
@@ -155,7 +157,10 @@ internal static class Lookups
                 .ConvertAll(way => way with { Back = other => Naming.Shorten(way.Back(other), room) })));
         }
 
-        return new Plan(text, source, whole, parts, Remember: source is null && !shortened);
+        // The job filter of the exchange window: «‹icons›Paladín / Gladiador».
+        var names = basis.AsSpan().IndexOf(" / "u8) < 0 ? null
+            : Parts.Split(basis, names: true)?.ConvertAll(part => (part, PartWays(part.Inner, pointer)));
+        return new Plan(text, source, whole, parts, names, Remember: source is null && !shortened);
     }
 
     private static List<Lookup> PartWays(byte[] inner, nint pointer)
@@ -190,7 +195,8 @@ internal static class Lookups
     /// <summary>Every text the plan looks for among the cells, to ask for before the switch.</summary>
     public static IEnumerable<(byte[] Text, nint Pointer)> Asked(Plan plan)
     {
-        var all = plan.Whole.Concat(plan.Parts?.SelectMany(part => part.Ways) ?? []);
+        var all = plan.Whole.Concat(plan.Parts?.SelectMany(part => part.Ways) ?? [])
+            .Concat(plan.Names?.SelectMany(part => part.Ways) ?? []);
         return all.Where(way => way.From is Kind.Cell or Kind.CellOrPaired).Select(way => (way.Text, way.Pointer));
     }
 
@@ -206,14 +212,22 @@ internal static class Lookups
             }
         }
 
-        if (plan.Parts is null)
+        // The name plate writes its text again every frame: let it find the other one.
+        return (Rebuild(plan.Parts, from, ref ambiguous) ?? Rebuild(plan.Names, from, ref ambiguous)) is { } rebuilt
+            ? new Choice(rebuilt, plan.Source, Composed: false, plan.Remember) : null;
+    }
+
+    /// <summary>The text with each part that has a counterpart changed, NUL-terminated; null when none has.</summary>
+    private static byte[]? Rebuild(List<(Parts.Part Part, List<Lookup> Ways)>? parts, ICounterparts from, ref bool ambiguous)
+    {
+        if (parts is null)
         {
             return null;
         }
 
         var changed = false;
         var rebuilt = new List<byte>();
-        foreach (var (part, ways) in plan.Parts)
+        foreach (var (part, ways) in parts)
         {
             byte[]? found = null;
             foreach (var way in ways)
@@ -232,8 +246,7 @@ internal static class Lookups
             rebuilt.AddRange(part.Close);
         }
 
-        // The name plate writes its text again every frame: let it find the other one.
-        return changed ? new Choice([.. rebuilt, 0], plan.Source, Composed: false, plan.Remember) : null;
+        return changed ? [.. rebuilt, 0] : null;
     }
 
     private static byte[]? Answer(Lookup way, ICounterparts from, ref bool ambiguous)
