@@ -114,6 +114,30 @@ public sealed class CompositionTests
         Assert.Equal(expected, Encoding.UTF8.GetString(localized!));
     }
 
+    [Theory]
+    [InlineData("\uE090 Objetos", "\uE090 Items")]
+    [InlineData("3. Objetos", "3. Items")]
+    [InlineData("\uE090 Otra cosa", null)]
+    [InlineData("Objetos", null)]
+    public void A_name_after_an_icon_or_a_number_is_translated(string spanish, string? expected)
+    {
+        var text = Encoding.UTF8.GetBytes(spanish);
+
+        var localized = GameHooks.Localize(text, text, piece => piece.AsSpan().SequenceEqual("Objetos"u8) ? "Items\0"u8.ToArray() : null);
+
+        Assert.Equal(expected, localized is null ? null : Encoding.UTF8.GetString(localized));
+    }
+
+    [Fact]
+    public void The_sheet_of_a_template_is_the_one_its_names_come_from()
+    {
+        byte[] sheet = [0x02, 0x28, 0x11, 0xFF, 0x0C, .. "FCChestName"u8, 0xE8, 0x03, 0x01, 0x03];
+
+        Assert.Equal("fcchestname", GameHooks.SheetOf([0x02, 0x09, 0x07, 0xE8, 0x02, 0xFF, 0x04, 0xEE, 0x82, 0x90, 0x03, .. " "u8, .. sheet]));
+        Assert.Null(GameHooks.SheetOf("Objetos"u8));
+        Assert.Null(GameHooks.SheetOf([0x02, 0x28, 0x03, 0xE8, 0x02, 0x03]));
+    }
+
     [Fact]
     public void A_text_joined_from_others_needs_the_original_of_all_of_them()
     {

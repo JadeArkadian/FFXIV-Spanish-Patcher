@@ -125,9 +125,10 @@ internal sealed class GameTexts(SpanishTextFile texts, Lumina.GameData game, Lan
     /// The original of the cells with this Spanish text, NUL-terminated, or null when there is none or
     /// they disagree (unless only one is a window text), or when the text is more often its own original
     /// (<see cref="SpanishTextFile.UsuallyUnchanged"/>). Unless <paramref name="withMacros"/>, also
-    /// null when it holds macros only the game can evaluate.
+    /// null when it holds macros only the game can evaluate. With <paramref name="sheet"/>, its cells go
+    /// before the window texts.
     /// </summary>
-    public byte[]? Original(ReadOnlySpan<byte> spanish, bool withMacros = false)
+    public byte[]? Original(ReadOnlySpan<byte> spanish, bool withMacros = false, string? sheet = null)
     {
         var found = texts.UsuallyUnchanged(spanish) ? [] : Find(spanish);
         if (found.Length == 0 || _index is not { } index)
@@ -137,7 +138,8 @@ internal sealed class GameTexts(SpanishTextFile texts, Lumina.GameData game, Lan
 
         // Window texts first; among them, or among the rest, the original most of the cells have.
         // shortcut: a label such as «Cancelar» is "Cancel" in most Addon rows and something else in a few; the majority wins, unverified per window.
-        var candidates = found.Where(location => index.Sheets[location.Sheet].Name == "addon").ToArray() is { Length: > 0 } addon ? addon : found;
+        Location[] In(string name) => found.Where(location => index.Sheets[location.Sheet].Name == name).ToArray();
+        var candidates = sheet is not null && In(sheet) is { Length: > 0 } own ? own : In("addon") is { Length: > 0 } addon ? addon : found;
         // Two columns of one row may differ only in case («Lower Decks», «lower decks»): one vote, and
         // the variant whose case follows the Spanish text.
         var capital = spanish.Length > 0 && spanish[0] is >= (byte)'A' and <= (byte)'Z' or >= 0xC3;
