@@ -214,12 +214,12 @@ internal sealed unsafe partial class GameHooks
     /// <summary>
     /// An original text composed from a Spanish one keeps in Spanish what parameters and platform macros
     /// gave («Keyboard: Espacio», «Mando: »). Pieces between line breaks, payloads and colons that the
-    /// Spanish text has too are looked up on their own, whole or up to a parenthesis («Independiente
-    /// (Mastery: 3)»). Null when nothing changes.
+    /// Spanish text has too are looked up on their own, whole, up to a parenthesis («Independiente
+    /// (Mastery: 3)») or between commas («2nd Ward, La Niebla»). Null when nothing changes.
     /// </summary>
     internal static byte[]? Localize(ReadOnlySpan<byte> original, ReadOnlySpan<byte> spanish, Func<byte[], byte[]?> lookUp)
     {
-        if (original.Length > 1024 || original.IndexOfAny((byte)0x0A, (byte)0x0D, (byte)':') < 0)
+        if (original.Length > 1024 || original.IndexOfAny((byte)0x0A, (byte)0x0D, (byte)':') < 0 && original.IndexOf(", "u8) < 0)
         {
             return null;
         }
@@ -263,7 +263,7 @@ internal sealed unsafe partial class GameHooks
 
     /// <summary>
     /// Runs of text between payloads, line breaks and colons, without their outer spaces; letters only.
-    /// One with a parenthesis is followed by the part before it.
+    /// One with a parenthesis is followed by the part before it, and one with commas by each part.
     /// </summary>
     private static List<(int Start, int Length)> Pieces(ReadOnlySpan<byte> text)
     {
@@ -288,12 +288,16 @@ internal sealed unsafe partial class GameHooks
                 to--;
             }
 
-            if (to - from > 1 && text[from..to].IndexOfAnyInRange((byte)'A', (byte)'z') >= 0)
+            AddPiece(text, from, to);
+            if (text[from..to].IndexOf(", "u8) >= 0)
             {
-                pieces.Add((from, to - from));
-                if (text[from..to].IndexOf(" ("u8) is var head and > 1)
+                for (var part = from; part < to;)
                 {
-                    pieces.Add((from, text.Slice(from, head).TrimEnd((byte)' ').Length));
+                    var comma = text[part..to].IndexOf(", "u8);
+                    var end = comma < 0 ? to : part + comma;
+                    // The last one may close a question or a parenthesis: «Travel to 2nd Ward, La Niebla?».
+                    AddPiece(text, part, part + text[part..end].TrimEnd("?)"u8).Length);
+                    part = end + 2;
                 }
             }
 
@@ -302,5 +306,19 @@ internal sealed unsafe partial class GameHooks
         }
 
         return pieces;
+
+        void AddPiece(ReadOnlySpan<byte> text, int from, int to)
+        {
+            if (to - from <= 1 || text[from..to].IndexOfAnyInRange((byte)'A', (byte)'z') < 0)
+            {
+                return;
+            }
+
+            pieces.Add((from, to - from));
+            if (text[from..to].IndexOf(" ("u8) is var head and > 1)
+            {
+                pieces.Add((from, text.Slice(from, head).TrimEnd((byte)' ').Length));
+            }
+        }
     }
 }

@@ -101,6 +101,19 @@ public sealed class CompositionTests
         Assert.Equal(expected, Encoding.UTF8.GetString(localized!));
     }
 
+    [Theory]
+    [InlineData("2nd Ward, La Niebla", "Barrio 2.º, La Niebla", "2nd Ward, Mist")]
+    [InlineData("Travel to 2nd Ward, La Niebla?", "¿Viajar al barrio 2.º, La Niebla?", "Travel to 2nd Ward, Mist?")]
+    [InlineData("Plot 3, 2nd Ward, La Niebla (Small)", "Parcela 3, barrio 2.º, La Niebla (Pequeña)", "Plot 3, 2nd Ward, Mist (Small)")]
+    [InlineData("Shared Estate (Plot 3, 2nd Ward, La Niebla)", "Propiedad compartida (parcela 3, barrio 2.º, La Niebla)", "Shared Estate (Plot 3, 2nd Ward, Mist)")]
+    public void A_piece_between_commas_is_translated(string original, string spanish, string expected)
+    {
+        var localized = GameHooks.Localize(Encoding.UTF8.GetBytes(original), Encoding.UTF8.GetBytes(spanish),
+            piece => piece.AsSpan().SequenceEqual("La Niebla"u8) ? "Mist\0"u8.ToArray() : null);
+
+        Assert.Equal(expected, Encoding.UTF8.GetString(localized!));
+    }
+
     [Fact]
     public void A_text_joined_from_others_needs_the_original_of_all_of_them()
     {
