@@ -3,7 +3,7 @@
     "Author": "Jade Arkadian y colaboradores",
     "Name": "FFXIV en Español",
     "InternalName": "FFXIVSpanishTranslationManager",
-    "AssemblyVersion": "0.7.5.0",
+    "AssemblyVersion": "0.7.6.0",
     "Description": "Traduce FINAL FANTASY XIV al castellano.",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/JadeArkadian/FFXIV-Spanish-Patcher",
@@ -22,12 +22,12 @@
     "IconUrl": "https://raw.githubusercontent.com/JadeArkadian/FFXIV-Spanish-Patcher/main/src/FFXIVSpanishPatcher.Plugin/images/icon.png",
     "Punchline": "Traduce FINAL FANTASY XIV al castellano.",
     "AcceptsFeedback": true,
-    "Changelog": "¡Feliz Navidad! La versión 0.7.5 trae un sinfín de cambios técnicos en el plugin y supone un\nantes y un después en el proyecto: ya no necesita Penumbra. Si vienes de una versión anterior, el\nplugin hace limpieza él mismo de el mod antiguo.",
-    "DownloadLinkInstall": "https://github.com/JadeArkadian/FFXIV-Spanish-Patcher/releases/download/v0.7.5/FFXIVSpanishTranslationManager-0.7.5.zip",
-    "DownloadLinkUpdate": "https://github.com/JadeArkadian/FFXIV-Spanish-Patcher/releases/download/v0.7.5/FFXIVSpanishTranslationManager-0.7.5.zip",
-    "DownloadLinkTesting": "https://github.com/JadeArkadian/FFXIV-Spanish-Patcher/releases/download/v0.7.5/FFXIVSpanishTranslationManager-0.7.5.zip",
+    "Changelog": "*Endwalker* queda revisado entero y cambian más de 16.000 textos, entre correcciones y nombres\nunificados. La tecla del original funciona en más ventanas y diálogos, y se corrige un bloqueo al\narrancar el juego con las texturas activas.",
+    "DownloadLinkInstall": "https://github.com/JadeArkadian/FFXIV-Spanish-Patcher/releases/download/v0.7.6/FFXIVSpanishTranslationManager-0.7.6.zip",
+    "DownloadLinkUpdate": "https://github.com/JadeArkadian/FFXIV-Spanish-Patcher/releases/download/v0.7.6/FFXIVSpanishTranslationManager-0.7.6.zip",
+    "DownloadLinkTesting": "https://github.com/JadeArkadian/FFXIV-Spanish-Patcher/releases/download/v0.7.6/FFXIVSpanishTranslationManager-0.7.6.zip",
     "IsHide": false,
     "IsTestingExclusive": false,
-    "LastUpdate": 1798502343
+    "LastUpdate": 1798723384
   }
 ]
