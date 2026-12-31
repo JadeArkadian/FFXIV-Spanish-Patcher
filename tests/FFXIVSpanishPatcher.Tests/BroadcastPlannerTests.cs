@@ -64,6 +64,31 @@ public sealed class BroadcastPlannerTests
     }
 
     [Fact]
+    public void PlanPayloadSiblings_ALabelThePageDoesNotKnow_IsFoundByItsText()
+    {
+        // The corpus calls the column "Column2"; the game data calls it "Objective" (Fate 1538).
+        var columns = new[]
+        {
+            new BroadcastColumn(1538, "Objective", PayloadSource, HasPayload: true, RawHash: "RAW-A"),
+            new BroadcastColumn(1538, "Description", "Other<NewLine>text", HasPayload: true, RawHash: "RAW-D"),
+            new BroadcastColumn(1539, "Objective", PayloadSource, HasPayload: true, RawHash: "RAW-A"),
+            new BroadcastColumn(1539, "Description", "Other<NewLine>text", HasPayload: true, RawHash: "RAW-D"),
+        };
+
+        var decisions = BroadcastPlanner.PlanPayloadSiblings(
+            columns,
+            new Dictionary<uint, IReadOnlyList<StringReplacement>>
+            {
+                [1538] = [new StringReplacement(PayloadSource, PayloadTarget, "Column2")],
+            });
+
+        // Only the twin, and only its column with that text: not row 1538 again, nor Description.
+        var decision = Assert.Single(decisions);
+        Assert.Equal(1539u, decision.RowId);
+        Assert.Equal(PayloadTarget, decision.Replacement.Target);
+    }
+
+    [Fact]
     public void PlanPayloadSiblings_DoesNotBroadcast_WhenTheSourceIsNotInTheRow()
     {
         // The game no longer has the text this target translates: nothing to vouch for it.
