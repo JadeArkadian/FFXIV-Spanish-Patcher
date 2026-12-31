@@ -35,9 +35,12 @@ public sealed class LookupsTests
         }
 
         public byte[]? Paired(byte[] text)
-            => Pairs.TryGetValue(Encoding.UTF8.GetString(text), out var other) ? [.. Encoding.UTF8.GetBytes(other), 0] : null;
+            => Composed?.Find(text, toOriginal: true)
+               ?? (Pairs.TryGetValue(Encoding.UTF8.GetString(text), out var other) ? [.. Encoding.UTF8.GetBytes(other), 0] : null);
 
-        public byte[]? Shaped(byte[] text) => null;
+        public ComposedTexts? Composed { get; init; }
+
+        public byte[]? Shaped(byte[] text) => Composed?.FindByShape(text, toOriginal: true);
 
         public Dictionary<string, string> Starts { get; } = [];
 
@@ -48,6 +51,19 @@ public sealed class LookupsTests
     private static readonly byte[] Break = [0x02, 0x10, 0x01, 0x03];
 
     private static byte[] Text(string text) => Encoding.UTF8.GetBytes(text.Replace("|", Encoding.UTF8.GetString(Break), StringComparison.Ordinal));
+
+    [Fact]
+    public void A_dialogue_with_italics_is_wrapped_again_in_the_other_language()
+    {
+        // The dialogue window broke the text into lines; the composed pair has none.
+        const string on = "\u0002\u001A\u0002\u0002\u0003", off = "\u0002\u001A\u0002\u0001\u0003";
+        var fake = new Fake { Composed = new ComposedTexts() };
+        fake.Composed.Add(Text($"Es el {on}segundo{off} mejor carpintero."), Text($"He is the {on}second{off} finest carpenter."), composedIsOriginal: false);
+
+        var choice = Lookups.Choose(Lookups.For(Text($"Es el {on}segundo{off} mejor |carpintero."), 1, null, 1, toOriginal: true), fake, out _)!;
+
+        Assert.Equal([.. Text($"He is the {on}second{off} |finest carpenter."), 0], choice.Other);
+    }
 
     [Theory]
     [InlineData("\uE03C")] // High quality.

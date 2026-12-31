@@ -75,9 +75,6 @@ internal static class Lookups
 
         whole.Add(new(text, pointer, Kind.Paired, Same, Composed: true));
 
-        // A window may encode a composed text's payloads its own way (Gpose tooltips and their gamepad icons).
-        whole.Add(new(text, pointer, Kind.Shape, Same, Composed: true));
-
         // Talk and the objective list wrap a cell by inserting line breaks: look it up without them and
         // wrap the other version to the same width.
         if (Wrapping.Unwrap(text) is { } plain)
@@ -90,6 +87,10 @@ internal static class Lookups
         {
             whole.Add(new(soft, pointer, Kind.CellOrPaired, other => Wrapping.Wrap(other, text)));
         }
+
+        // A window may encode a composed text's payloads its own way (Gpose tooltips and their gamepad icons).
+        // After the wrapped ones: a shape has no line breaks, so a dialogue would come back in one long line.
+        whole.Add(new(text, pointer, Kind.Shape, Same, Composed: true));
 
         // A window shortened a name to fit («Muelles inferiores de Li...»): the text it starts.
         if (toOriginal && text.AsSpan().EndsWith("..."u8))
