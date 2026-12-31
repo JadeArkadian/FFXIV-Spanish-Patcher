@@ -6,8 +6,9 @@ Resumen de todos los cambios relevantes del proyecto.
 
 ### Plugin
 
-- **Ventana del escuadrón**: el rango y los atributos ya no se pisan. El plugin recoloca los textos de
-  la ventana en memoria, sin tocar los archivos del juego.
+- **Ventana del escuadrón**: el rango y los atributos ya no se pisan, y la estrategia de cada miembro
+  cabe en su sitio. El plugin recoloca los textos de la ventana en memoria, sin tocar los archivos
+  del juego.
 
 ## v0.7.5
 

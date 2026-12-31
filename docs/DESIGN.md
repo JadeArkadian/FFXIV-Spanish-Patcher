@@ -248,10 +248,12 @@ devuelva al castellano.
 
 ### Diseño de ventanas
 
-Algunas ventanas no tienen sitio para el texto en castellano. `UldLayouts` lista sus nodos con la
-posición original y la nueva. Cuando el juego monta la ventana, `LayoutHook` cambia esos bytes en la
-copia en memoria de su propio `.uld` y los restaura al terminar: no se distribuye ni se modifica
-ningún archivo del juego.
+Algunas ventanas no tienen sitio para el texto en castellano. `data/ui-layouts.json`, en FFXIV-Spanish,
+lista sus nodos con la posición original y la nueva. `BlobBuilder sync` lo convierte aquí en
+`data/ui-layouts.dat`, un `UiLayoutBlob` sin las notas y comprimido con Zstandard que el plugin lleva
+embebido. Cuando el juego monta la ventana o repite un componente, como las filas de una lista,
+`LayoutHook` cambia esos bytes en la copia en memoria de su propio `.uld` y los restaura al terminar:
+no se distribuye ni se modifica ningún archivo del juego.
 
 - Si un nodo no está donde se espera, por ejemplo tras un parche, la ventana queda como la original.
 - El diseño es el mismo en los dos idiomas: la tecla del original no lo cambia.

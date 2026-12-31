@@ -1,12 +1,7 @@
 using System.Buffers.Binary;
+using FFXIVSpanishPatcher.Pipeline;
 
 namespace FFXIVSpanishPatcher.Plugin.Engine;
-
-/// <summary>A node's place inside its parent, as a .uld keeps it.</summary>
-internal readonly record struct NodeBox(short X, short Y, ushort Width, ushort Height);
-
-/// <summary>A node of a window moved or resized so its Spanish text fits; <paramref name="From"/> is what the game ships.</summary>
-internal readonly record struct NodeMove(uint NodeId, NodeBox From, NodeBox To);
 
 /// <summary>
 /// The windows whose layout has no room for the Spanish text, and how their nodes move. The change is
@@ -14,33 +9,35 @@ internal readonly record struct NodeMove(uint NodeId, NodeBox From, NodeBox To);
 /// </summary>
 internal static class UldLayouts
 {
-    // A .uld: header, then the "atkh" with the components and the one with the window. The second one's
-    // widget list is a "wdhd" with its count, and each widget its nodes, one after another.
+    // A .uld: header, then the "atkh" with the components and the one with the window. The first one has
+    // a "cohd" list of components, the second a "wdhd" list of one widget; each has its nodes, one after another.
     private const int ComponentsAt = 8;
     private const int WindowAt = 12;
+    private const int ComponentListAt = 16;
     private const int WidgetListAt = 24;
+    private const int ListCountAt = 8;
     private const int ListHeaderSize = 16;
+    private const int ComponentNodeCountAt = 8;
+    private const int ComponentSizeAt = 12;
+    private const int ComponentNodesAt = 14;
+    private const int WidgetNodeCountAt = 12;
     private const int WidgetHeaderSize = 16;
     private const int NodeSizeAt = 24;
     private const int NodeBoxAt = 44;
     private const int NodeBoxSize = 8;
 
-    public static readonly IReadOnlyDictionary<string, NodeMove[]> All = new Dictionary<string, NodeMove[]>(StringComparer.Ordinal)
-    {
-        // The squadron: «Rango del escuadrón» and «Atributos del escuadrón» do not fit side by side with
-        // the member count (nodes 4 and 5) in their row, so the count goes down to the next one.
-        ["ui/uld/GcArmyMemberList.uld"] =
-        [
-            new(7, new(18, 0, 150, 44), new(18, 0, 176, 44)),
-            new(3, new(0, 0, 249, 18), new(30, 0, 290, 18)),
-            new(4, new(255, 1, 62, 16), new(255, 26, 62, 16)),
-            new(5, new(252, -3, 70, 22), new(252, 22, 70, 22)),
-        ],
-    };
+    private const string Resource = "FFXIVSpanishTranslationManager.ui-layouts.dat";
 
-    /// <summary>Where the components start, the first of the two pointers the game reads a .uld with.</summary>
-    public static int? ComponentsOffset(ReadOnlySpan<byte> uld)
-        => uld.Length >= WindowAt + 4 && uld.StartsWith("uldh"u8) ? BinaryPrimitives.ReadInt32LittleEndian(uld[ComponentsAt..]) : null;
+    /// <summary>
+    /// The layouts the plugin carries, by the path of their .uld. They come from FFXIV-Spanish
+    /// (data/ui-layouts.json) with the texts they make room for.
+    /// </summary>
+    public static IReadOnlyDictionary<string, NodeMove[]> Load()
+    {
+        using var stream = typeof(UldLayouts).Assembly.GetManifestResourceStream(Resource)
+            ?? throw new InvalidOperationException($"Missing resource: {Resource}");
+        return UiLayoutBlob.Read(stream);
+    }
 
     /// <summary>
     /// Moves the nodes; <paramref name="back"/> leaves them as they were. All or none: false, and nothing
@@ -51,7 +48,7 @@ internal static class UldLayouts
         var places = new int[moves.Count];
         for (var i = 0; i < places.Length; i++)
         {
-            if (FindBox(uld, moves[i].NodeId) is not { } at || Read(uld[at..]) != (back ? moves[i].To : moves[i].From))
+            if (FindBox(uld, moves[i]) is not { } at || Read(uld[at..]) != (back ? moves[i].To : moves[i].From))
             {
                 return false;
             }
@@ -67,41 +64,66 @@ internal static class UldLayouts
         return true;
     }
 
-    /// <summary>Where the box of a node of the window starts. The window is the first widget; no other is looked at.</summary>
-    private static int? FindBox(ReadOnlySpan<byte> uld, uint nodeId)
+    /// <summary>Where the box of a node starts. The window is the first widget; no other is looked at.</summary>
+    private static int? FindBox(ReadOnlySpan<byte> uld, NodeMove move)
     {
-        if (ComponentsOffset(uld) is null)
+        if (!uld.StartsWith("uldh"u8))
         {
             return null;
         }
 
-        long window = BinaryPrimitives.ReadUInt32LittleEndian(uld[WindowAt..]);
-        if (window + WidgetListAt + 4 > uld.Length)
+        var inWindow = move.Component == 0;
+        if (UInt(uld, inWindow ? WindowAt : ComponentsAt) is not { } part
+            || UInt(uld, part + (inWindow ? WidgetListAt : ComponentListAt)) is not { } offset
+            || UInt(uld, part + offset + ListCountAt) is not { } entries
+            || !uld[(int)(part + offset)..].StartsWith(inWindow ? "wdhd"u8 : "cohd"u8))
         {
             return null;
         }
 
-        var list = window + BinaryPrimitives.ReadUInt32LittleEndian(uld[(int)(window + WidgetListAt)..]);
-        var node = list + ListHeaderSize + WidgetHeaderSize;
-        if (node > uld.Length || !uld[(int)list..].StartsWith("wdhd"u8))
+        var entry = part + offset + ListHeaderSize;
+        if (inWindow)
         {
-            return null;
+            return entries > 0 && UShort(uld, entry + WidgetNodeCountAt) is { } nodes ? FindNode(uld, entry + WidgetHeaderSize, nodes, move.NodeId) : null;
         }
 
-        int count = BinaryPrimitives.ReadUInt16LittleEndian(uld[(int)(node - 4)..]);
-        for (; count > 0 && node + NodeBoxAt + NodeBoxSize <= uld.Length; count--)
+        for (; entries > 0 && UShort(uld, entry + ComponentNodesAt) is { } first; entries--)
         {
-            var header = uld[(int)node..];
-            if (BinaryPrimitives.ReadUInt32LittleEndian(header) == nodeId)
+            if (UInt(uld, entry) == move.Component)
             {
-                return (int)node + NodeBoxAt;
+                return FindNode(uld, entry + first, UInt(uld, entry + ComponentNodeCountAt)!.Value, move.NodeId);
             }
 
-            node += BinaryPrimitives.ReadUInt16LittleEndian(header[NodeSizeAt..]);
+            entry += UShort(uld, entry + ComponentSizeAt)!.Value;
         }
 
         return null;
     }
+
+    private static int? FindNode(ReadOnlySpan<byte> uld, long node, long count, uint nodeId)
+    {
+        for (; count > 0 && node + NodeBoxAt + NodeBoxSize <= uld.Length; count--)
+        {
+            if (UInt(uld, node) == nodeId)
+            {
+                return (int)node + NodeBoxAt;
+            }
+
+            // A node without a size would never end.
+            if (UShort(uld, node + NodeSizeAt) is not ({ } size and > 0))
+            {
+                return null;
+            }
+
+            node += size;
+        }
+
+        return null;
+    }
+
+    private static long? UInt(ReadOnlySpan<byte> uld, long at) => at + 4 <= uld.Length ? BinaryPrimitives.ReadUInt32LittleEndian(uld[(int)at..]) : null;
+
+    private static int? UShort(ReadOnlySpan<byte> uld, long at) => at + 2 <= uld.Length ? BinaryPrimitives.ReadUInt16LittleEndian(uld[(int)at..]) : null;
 
     private static NodeBox Read(ReadOnlySpan<byte> at) => new(
         BinaryPrimitives.ReadInt16LittleEndian(at), BinaryPrimitives.ReadInt16LittleEndian(at[2..]),

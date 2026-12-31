@@ -41,6 +41,7 @@
     <EmbeddedResource Update="Resources\Strings.resx" StronglyTypedLanguage="C#" StronglyTypedClassName="Strings" StronglyTypedNamespace="FFXIVSpanishPatcher.Plugin.Resources" StronglyTypedFileName="$(IntermediateOutputPath)Strings.Designer.cs" />
     <EmbeddedResource Include="..\..\data\translations.dat" LogicalName="FFXIVSpanishTranslationManager.translations.dat" />
     <EmbeddedResource Include="..\..\data\recommended-game-version.txt" LogicalName="FFXIVSpanishTranslationManager.recommended-game-version.txt" />
+    <EmbeddedResource Include="..\..\data\ui-layouts.dat" LogicalName="FFXIVSpanishTranslationManager.ui-layouts.dat" />
     <EmbeddedResource Include="..\..\data\translation-milestones.md" LogicalName="FFXIVSpanishTranslationManager.translation-milestones.md" />
     <EmbeddedResource Include="..\..\docs\assets\logo-git.png" LogicalName="FFXIVSpanishTranslationManager.logo-git.png" />
     <EmbeddedResource Include="..\..\docs\assets\logo-horizontal.png" LogicalName="FFXIVSpanishTranslationManager.logo-horizontal.png" />
