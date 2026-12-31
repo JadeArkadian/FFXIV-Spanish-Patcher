@@ -196,6 +196,11 @@ public sealed class TextCacheTests : IDisposable
         await game.Start();
         Assert.Equal("Cancel\0"u8, game.Original("Cancelar"u8)!);
 
+        // Known to come from one sheet, a text has the original of that sheet.
+        Assert.Equal("Items\0"u8, game.Original("Objetos"u8, sheet: "fcchestname")!);
+        Assert.Equal("Miscellany\0"u8, game.Original("Miscelánea"u8, sheet: "fcchestname")!);
+        Assert.Equal("Miscellaneous\0"u8, game.Original("Miscelánea"u8, sheet: "furniturecatalogcategory")!);
+
         // Already the original nearly everywhere: never "Cancel" nor the plural "Fenrirs".
         Assert.Null(game.Original("No"u8));
         Assert.Null(game.Original("Fenrir"u8));

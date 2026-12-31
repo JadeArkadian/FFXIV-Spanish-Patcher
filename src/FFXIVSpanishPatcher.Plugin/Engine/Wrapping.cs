@@ -177,6 +177,78 @@ internal static class Wrapping
         return [.. result];
     }
 
+    /// <summary>
+    /// The stretch of a NUL-terminated text that goes with one of the pages its counterpart was split
+    /// into. The lines are shared out in proportion, with no more on a page than the fullest one has, so
+    /// that none is lost when the two texts do not fill the same number of pages. Returns it NUL-terminated.
+    /// </summary>
+    /// <remarks>shortcut: a text that does not fit in all the pages together leaves the lines left over on the last one.</remarks>
+    public static byte[] Page(byte[] other, IReadOnlyList<byte[]> pages, int page)
+    {
+        // Every page, because the last one may be a single short line.
+        var shape = pages.SelectMany(text => (byte[])[.. text, .. LineBreak]).ToArray();
+        var lines = Lines(Wrap(other, shape).AsSpan()[..^1]);
+        var counts = pages.Select(text => Lines(text).Count).ToArray();
+        var total = counts.Sum();
+        var room = counts.Max();
+
+        // A text with fewer lines than pages repeats one instead of leaving a page empty.
+        var from = Math.Min(StartOf(page), lines.Count - 1);
+        var to = Math.Max(StartOf(page + 1), from + 1);
+        var result = new List<byte>();
+        for (var i = from; i < to; i++)
+        {
+            if (i > from)
+            {
+                result.AddRange(LineBreak);
+            }
+
+            result.AddRange(lines[i]);
+        }
+
+        result.Add(0);
+        return [.. result];
+
+        int StartOf(int index)
+        {
+            if (index == pages.Count)
+            {
+                return lines.Count;
+            }
+
+            var share = (int)Math.Round((double)counts.Take(index).Sum() * lines.Count / total, MidpointRounding.AwayFromZero);
+            return Math.Min(room * index, Math.Max(share, lines.Count - (room * (pages.Count - index))));
+        }
+    }
+
+    /// <summary>The lines of a text, at least one; a break at the end starts none.</summary>
+    private static List<byte[]> Lines(ReadOnlySpan<byte> text)
+    {
+        var lines = new List<byte[]>();
+        var start = 0;
+        for (var i = 0; i < text.Length; i++)
+        {
+            var length = text[i] == 0x0D ? 1 : text[i..].StartsWith(LineBreak) ? LineBreak.Length : 0;
+            if (length > 0)
+            {
+                lines.Add(text[start..i].ToArray());
+                start = i + length;
+                i = start - 1;
+            }
+            else if (text[i] == 0x02)
+            {
+                i = SkipPayload(text, i);
+            }
+        }
+
+        if (start < text.Length || lines.Count == 0)
+        {
+            lines.Add(text[start..].ToArray());
+        }
+
+        return lines;
+    }
+
     internal static int SkipPayload(ReadOnlySpan<byte> text, int start)
     {
         // 02, type, length (value + 1 when below F0), contents, 03.

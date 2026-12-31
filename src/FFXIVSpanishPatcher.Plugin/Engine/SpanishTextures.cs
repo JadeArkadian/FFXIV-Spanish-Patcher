@@ -14,6 +14,7 @@ internal sealed class SpanishTextures
     /// <summary>Bytes of a .tex header: format, width and height live in its first 16.</summary>
     private const int HeaderSize = 80;
 
+    private readonly string _cacheDirectory;
     private readonly TextureCache _cache;
     private readonly ConcurrentDictionary<string, TextureManifestEntry> _entries;
     private readonly ConcurrentDictionary<string, Lazy<byte[]?>> _dictionaries = new(StringComparer.Ordinal);
@@ -27,6 +28,7 @@ internal sealed class SpanishTextures
     public SpanishTextures(string cacheDirectory, Func<string, byte[]?> vanilla, bool emptied = false)
     {
         _vanilla = vanilla;
+        _cacheDirectory = cacheDirectory;
         _cache = new TextureCache(cacheDirectory);
         _entries = new(StringComparer.Ordinal);
         if (emptied)
@@ -75,7 +77,10 @@ internal sealed class SpanishTextures
             byte[]? dictionary = null;
             if (entry.Dictionary is { } name)
             {
-                dictionary = _dictionaries.GetOrAdd(name, _ => new Lazy<byte[]?>(() => _cache.ReadDictionary(entry))).Value;
+                // A cache opened now: a download may have stored the dictionary after this one was.
+                // A failed read is not remembered: the next texture tries again.
+                dictionary = _dictionaries.GetOrAdd(name, _ => new Lazy<byte[]?>(
+                    () => new TextureCache(_cacheDirectory).ReadDictionary(entry), LazyThreadSafetyMode.PublicationOnly)).Value;
             }
 
             var tex = _cache.Read(entry, dictionary);

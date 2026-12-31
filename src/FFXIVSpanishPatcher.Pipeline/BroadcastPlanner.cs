@@ -295,15 +295,17 @@ public static class BroadcastPlanner
             return [];
         }
 
+        var labels = Labels(columnList);
         var decisions = new List<PayloadSiblingDecision>();
         foreach (var column in columnList)
         {
             // Skip only a row that already has a replacement for THIS field (or a field-less one,
-            // which matches any column); a replacement for another field must not block it.
+            // which matches any column); a replacement for another field must not block it, unless
+            // its label is no column of the page and it translates this very text.
             if (!column.HasPayload
                 || column.Field.Length == 0
                 || (explicitReplacements.TryGetValue(column.RowId, out var existing)
-                    && existing.Any(item => item.Field is null || item.Field == column.Field)))
+                    && existing.Any(item => item.Field is null || Targets(item, column, labels))))
             {
                 continue;
             }
@@ -338,6 +340,7 @@ public static class BroadcastPlanner
         IReadOnlyDictionary<uint, IReadOnlyList<StringReplacement>> explicitReplacements,
         Dictionary<(string Field, string RawHash), StringReplacement?> bySignature)
     {
+        var labels = Labels(columnList);
         foreach (var column in columnList)
         {
             if (!column.HasPayload
@@ -349,7 +352,7 @@ public static class BroadcastPlanner
 
             foreach (var replacement in replacements)
             {
-                if (replacement.Field != column.Field)
+                if (replacement.Field is null || !Targets(replacement, column, labels))
                 {
                     continue;
                 }
@@ -378,6 +381,20 @@ public static class BroadcastPlanner
             }
         }
     }
+
+    private static HashSet<string> Labels(IReadOnlyList<BroadcastColumn> columns)
+        => columns.Select(column => column.Field).ToHashSet(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Whether <paramref name="replacement"/> is for <paramref name="column"/>. A label the page does
+    /// not know (the corpus says Fate.Column2, the game data Fate.Objective) is found by its text, as
+    /// <see cref="ExdPatcher"/> does.
+    /// </summary>
+    private static bool Targets(StringReplacement replacement, BroadcastColumn column, HashSet<string> labels)
+        => replacement.Field == column.Field
+           || (replacement.Fingerprint == column.Fingerprint
+               && replacement.Field is not null
+               && !labels.Contains(replacement.Field));
 
     /// <summary>
     /// Plans plain-text broadcast for a base-EXD column. Payload-bearing columns are never

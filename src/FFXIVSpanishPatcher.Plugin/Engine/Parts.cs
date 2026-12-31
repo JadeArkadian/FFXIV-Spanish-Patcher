@@ -17,7 +17,8 @@ internal static class Parts
     /// The runs of plain text between line breaks and payloads, or null when there is no such break or
     /// the text has other control bytes.
     /// </summary>
-    public static List<Part>? Split(ReadOnlySpan<byte> text)
+    /// <param name="names">Also apart the names a run joins with a slash: «‹icon›Paladín / Gladiador».</param>
+    public static List<Part>? Split(ReadOnlySpan<byte> text, bool names = false)
     {
         var parts = new List<Part>();
         var before = new List<byte>();
@@ -56,13 +57,24 @@ internal static class Parts
                 return;
             }
 
+            if (names && run.IndexOf(" / "u8) is var slash and > 0 && slash + 3 < run.Length)
+            {
+                parts.Add(new Part([.. before], [], run[..slash].ToArray(), " / "u8.ToArray()));
+                before.Clear();
+                Add(run[(slash + 3)..]);
+                return;
+            }
+
             // A tooltip follows a name with its key binding: «Represalia [Alt+7]».
             var keys = run.EndsWith("]"u8) ? run.LastIndexOf(" ["u8) : -1;
+            // An item's name is followed by its quality icon: «Anillo de peltre ‹icon›».
+            var name = run.EndsWith("\uE03C"u8) || run.EndsWith("\uE03D"u8) ? run[..^3].TrimEnd((byte)' ').Length : 0;
             // A list numbers a name: «3. Amistoso», a rank in the reputation window.
             var number = Numbered(run);
             parts.Add(run.StartsWith(Open) && run.EndsWith(Close) && run.Length > Open.Length + Close.Length
                 ? new Part([.. before], Open.ToArray(), run[Open.Length..^Close.Length].ToArray(), Close.ToArray())
                 : keys > 0 ? new Part([.. before], [], run[..keys].ToArray(), run[keys..].ToArray())
+                : name > 0 ? new Part([.. before], [], run[..name].ToArray(), run[name..].ToArray())
                 : number > 0 ? new Part([.. before], run[..number].ToArray(), run[number..].ToArray(), [])
                 : new Part([.. before], [], run.ToArray(), []));
             before.Clear();

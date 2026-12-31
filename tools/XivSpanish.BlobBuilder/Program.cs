@@ -9,8 +9,8 @@ namespace XivSpanish.BlobBuilder;
 /// Regenerates the embedded translation blob. Two subcommands, mirroring the old Python scripts:
 /// <list type="bullet">
 /// <item><c>sync   [--upstream DIR] [--build]</c> — copy the raw JSONL corpus from the upstream
-/// FFXIV-Spanish repo into <c>data/translations/jsonl</c> (git-ignored); <c>--build</c> also runs
-/// build.</item>
+/// FFXIV-Spanish repo into <c>data/translations/jsonl</c> (git-ignored), and pack its window layouts
+/// into <c>data/ui-layouts.dat</c>; <c>--build</c> also runs build.</item>
 /// <item><c>build  [--source DIR] [--output FILE]</c> — filter to packageable rows, project them to
 /// the fields the runtime reads, and Zstandard-compress into <c>data/translations.dat</c>.</item>
 /// </list>
@@ -20,6 +20,7 @@ namespace XivSpanish.BlobBuilder;
 /// </summary>
 internal static class Program
 {
+    private const string UiLayoutsPath = "data/ui-layouts.dat";
     private const string RecommendedGameVersionPath = "data/recommended-game-version.txt";
 
     private static readonly JsonSerializerOptions ReadOptions = new() { PropertyNameCaseInsensitive = true };
@@ -46,7 +47,7 @@ internal static class Program
     {
         Console.Error.WriteLine(
             "usage: blob-builder <command>\n" +
-            "  sync   [--upstream DIR] [--build]   copy raw corpus from upstream FFXIV-Spanish\n" +
+            "  sync   [--upstream DIR] [--build]   copy raw corpus and window layouts from upstream FFXIV-Spanish\n" +
             "  build  [--source DIR] [--output FILE] [--game-version FILE]  regenerate data/translations.dat (Zstandard)");
         return 2;
     }
@@ -68,6 +69,14 @@ internal static class Program
         {
             throw new BlobBuilderError($"Upstream corpus not found: {src.FullName}");
         }
+
+        var layouts = new FileInfo(Path.Combine(upstream.FullName, "data", "ui-layouts.json"));
+        if (!layouts.Exists)
+        {
+            throw new BlobBuilderError($"Upstream window layouts not found: {layouts.FullName}");
+        }
+
+        WriteUiLayouts(layouts, Path.Combine(repoRoot.FullName, UiLayoutsPath));
 
         var dst = new DirectoryInfo(Path.Combine(repoRoot.FullName, "data", "translations", "jsonl"));
         if (dst.Exists)
@@ -203,6 +212,22 @@ internal static class Program
             $"{files.Count} files; dropped {droppedStatus} by status + {droppedIncomplete} " +
             $"empty-target/incomplete-key. Corpus by status: {detail}.");
         return 0;
+    }
+
+    private static void WriteUiLayouts(FileInfo source, string output)
+    {
+        try
+        {
+            using var json = source.OpenRead();
+            var layouts = UiLayoutBlob.ReadJson(json);
+            var blob = UiLayoutBlob.Write(layouts);
+            File.WriteAllBytes(output, blob);
+            Console.WriteLine($"Wrote {UiLayoutsPath}: {layouts.Count} windows ({blob.Length} bytes)");
+        }
+        catch (Exception exception) when (exception is JsonException or OverflowException or ArgumentException)
+        {
+            throw new BlobBuilderError($"Invalid window layouts in {source.FullName}: {exception.Message}");
+        }
     }
 
     private static string? OptionValue(string[] args, string name)

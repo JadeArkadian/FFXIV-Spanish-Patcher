@@ -49,6 +49,7 @@ internal sealed class TranslationEngine : IAsyncDisposable
     private SpanishTextFile? _texts;
     private GameHooks? _hooks;
     private ScreenRefresher? _screen;
+    private LayoutHook? _layouts;
     private Task? _building;
     private Task? _warming;
     private Task? _warm;
@@ -308,6 +309,7 @@ internal sealed class TranslationEngine : IAsyncDisposable
         }
 
         text.AppendLine(_textures.Report());
+        text.AppendLine(_layouts is { } layouts ? $"Layouts: adjusted {layouts.AppliedCount:N0}, skipped {layouts.SkippedCount:N0}" : "Layouts: off");
         lock (_toggles)
         {
             if (_toggles.Count > 0)
@@ -479,6 +481,7 @@ internal sealed class TranslationEngine : IAsyncDisposable
             _hooks.Rows.SetInactiveSheets(InactiveSheets(texts));
             _hooks.Enable();
             _textures.Start();
+            _layouts = StartLayouts();
 
             // Compiles the plugin's code while the rows are adopted: the first switch of the screen
             // compiled it on the spot, about 50 ms in one frame.
@@ -489,11 +492,26 @@ internal sealed class TranslationEngine : IAsyncDisposable
         catch (Exception exception)
         {
             _textures.Stop();
+            _layouts?.Dispose();
             _hooks?.Dispose();
             texts.Dispose();
-            (_hooks, _texts, _screen) = (null, null, null);
+            (_hooks, _texts, _screen, _layouts) = (null, null, null, null);
             SetState(EngineState.WaitingForUpdate, exception.Message);
             _dalamud.Log.Error(exception, "The plugin left the game untouched.");
+        }
+    }
+
+    /// <summary>A bonus over the texts: without it some of them overlap, and they go on.</summary>
+    private LayoutHook? StartLayouts()
+    {
+        try
+        {
+            return new LayoutHook(_dalamud.Interop, _dalamud.Log);
+        }
+        catch (Exception exception)
+        {
+            _dalamud.Log.Error(exception, "The layout of the windows is left as it is.");
+            return null;
         }
     }
 
@@ -510,9 +528,10 @@ internal sealed class TranslationEngine : IAsyncDisposable
 
         ShowOriginal();
         _textures.Stop();
+        _layouts?.Dispose();
         _hooks.Dispose();
         var (texts, warming) = (_texts, _warming);
-        (_hooks, _texts, _screen, _warming) = (null, null, null, null);
+        (_hooks, _texts, _screen, _layouts, _warming) = (null, null, null, null, null);
         _showing = false;
 
         // It reads the texts' file: unmapping it before it ends kills the game. Chained, so a
@@ -619,6 +638,7 @@ internal sealed class TranslationEngine : IAsyncDisposable
             }
 
             _textures.Stop();
+            _layouts?.Dispose();
             _hooks?.Dispose();
         }).ConfigureAwait(false);
         await _textures.DisposeAsync().ConfigureAwait(false);

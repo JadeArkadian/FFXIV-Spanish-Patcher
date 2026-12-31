@@ -41,11 +41,18 @@ public sealed class TextureCache(string directory)
     /// The dictionary a cached texture was compressed with, decompressed and ready to use; null
     /// when the texture needs none.
     /// </summary>
-    public byte[]? ReadDictionary(TextureManifestEntry texture) =>
-        texture.Dictionary is null ? null
-            : dictionaries.TryGetValue(texture.Dictionary, out var entry)
-                ? Unpack(DictionaryPath(texture.Dictionary), null, entry.Sha256, entry.Size)
-                : throw new InvalidDataException("Missing dictionary metadata: " + texture.Dictionary);
+    public byte[]? ReadDictionary(TextureManifestEntry texture)
+    {
+        if (texture.Dictionary is null)
+        {
+            return null;
+        }
+
+        Index();
+        return dictionaries.TryGetValue(texture.Dictionary, out var entry)
+            ? Unpack(DictionaryPath(texture.Dictionary), null, entry.Sha256, entry.Size)
+            : throw new InvalidDataException("Missing dictionary metadata: " + texture.Dictionary);
+    }
 
     /// <summary>A cached texture, decompressed with <see cref="ReadDictionary"/>'s result.</summary>
     public byte[] Read(TextureManifestEntry texture, byte[]? dictionary) =>

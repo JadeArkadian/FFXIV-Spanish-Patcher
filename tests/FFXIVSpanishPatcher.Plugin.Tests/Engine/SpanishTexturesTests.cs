@@ -112,6 +112,20 @@ public sealed class SpanishTexturesTests : IDisposable
         Assert.Equal(tex, textures.Read(Icon));
     }
 
+    /// <summary>The first download, or one after emptying the cache: the reader opened before the dictionary existed.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Reads_with_a_dictionary_downloaded_after_opening(bool emptied)
+    {
+        var textures = new SpanishTextures(_directory, _ => Vanilla, emptied);
+        var tex = Tex(64);
+
+        textures.Add(StoreWithDictionary(tex).Textures[0]);
+
+        Assert.Equal(tex, textures.Read(Icon));
+    }
+
     /// <summary>A power cut right after the download can leave a file empty or full of zeros.</summary>
     [Theory]
     [InlineData(false, 0)]

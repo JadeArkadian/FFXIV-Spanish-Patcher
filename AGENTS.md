@@ -47,6 +47,8 @@ EXD y las SeString.
   `FFXIV-Spanish` en `.tex` BC7 comprimidos con zstd y escribe `manifest.json` en el repo de datos
   `FFXIV-Spanish-Textures`. No se distribuye al usuario.
 - `data/translations.dat` - blob Zstandard versionado con filas empaquetables (huellas + JSONL).
+- `data/ui-layouts.dat` - blob Zstandard con los nodos de ventanas `.uld` que se mueven para dar sitio al
+  castellano. Lo genera `BlobBuilder sync` desde `data/ui-layouts.json` de FFXIV-Spanish.
 - `data/recommended-game-version.txt` - version de FFXIV para la que se construyo el blob/release.
 - `data/translation-milestones.md` - historial Markdown embebido que muestra el plugin.
 - `data/translations/jsonl/` - corpus crudo local, git-ignored; no se versiona.

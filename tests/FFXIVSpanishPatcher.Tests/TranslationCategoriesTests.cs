@@ -59,6 +59,7 @@ public sealed class TranslationCategoriesTests
     [InlineData("ui/icon/127000/en/127159.tex", "videos")]
     [InlineData("ui/icon/181000/en/181173_hr1.tex", "titulos")]
     [InlineData("ui/icon/999000/en/999001.tex", "otros")]
+    [InlineData("ui/uld/moviesubtitle_opening_125002_en_hr1.tex", "videos")]
     [InlineData("ui/uld/something.tex", "otros")]
     public void Texture_path_gives_its_category(string path, string id)
         => Assert.Equal(id, TextureCategoryCatalog.Of(path));
