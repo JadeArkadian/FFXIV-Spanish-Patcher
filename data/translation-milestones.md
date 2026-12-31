@@ -1,5 +1,33 @@
 # Hitos de traducción
 
+## v0.7.6 — Endwalker, revisado entero
+
+**Endwalker** era la única expansión con la revisión pendiente y ya está **revisada entera**: 47.184 líneas,
+con **3.976 correcciones** más que en la v0.7.5. En todo el juego cambian más de **16.000 textos**, entre
+correcciones y nombres unificados.
+
+Los personajes se dirigen a ti **en tu género** en unos 900 textos más, las series de equipo mantienen el
+mismo nombre en todas sus piezas y **Limit Break** pasa a ser **«Límite»**. También llegan al castellano más de
+400 textos que seguían en inglés, casi todos de FATE.
+
+En el plugin, la **tecla del original** funciona en más ventanas y diálogos, y el juego ya no se queda sin
+arrancar con las texturas activas.
+
+| Área | Estado |
+| --- | --- |
+| De A Realm Reborn a Dawntrail | Completos y revisados |
+| Interfaz, objetos, combate y sistemas | Completos, en revisión continua |
+| Rótulos | Completos (2.353/2.353) |
+| Líneas GOLD, aprobadas una a una por el autor | 3.017, frente a 2.178 en la v0.7.5 |
+
+El avance global se mantiene al 100 %: **746.512/746.512 líneas traducibles** y **7.021/7.021 hojas
+completadas**.
+
+### Qué viene después
+
+- Revisión continua de terminología y coherencia entre expansiones.
+- *Evercold*, cuando se publique.
+
 ## v0.7.5 — Traducción completa y plugin sin Penumbra
 
 **Dawntrail** se suma a las expansiones completas y, con ella, **todas las líneas traducibles del juego

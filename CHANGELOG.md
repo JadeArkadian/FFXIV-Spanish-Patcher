@@ -4,8 +4,45 @@ Resumen de todos los cambios relevantes del proyecto.
 
 ## v0.7.6
 
+*Endwalker* queda revisado entero y cambian más de 16.000 textos, entre correcciones y nombres
+unificados. La tecla del original funciona en más ventanas y diálogos, y se corrige un bloqueo al
+arrancar el juego con las texturas activas.
+
+### Traducción
+
+- **Endwalker, revisado entero**: los 136 lotes del guion (47.184 líneas), frente a los 59 de la v0.7.5.
+  Son 3.976 correcciones más, casi todas de fluidez.
+- **El juego te habla en tu género en más sitios**: PNJ, FATE, bocadillos, leves y mensajes de los
+  duties. Unos 900 textos se adaptan ahora a tu personaje.
+- **Textos que seguían en inglés**: 329 repetidos, casi todos de FATE, y otros 114 de menús, gritos de
+  combate, elementos del escenario y mascotas, entre otros.
+- **Nombres de equipo unificados**: las series mantienen el mismo nombre en todas sus piezas, como
+  «del diádoco», «de la crónica real», «de emisario lunar» o «de la Sombra Profunda».
+- **Nombres de objeto más cortos**: ya no llevan el nivel de objeto, salvo tres cofres de armas que
+  solo se distinguen por él. En las descripciones se abrevia como «IL».
+- **Limit Break pasa a ser «Límite»**, como en *Final Fantasy VII Remake* y *Rebirth* en castellano.
+- **Lugares y nombres**: Bentbranch es ahora «Ramatorcida», Galadion lleva tilde («Galadión») y los
+  nombres descriptivos de los roegadyn están en castellano también en los diálogos.
+- **Ordinales en castellano**: «Barrio 2.º» en lugar de «Barrio 2nd».
+- **Ventanas**: la primera columna de la lista de sirvientes ya no invade la siguiente, y los
+  atributos del sumergible se titulan «Prestaciones», no «Instr. musicales».
+
+### Texturas
+
+- **140 copias de rótulos que seguían en inglés**: 96 títulos y 44 subtítulos de vídeo que el juego
+  guarda por duplicado. La categoría de vídeos incluye ya las dos copias de los subtítulos.
+- Un subtítulo de vídeo, redibujado con una traducción más natural: «Viajero exhausto...».
+
 ### Plugin
 
+- **La tecla del original cambia textos que antes se quedaban en castellano**:
+  - Diálogos con guion, y cartas o textos que empiezan con el nombre de quien habla.
+  - Objetos con el icono de alta calidad o de coleccionable, y los nombres que la ventana de
+    intercambio acorta para que quepan.
+  - Los jobs del filtro de esa ventana, el cofre de la compañía, los barrios residenciales y la
+    ventana del escuadrón.
+- **Los diálogos ya no se salen de su cuadro** al ver el original, tampoco los que llevan cursiva.
+- **«Intransferible» ya no pisa el icono del escudo** en el tooltip de los objetos.
 - **Ventana del escuadrón**: el rango y los atributos ya no se pisan, y la estrategia de cada miembro
   cabe en su sitio. El plugin recoloca los textos de la ventana en memoria, sin tocar los archivos
   del juego.
@@ -13,6 +50,8 @@ Resumen de todos los cambios relevantes del proyecto.
   azar: el plugin preguntaba por la resolución de la interfaz antes de que Dalamud la tuviera lista.
 - **Las texturas recién descargadas se ven en la misma sesión.** Tras activarlas por primera vez o
   pulsar **Vaciar**, la mayoría seguía en inglés hasta reiniciar el juego.
+- **Descargas**: el instalador está ahora solo en GitHub, porque Nexus lo ponía en cuarentena. En Nexus
+  queda el plugin, con las instrucciones para copiarlo a mano.
 
 ## v0.7.5
 

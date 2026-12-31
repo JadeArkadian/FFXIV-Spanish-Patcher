@@ -62,9 +62,9 @@ traducibles exactas.
 
 | Métrica | Valor | Avance |
 | --- | ---: | --- |
-| Avance total por líneas | 746.461/746.461 (100,0%) | ![100,0%](https://geps.dev/progress/100?barColor=2ea043) |
+| Avance total por líneas | 746.512/746.512 (100,0%) | ![100,0%](https://geps.dev/progress/100?barColor=2ea043) |
 | Hojas OK | 7.021/7.021 (100,0%) | ![100,0%](https://geps.dev/progress/100?barColor=2ea043) |
-| Líneas GOLD (revisadas por el autor) | 2.178/746.461 (0,3%) | ![0,3%](https://geps.dev/progress/0.3?barColor=d29922) |
+| Líneas GOLD (revisadas por el autor) | 3.017/746.512 (0,4%) | ![0,4%](https://geps.dev/progress/0.4?barColor=d29922) |
 | Rótulos traducidos (texturas) | 2.353/2.353 (100,0%) | ![100,0%](https://geps.dev/progress/100?barColor=2ea043) |
 
 Una línea está en **GOLD** cuando el autor la ha leído y aprobado personalmente, una a una. El
@@ -78,14 +78,14 @@ en **Elementos comunes**, sin contarlos de nuevo en cada expansión.
 
 | Icono | Contenido | Líneas traducidas | Avance | GOLD |
 | :---: | --- | ---: | --- | ---: |
-| <img src="docs/assets/arr-icon.png" alt="A Realm Reborn" width="40"> | **A Realm Reborn** | 38.897/38.897 (100,0%) | ![100,0%](https://geps.dev/progress/100?barColor=2ea043) | 29 (0,1%) |
+| <img src="docs/assets/arr-icon.png" alt="A Realm Reborn" width="40"> | **A Realm Reborn** | 38.897/38.897 (100,0%) | ![100,0%](https://geps.dev/progress/100?barColor=2ea043) | 197 (0,5%) |
 | <img src="docs/assets/hw-icon.png" alt="Heavensward" width="40"> | **Heavensward** | 25.268/25.268 (100,0%) | ![100,0%](https://geps.dev/progress/100?barColor=2ea043) | 0 (0,0%) |
-| <img src="docs/assets/stb-icon.png" alt="Stormblood" width="40"> | **Stormblood** | 31.661/31.661 (100,0%) | ![100,0%](https://geps.dev/progress/100?barColor=2ea043) | 0 (0,0%) |
-| <img src="docs/assets/shb-icon.png" alt="Shadowbringers" width="40"> | **Shadowbringers** | 44.094/44.094 (100,0%) | ![100,0%](https://geps.dev/progress/100?barColor=2ea043) | 0 (0,0%) |
+| <img src="docs/assets/stb-icon.png" alt="Stormblood" width="40"> | **Stormblood** | 31.596/31.596 (100,0%) | ![100,0%](https://geps.dev/progress/100?barColor=2ea043) | 0 (0,0%) |
+| <img src="docs/assets/shb-icon.png" alt="Shadowbringers" width="40"> | **Shadowbringers** | 44.094/44.094 (100,0%) | ![100,0%](https://geps.dev/progress/100?barColor=2ea043) | 3 (0,0%) |
 | <img src="docs/assets/ew-icon.png" alt="Endwalker" width="40"> | **Endwalker** | 47.184/47.184 (100,0%) | ![100,0%](https://geps.dev/progress/100?barColor=2ea043) | 0 (0,0%) |
-| <img src="docs/assets/dt-icon.png" alt="Dawntrail" width="40"> | **Dawntrail** | 42.567/42.567 (100,0%) | ![100,0%](https://geps.dev/progress/100?barColor=2ea043) | 0 (0,0%) |
+| <img src="docs/assets/dt-icon.png" alt="Dawntrail" width="40"> | **Dawntrail** | 42.553/42.553 (100,0%) | ![100,0%](https://geps.dev/progress/100?barColor=2ea043) | 0 (0,0%) |
 | <img src="docs/assets/ec-icon.png" alt="Evercold" width="40"> | **Evercold** | — (progreso desconocido) | ![0,0%](https://geps.dev/progress/0?barColor=da3633) | — |
-| — | **Elementos comunes** | 516.790/516.790 (100,0%) | ![100,0%](https://geps.dev/progress/100?barColor=2ea043) | 2.149 (0,4%) |
+| — | **Elementos comunes** | 516.920/516.920 (100,0%) | ![100,0%](https://geps.dev/progress/100?barColor=2ea043) | 2.817 (0,5%) |
 
 Evercold todavía no se ha publicado. Se muestra al 0 % hasta que exista contenido con el que medir
 su progreso real.
