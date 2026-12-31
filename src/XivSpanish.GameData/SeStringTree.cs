@@ -52,6 +52,8 @@ public static class SeStringTree
     private const byte EndByte = 0x03;
     private const byte NulTerminator = 0x00;
     private const byte StringRunByte = 0xFF;
+    private const byte NumberCode = 0x20;
+    private const byte OrdinalCode = 0x51;
 
     /// <summary>Parses NUL-terminated bytes into a run-aware tree (NUL terminator is dropped).</summary>
     public static List<SeNode> Parse(byte[] bytes)
@@ -169,11 +171,23 @@ public static class SeStringTree
             return false;
         }
 
-        var bytes = Serialize(rebuilt);
+        var bytes = Serialize(PlainOrdinals(rebuilt));
         // Drop the trailing NUL that Serialize appends; the EXD blob writer adds its own.
         result = bytes.Length > 0 && bytes[^1] == NulTerminator ? bytes[..^1] : bytes;
         return true;
     }
+
+    /// <summary>
+    /// The game writes an ordinal with its English suffix («2nd»). In a target it is written as a plain
+    /// number, which takes the same parameter, and the translation adds its own suffix: «&lt;Ordinal&gt;.º».
+    /// </summary>
+    private static List<SeNode> PlainOrdinals(IReadOnlyList<SeNode> nodes)
+        => nodes.Select(node => node switch
+        {
+            SeNode.Macro macro => macro with { Code = macro.Code == OrdinalCode ? NumberCode : macro.Code, Children = PlainOrdinals(macro.Children) },
+            SeNode.Run run => run with { Children = PlainOrdinals(run.Children) },
+            _ => node,
+        }).ToList();
 
     // Translatable text lives at the top level and inside 0xFF runs. What sits directly in a macro
     // body is expression bytes (numbers, operators), even when they look like a space or a letter:
