@@ -58,11 +58,14 @@ internal static class Parts
 
             // A tooltip follows a name with its key binding: «Represalia [Alt+7]».
             var keys = run.EndsWith("]"u8) ? run.LastIndexOf(" ["u8) : -1;
+            // An item's name is followed by its quality icon: «Anillo de peltre ‹icon›».
+            var name = run.EndsWith("\uE03C"u8) || run.EndsWith("\uE03D"u8) ? run[..^3].TrimEnd((byte)' ').Length : 0;
             // A list numbers a name: «3. Amistoso», a rank in the reputation window.
             var number = Numbered(run);
             parts.Add(run.StartsWith(Open) && run.EndsWith(Close) && run.Length > Open.Length + Close.Length
                 ? new Part([.. before], Open.ToArray(), run[Open.Length..^Close.Length].ToArray(), Close.ToArray())
                 : keys > 0 ? new Part([.. before], [], run[..keys].ToArray(), run[keys..].ToArray())
+                : name > 0 ? new Part([.. before], [], run[..name].ToArray(), run[name..].ToArray())
                 : number > 0 ? new Part([.. before], run[..number].ToArray(), run[number..].ToArray(), [])
                 : new Part([.. before], [], run.ToArray(), []));
             before.Clear();

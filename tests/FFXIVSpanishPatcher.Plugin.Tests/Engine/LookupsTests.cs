@@ -49,6 +49,26 @@ public sealed class LookupsTests
 
     private static byte[] Text(string text) => Encoding.UTF8.GetBytes(text.Replace("|", Encoding.UTF8.GetString(Break), StringComparison.Ordinal));
 
+    [Theory]
+    [InlineData("\uE03C")] // High quality.
+    [InlineData("\uE03D")] // Collectable.
+    public void An_item_name_followed_by_its_quality_icon_switches_and_keeps_the_icon(string icon)
+    {
+        var fake = new Fake();
+        fake.Cells["Anillo de peltre"] = "Pewter Ring";
+
+        foreach (var (before, after) in new[] { ("", ""), ("|", "|") })
+        {
+            var shown = Text($"{before}Anillo de peltre {icon}{after}");
+            var choice = Lookups.Choose(Lookups.For(shown, 1, null, 1, toOriginal: true), fake, out _)!;
+            Assert.Equal([.. Text($"{before}Pewter Ring {icon}{after}"), 0], choice.Other);
+        }
+
+        // Shortened by the window: the whole name it was given is what is looked up.
+        var shortened = Lookups.For(Text("|Anillo de pel..."), 1, Text($"|Anillo de peltre {icon}|"), 2, toOriginal: true);
+        Assert.Equal([.. Text($"|Pewter Ring {icon}|"), 0], Lookups.Choose(shortened, fake, out _)!.Other);
+    }
+
     [Fact]
     public void Every_text_looked_for_among_the_cells_was_asked_for_before_the_switch()
     {
