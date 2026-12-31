@@ -2,6 +2,13 @@
 
 Resumen de todos los cambios relevantes del proyecto.
 
+## v0.7.6
+
+### Plugin
+
+- **Ventana del escuadrón**: el rango y los atributos ya no se pisan. El plugin recoloca los textos de
+  la ventana en memoria, sin tocar los archivos del juego.
+
 ## v0.7.5
 
 ¡Feliz Navidad! La versión 0.7.5 trae un sinfín de cambios técnicos en el plugin y supone un

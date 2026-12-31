@@ -200,6 +200,8 @@ Engine/GameHooks                enganches: filas, textos compuestos y escritura 
 Engine/RowStore                 filas cargadas con sus dos textos
 Engine/ScreenRefresher          cambia lo que ya está dibujado
 Engine/TextureTranslation       texturas dobles, traducida y original
+Engine/UldLayouts               ventanas sin sitio para el castellano y cómo se mueven sus nodos
+Engine/LayoutHook               da al juego el .uld en memoria con esos nodos movidos
 ```
 
 ### Textos
@@ -244,11 +246,22 @@ su original no se vuelve a buscar.
 Una categoría apagada mantiene su original en las filas y no guarda parejas, para que nada la
 devuelva al castellano.
 
+### Diseño de ventanas
+
+Algunas ventanas no tienen sitio para el texto en castellano. `UldLayouts` lista sus nodos con la
+posición original y la nueva. Cuando el juego monta la ventana, `LayoutHook` cambia esos bytes en la
+copia en memoria de su propio `.uld` y los restaura al terminar: no se distribuye ni se modifica
+ningún archivo del juego.
+
+- Si un nodo no está donde se espera, por ejemplo tras un parche, la ventana queda como la original.
+- El diseño es el mismo en los dos idiomas: la tecla del original no lo cambia.
+- Una ventana ya abierta conserva su diseño hasta que se vuelve a abrir.
+
 ### Fallos
 
 Las firmas y formas de memoria se comprueban antes de usarse. Si falla algo básico, no se engancha
-nada. Si falla una parte accesoria (composición, nombres, títulos, tooltips, texturas), se apaga solo
-esa. Ninguna excepción cruza al código del juego. El detalle está en
+nada. Si falla una parte accesoria (composición, nombres, títulos, tooltips, texturas, diseño de
+ventanas), se apaga solo esa. Ninguna excepción cruza al código del juego. El detalle está en
 [`COMPATIBILITY.md`](COMPATIBILITY.md).
 
 Al descargar el plugin, la pantalla y las filas vuelven al original y los bloques se quedan hasta que
