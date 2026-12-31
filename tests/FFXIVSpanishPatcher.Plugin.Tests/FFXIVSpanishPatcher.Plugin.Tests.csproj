@@ -22,6 +22,11 @@
       <HintPath>$(DalamudLibPath)Newtonsoft.Json.dll</HintPath>
       <Private>true</Private>
     </Reference>
+    <!-- TextureTranslationTests fakes IPluginLog, which names a Serilog type. -->
+    <Reference Include="Serilog">
+      <HintPath>$(DalamudLibPath)Serilog.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
   </ItemGroup>
 
   <ItemGroup>

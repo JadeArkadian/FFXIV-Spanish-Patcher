@@ -9,6 +9,10 @@ Resumen de todos los cambios relevantes del proyecto.
 - **Ventana del escuadrón**: el rango y los atributos ya no se pisan, y la estrategia de cada miembro
   cabe en su sitio. El plugin recoloca los textos de la ventana en memoria, sin tocar los archivos
   del juego.
+- **El juego ya no se queda sin arrancar con las texturas activas.** Ocurría en algunos arranques, al
+  azar: el plugin preguntaba por la resolución de la interfaz antes de que Dalamud la tuviera lista.
+- **Las texturas recién descargadas se ven en la misma sesión.** Tras activarlas por primera vez o
+  pulsar **Vaciar**, la mayoría seguía en inglés hasta reiniciar el juego.
 
 ## v0.7.5
 

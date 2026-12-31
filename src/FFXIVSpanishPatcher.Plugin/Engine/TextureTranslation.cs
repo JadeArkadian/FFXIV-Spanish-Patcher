@@ -168,7 +168,8 @@ internal sealed class TextureTranslation : IAsyncDisposable
 
     /// <summary>
     /// The game's interface resolution: which of the two sizes of each icon it loads. Null when it
-    /// cannot be read.
+    /// cannot be read. Never on the framework thread: Dalamud blocks the caller until a task of that
+    /// thread has prepared the configuration, so asking there first would hang the game as it starts.
     /// </summary>
     private bool? HighResolution()
         => !_dalamud.GameConfig.TryGet(SystemConfigOption.UiAssetType, out uint type) ? null : type switch
@@ -182,7 +183,7 @@ internal sealed class TextureTranslation : IAsyncDisposable
     /// Downloads what the active categories lack, in the background; each texture is used the next
     /// time the game loads it. Then checks which originals a patch changed.
     /// </summary>
-    private void Refresh(SpanishTextures textures)
+    internal void Refresh(SpanishTextures textures)
     {
         _work.Cancel();
         var cancellation = (_work = new CancellationTokenSource()).Token;
@@ -195,7 +196,7 @@ internal sealed class TextureTranslation : IAsyncDisposable
             try
             {
                 cancellation.ThrowIfCancellationRequested();
-                var highResolution = await _dalamud.Framework.RunOnFrameworkThread(HighResolution).ConfigureAwait(false);
+                var highResolution = HighResolution();
                 await Service.DownloadAsync(active, highResolution, textures.Add, cancellation).ConfigureAwait(false);
                 textures.CheckAll(cancellation);
                 _dalamud.Log.Information("Textures: {Status}; {Count:N0} cached, {Outdated:N0} changed by a patch; high resolution: {High}.",
