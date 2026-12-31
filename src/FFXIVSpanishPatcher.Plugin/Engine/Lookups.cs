@@ -50,7 +50,8 @@ internal static class Lookups
     internal sealed record Page(byte[] Whole, Func<byte[], byte[]> Back);
 
     /// <param name="Parts">For a text of several lines (a name and its 《title》), the ways to look up each line alone.</param>
-    internal sealed record Plan(byte[] Text, byte[]? Source, List<Lookup> Whole, List<(Parts.Part Part, List<Lookup> Ways)>? Parts);
+    /// <param name="Remember">Whether the shown text tells its counterpart by itself: a shortened name may be several.</param>
+    internal sealed record Plan(byte[] Text, byte[]? Source, List<Lookup> Whole, List<(Parts.Part Part, List<Lookup> Ways)>? Parts, bool Remember);
 
     /// <param name="Remember">The pair to add to the composed texts, from the text shown to <paramref name="Other"/>.</param>
     internal sealed record Choice(byte[] Other, byte[]? Restore, bool Composed, bool Remember);
@@ -58,7 +59,8 @@ internal static class Lookups
     /// <param name="text">What the node shows, without its NUL.</param>
     /// <param name="source">What the node was given before wrapping or shortening it, when different.</param>
     /// <param name="page">The text this one is a page of, if any.</param>
-    public static Plan For(byte[] text, nint pointer, byte[]? source, nint sourcePointer, bool toOriginal, Page? page = null)
+    /// <param name="full">The text the window shortened to this one, if it still holds it.</param>
+    public static Plan For(byte[] text, nint pointer, byte[]? source, nint sourcePointer, bool toOriginal, Page? page = null, byte[]? full = null)
     {
         static byte[] Same(byte[] other) => other;
         var whole = new List<Lookup> { new(text, pointer, Kind.Cell, Same) };
@@ -97,6 +99,12 @@ internal static class Lookups
         {
             var prefix = text[..^3];
             var characters = Encoding.UTF8.GetCharCount(prefix);
+            // One with payloads goes by its parts, below: cut here as text, its payloads would break.
+            if (full is not null && full.AsSpan().IndexOfAnyInRange((byte)0, (byte)0x1F) < 0)
+            {
+                whole.Add(new(full, pointer, Kind.CellOrPaired, other => Naming.Shorten(other, characters)));
+            }
+
             whole.Add(new(prefix, pointer, Kind.Shortened, other => Naming.Shorten(other, characters), Composed: true));
         }
 
@@ -133,7 +141,21 @@ internal static class Lookups
 
         // Name plates join a name and a 《title》, and detail windows several cells, on separate lines.
         var parts = Parts.Split(basis)?.ConvertAll(part => (part, PartWays(part.Inner, pointer)));
-        return new Plan(text, source, whole, parts);
+
+        // A list shortened a coloured name («‹colour›Pergamino de orquestrión: Locura...»): look up the
+        // whole one, and cut its counterpart to the same room.
+        var shortened = false;
+        if (toOriginal && full is not null && parts?.FindAll(part => part.Item1.Inner.Length > 0) is [var shown]
+            && shown.Item1.Inner.AsSpan().EndsWith("..."u8)
+            && Parts.Split(full) is { } fullParts && fullParts.Count(part => part.Inner.Length > 0) == 1)
+        {
+            shortened = true;
+            var room = Encoding.UTF8.GetCharCount(shown.Item1.Inner) - 3;
+            parts = fullParts.ConvertAll(part => (part, PartWays(part.Inner, pointer)
+                .ConvertAll(way => way with { Back = other => Naming.Shorten(way.Back(other), room) })));
+        }
+
+        return new Plan(text, source, whole, parts, Remember: source is null && !shortened);
     }
 
     private static List<Lookup> PartWays(byte[] inner, nint pointer)
@@ -211,7 +233,7 @@ internal static class Lookups
         }
 
         // The name plate writes its text again every frame: let it find the other one.
-        return changed ? new Choice([.. rebuilt, 0], plan.Source, Composed: false, Remember: plan.Source is null) : null;
+        return changed ? new Choice([.. rebuilt, 0], plan.Source, Composed: false, plan.Remember) : null;
     }
 
     private static byte[]? Answer(Lookup way, ICounterparts from, ref bool ambiguous)

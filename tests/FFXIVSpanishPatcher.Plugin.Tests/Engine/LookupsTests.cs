@@ -245,6 +245,32 @@ public sealed class LookupsTests
     }
 
     [Fact]
+    public void A_coloured_name_a_list_shortened_is_found_by_the_whole_one_the_window_holds()
+    {
+        // Two songs start so: only the window's own values tell which one the list shows.
+        var fake = new Fake { Cells = { ["Pergamino: Locura"] = "Insanity Roll", ["Pergamino: Locura Danzante"] = "Dancing Mad Orchestrion Roll" } };
+        byte[] shown = Text("|Pergamino: Locura..."), full = Text("|Pergamino: Locura Danzante|");
+
+        Assert.Null(Lookups.Choose(Lookups.For(shown, 1, null, 1, toOriginal: true), fake, out _));
+        var choice = Lookups.Choose(Lookups.For(shown, 1, null, 1, toOriginal: true, full: full), fake, out _)!;
+
+        // Cut to the room the Spanish took, and not remembered: another window may shorten the other song so.
+        Assert.Equal([.. Text("|Dancing Mad Orche...|"), 0], choice.Other);
+        Assert.False(choice.Remember);
+
+        // A colour byte that is no UTF-8 stays as it is, also when the window composed the whole name before.
+        byte[] colour = [0x02, 0x48, 0x04, 0xF2, 0x02, 0x25, 0x03], end = [0x02, 0x48, 0x02, 0x01, 0x03];
+        var paired = new Fake { Cells = { ["Pergamino: Locura Danzante"] = "Dancing Mad Orchestrion Roll" }, Composed = new ComposedTexts() };
+        paired.Composed.Add([.. colour, .. Text("Pergamino: Locura Danzante"), .. end], [.. colour, .. Text("Dancing Mad Orchestrion Roll"), .. end], composedIsOriginal: false);
+        var coloured = Lookups.For([.. colour, .. Text("Pergamino: Locura...")], 1, null, 1, toOriginal: true, full: [.. colour, .. Text("Pergamino: Locura Danzante"), .. end]);
+        Assert.Equal([.. colour, .. Text("Dancing Mad Orche..."), .. end, 0], Lookups.Choose(coloured, paired, out _)!.Other);
+
+        // The same without colours.
+        var plain = Lookups.For(Text("Pergamino: Locura..."), 1, null, 1, toOriginal: true, full: Text("Pergamino: Locura Danzante"));
+        Assert.Equal("Dancing Mad Orche...\0"u8, Lookups.Choose(plain, fake, out _)!.Other);
+    }
+
+    [Fact]
     public void The_cell_the_text_is_wins_over_a_composition_of_the_same_text()
     {
         var fake = new Fake { Cells = { ["Cancelar"] = "Cancel" }, Pairs = { ["Cancelar"] = "Abort" } };

@@ -86,7 +86,8 @@ internal sealed unsafe class ScreenRefresher(GameHooks hooks, INamePlateGui name
             }
 
             var shown = text.ToArray();
-            var plan = Lookups.For(shown, pointer, source, sourcePointer, toOriginal, addon == Talk ? pages?.Find(shown) : null);
+            var full = toOriginal && source is null && text.EndsWith("..."u8) ? FullText(addon, text[..^3]) : null;
+            var plan = Lookups.For(shown, pointer, source, sourcePointer, toOriginal, addon == Talk ? pages?.Find(shown) : null, full);
             foreach (var (asked, at) in Lookups.Asked(plan))
             {
                 query.Ask(asked, at, keep: toOriginal && hooks.UsuallyUnchanged(asked));
@@ -372,6 +373,39 @@ internal sealed unsafe class ScreenRefresher(GameHooks hooks, INamePlateGui name
                 Write(target, text.ToArray(), other, remember: true, restore);
             }
         });
+    }
+
+    /// <summary>
+    /// The one text among a window's values that starts so. A list shortens a name before giving it to
+    /// its node, and only the values keep it whole. Null when several differ.
+    /// </summary>
+    private static byte[]? FullText(string addon, ReadOnlySpan<byte> prefix)
+    {
+        var unit = RaptureAtkUnitManager.Instance()->GetAddonByName(addon);
+        if (unit == null || unit->AtkValues == null)
+        {
+            return null;
+        }
+
+        byte[]? full = null;
+        for (var i = 0; i < unit->AtkValuesCount; i++)
+        {
+            ref var value = ref unit->AtkValues[i];
+            if (value.Type is not (AtkValueType.String or AtkValueType.ConstString or AtkValueType.ManagedString)
+                || SafeMemory.Text((byte*)value.String.Value) is not { } text || !text.AsSpan().StartsWith(prefix))
+            {
+                continue;
+            }
+
+            if (full is not null && !full.AsSpan().SequenceEqual(text))
+            {
+                return null;
+            }
+
+            full = text;
+        }
+
+        return full;
     }
 
     private static TalkPages? Pages()
